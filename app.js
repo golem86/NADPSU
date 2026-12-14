@@ -216,16 +216,27 @@ function confMap(){const m={};S.conf.forEach(c=>{(m[c.a]||(m[c.a]=new Set())).ad
 
 /* ---------- облік (статистика) ---------- */
 function stats(M){
- const t={};S.people.forEach(p=>t[p.id]={tot:0,we:0,mo:0,days:new Set(),last:0});
+ const t={};S.people.forEach(p=>t[p.id]={tot:0,we:0,mo:0,days:new Set(),last:0,cd:[],wd:[]});
  for(const d in S.days){const x=S.days[d],dn=dnum(d),w=we(d),inM=d.startsWith(M);
   new Set(allIds(x)).forEach(i=>{const a=t[i];if(a)a.days.add(dn)});
-  new Set(cntIds(x)).forEach(i=>{const a=t[i];if(!a)return;a.tot++;if(w)a.we++;if(inM)a.mo++;if(dn>a.last)a.last=dn})}
+  new Set(cntIds(x)).forEach(i=>{const a=t[i];if(!a)return;a.tot++;a.cd.push(dn);if(w){a.we++;a.wd.push(dn)}if(inM)a.mo++;if(dn>a.last)a.last=dn})}
  return t}
-function unbump(t,id,d,counted){const a=t[id];if(!a)return;a.days.delete(dnum(d));if(counted){a.tot--;if(we(d))a.we--;a.mo--}}
+function unbump(t,id,d,counted){const a=t[id];if(!a)return;a.days.delete(dnum(d));if(counted){const dn=dnum(d),rm=L=>{const i=L.indexOf(dn);if(i>=0)L.splice(i,1)};a.tot--;rm(a.cd);if(we(d)){a.we--;rm(a.wd)}a.mo--}}
 function bump(t,id,d,counted){const a=t[id];if(!a)return;const dn=dnum(d);a.days.add(dn);
- if(counted){a.tot++;if(we(d))a.we++;a.mo++;if(dn>a.last)a.last=dn}}
+ if(counted){a.tot++;a.cd.push(dn);if(we(d)){a.we++;a.wd.push(dn)}a.mo++;if(dn>a.last)a.last=dn}}
 function gap(a,dn){for(let k=1;k<=6;k++)if(a.days.has(dn-k)||a.days.has(dn+k))return k;return 99}
-function cost(a,w,dn){const g=gap(a,dn);return(w?a.we*1000:0)+a.tot*10+a.mo*15+(g<7?(7-g)*8:0)+a.last/1e7}
+/* межі періодів для дня dn: тиждень (пн–нд), місяць, півріччя, рік */
+const PER={};function per(dn){if(PER[dn])return PER[dn];const D=new Date(dn*864e5),y=D.getUTCFullYear(),m=D.getUTCMonth(),U=(Y,M)=>Math.round(Date.UTC(Y,M,1)/864e5);
+ const w0=dn-((D.getUTCDay()+6)%7);return PER[dn]={wk:[w0,w0+6],mo:[U(y,m),U(y,m+1)-1],hy:[U(y,m<6?0:6),U(y,m<6?6:12)-1],yr:[U(y,0),U(y+1,0)-1]}}
+const inP=(L,r)=>{let n=0;for(const v of L)if(v>=r[0]&&v<=r[1])n++;return n};
+/* скільки нарядів у людини за тиждень / місяць / півріччя / рік дня d */
+function wins(a,d){const P=per(dnum(d));return{wk:inP(a.cd,P.wk),mo:inP(a.cd,P.mo),hy:inP(a.cd,P.hy),yr:inP(a.cd,P.yr),weY:inP(a.wd,P.yr)}}
+/* «вартість» людини для дня: менше — раніше ставиться. Вирівнюємо за тиждень, місяць, півріччя і рік;
+   у вихідні — хто менше ходив у вихідні за рік, і не ті, хто стояв цими ж або минулими/наступними вихідними */
+function cost(a,w,dn){const g=gap(a,dn),P=per(dn);
+ let c=inP(a.cd,P.wk)*60+inP(a.cd,P.mo)*15+inP(a.cd,P.hy)*6+inP(a.cd,P.yr)*3+a.tot+(g<7?(7-g)*8:0)+a.last/1e7;
+ if(w){c+=inP(a.wd,P.yr)*1000;for(const v of a.wd){const k=Math.abs(v-dn);if(k>=1&&k<=2)c+=5000;else if(k>=5&&k<=9)c+=2000}}
+ return c}
 let CMAP={};
 /* обирає до n людей по черзі (кожен наступний — з урахуванням уже обраних: конфлікти інтересів) */
 function pick(c,st,d,n,u,o){const w=we(d),dn=dnum(d),max=S.set.max,uu=new Set(u),res=[];
@@ -763,7 +774,7 @@ function addP(){const ex=new Set(S.people.map(p=>p.name.toLowerCase()));let skip
  toast(`Додано: ${add}`+(skip.length?`. Вже є у списку: ${skip.join(', ')}`:''))}
 function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(MONTH)[p.id],T=today(),cf=S.conf.filter(c=>c.a===id||c.b===id);
  let h=`<div class="shh"><div><div class="sht">${esc(p.name)}</div><div class="mu">${RN[p.r]} · ${esc(gName(p.g))}${p.gone?' · вибув':''}</div></div>${xBtn}</div>
- <div class="hint">Нарядів: цього місяця — ${t.mo}, усього — ${t.tot}, з них у вихідні — ${t.we}.</div>
+ ${(()=>{const W=wins(t,T);return`<div class="hint">Нарядів: цього тижня — ${W.wk}, місяця — ${W.mo}, півріччя — ${W.hy}, року — ${W.yr}; у вихідні за рік — ${W.weY}.</div>`})()}
  <div class="st">Дані</div>
  <label class="fld"><span>Прізвище</span><input type="text" value="${esc(p.name)}" onchange="ren('${id}',this.value)"></label>
  <label class="fld"><span>Стать</span><select onchange="mvK('${id}',this.value)">${SEX.map(k=>`<option value="${k}"${p.k===k?' selected':''}>${K1[k]}</option>`).join('')}</select></label>
