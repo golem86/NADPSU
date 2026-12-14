@@ -139,10 +139,12 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu);
 #pr{display:none}
 @media print{body{padding:0;max-width:none}body>*:not(#pr){display:none!important}#pr{display:block!important;color:#000}
  #pr table{border:1px solid #000;border-radius:0;font-size:12px}#pr td,#pr th{border:1px solid #000;color:#000;padding:4px}#pr tr.we td{background:#eee}}
+.ib:disabled{opacity:.35}
+.pr .sub{font-size:12px;color:var(--mu);margin-top:2px}
 </style>
 </head>
 <body>
-<header class="top"><span class="ttl">Наряд <span id="role" class="rolec"></span></span><button id="histb" class="ib sec" hidden onclick="HL=null;openSh({t:'hist'})" aria-label="Попередні стани" title="Попередні стани" style="margin-left:auto;margin-right:8px;font-size:18px">🕘</button><button class="ib sec" onclick="openSh({t:'set'})" aria-label="Налаштування" title="Налаштування"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
+<header class="top"><span class="ttl">Наряд <span id="role" class="rolec"></span></span><span style="margin-left:auto;display:flex;gap:6px;margin-right:6px"><button id="undob" class="ib sec" hidden disabled onclick="undoS()" aria-label="Назад" title="Назад" style="font-size:20px">↶</button><button id="redob" class="ib sec" hidden disabled onclick="redoS()" aria-label="Вперед" title="Вперед" style="font-size:20px">↷</button><button id="histb" class="ib sec" hidden onclick="HL=null;openSh({t:'hist'})" aria-label="Зміни" title="Зміни" style="font-size:18px">🕘</button></span><button class="ib sec" onclick="openSh({t:'set'})" aria-label="Налаштування" title="Налаштування"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
 <main id="app"></main>
 <nav class="tabs">
 <button id="t_g" onclick="T_('g')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Графік</button>
@@ -152,8 +154,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu);
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=19"></script>
-<script src="app.js?v=19"></script>
-<script type="module" src="cloud.js?v=19"></script>
+<script src="config.js?v=20"></script>
+<script src="app.js?v=20"></script>
+<script type="module" src="cloud.js?v=20"></script>
 </body>
 </html>
