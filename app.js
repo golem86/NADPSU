@@ -41,10 +41,7 @@ function chiefOf(x){const C=S.types.find(isCH);const id=C&&x.s[C.id]&&x.s[C.id].
 function dkOpts(x,d,fixed){const c=chiefOf(x),A=p=>!isLead(p),B=p=>isLead(p)&&(!c||rnk(p)<=rnk(c));
  if(!c||!isLead(c))return[A];
  if(fixed.some(isLead))return[B];if(fixed.length)return[A];
- /* щоб сержантські зміни ДК справді бували: чергуємо, рахуючи вже складені дні місяця з ЧК-сержантом */
- let a=0,b=0;const D=S.types.find(isDK);for(const k in S.days){if(k===d||k.slice(0,7)!==d.slice(0,7))continue;const y=S.days[k],cc=chiefOf(y);if(!cc||!isLead(cc)||!D||!y.s[D.id])continue;
-  const P=y.s[D.id].ids.map(PP).filter(Boolean);if(!P.length)continue;if(P.every(isLead))b++;else if(P.every(A))a++}
- return b<=a?[B,A]:[A,B]}
+ return[A,B]}
 function dkBad(x){const D=S.types.find(isDK),c=chiefOf(x);if(!D||!x.s[D.id]||!c)return'';const P=x.s[D.id].ids.map(PP).filter(Boolean);if(!P.length)return'';
  if(!isLead(c)&&P.some(isLead))return`ЧК — солдат (${c.name}), а в ДК є сержант: з солдатом мають бути лише солдати`;
  if(P.some(isLead)&&P.some(p=>!isLead(p)))return'У ДК і солдати, і сержанти — мають бути або всі солдати, або всі сержанти';
@@ -268,7 +265,12 @@ function fillType(x,d,st,T,u){
    if(r.res.length===free.length){if(!best||r.c<best.c)best=r}
    else if(!part||r.res.length>part.res.length)part=r}
   if(best)break outer}};
- if(isDK(T)){for(const f of dkOpts(x,d,fixed)){pool=pool0.filter(f);search([[[null],true],[[null],false]]);if(best)break}
+ /* ДК при ЧК-сержанті: зміна солдатів або зміна сержантів — обирається та, де в людей менше нарядів (рівномірність) */
+ if(isDK(T)){let win=null,wpart=null;const O=dkOpts(x,d,fixed);
+  /* спершу — варіанти з потрібним складом (дівчата/хлопці), лише потім без нього */
+  for(const ex of[true,false]){for(const f of O){best=null;part=null;pool=pool0.filter(f);search([[[null],ex]]);
+    if(best&&(!win||best.c<win.c))win=best;if(part&&(!wpart||part.res.length>wpart.res.length))wpart=part}if(win)break}
+  best=win;part=wpart;
   /* не вийшло дотримати ієрархію — ставить як може (день позначиться ⚠) */
   if(!best){pool=pool0;search(steps)}}
  else search(steps);
