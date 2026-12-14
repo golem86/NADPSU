@@ -224,8 +224,12 @@ function fillType(x,d,st,T,u){
  if(T.lead&&!sl.ids[0]){let r=null;for(const adj of[false,true]){r=pick(pool.filter(p=>canLead(p,T)),st,d,1,u,{cap:T.cnt,adj})[0];if(r)break}
   if(r){sl.ids[0]=r[0].id;sl.pin[0]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt)}}
  const free=sl.ids.map((v,i)=>v?-1:i).filter(i=>i>=0&&!(T.lead&&i===0));if(!free.length&&!T.lead)return;
- /* наряд зі старшим: решта — будь-хто з допущених (солдати й сержанти); старший має бути найвищим за званням */
- if(T.lead){free.forEach(i=>{let r=null;for(const adj of[false,true]){if(r)break;r=pick(pool,st,d,1,u,{cap:T.cnt,adj})[0]}
+ /* наряд зі старшим: 3–4 із сержантського складу (разом зі старшим), решта — солдати; не вистачає — ставить як може.
+    Старший має бути найвищим за званням */
+ if(T.lead){let flex=false;const sgN=()=>sl.ids.filter(id=>isLead(PP(id))).length;
+  free.forEach(i=>{let r=null;const c=sgN(),w=c<3?'s':(c<4&&!flex?'a':'o');if(w==='a')flex=true;
+   const Ps=w==='s'?[pool.filter(isLead),pool]:w==='o'?[pool.filter(p=>!isLead(p)),pool]:[pool];
+   for(const P of Ps)for(const adj of[false,true]){if(r)break;r=pick(P,st,d,1,u,{cap:T.cnt,adj})[0]}
    if(r){sl.ids[i]=r[0].id;sl.pin[i]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt)}});
   if(!sl.pin[0]){let b=0;sl.ids.forEach((id,j)=>{if(j&&id&&!sl.pin[j]&&canLead(PP(id),T)&&rnk(PP(id))>rnk(PP(sl.ids[b])))b=j});if(b){const t=sl.ids[0];sl.ids[0]=sl.ids[b];sl.ids[b]=t}}
   return}
