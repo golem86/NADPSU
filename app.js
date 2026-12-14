@@ -548,13 +548,19 @@ function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
  <button class="sec wide" onclick="openSh({t:'types'})">🗂 Хто в які наряди — швидко для цілої групи<div class="hint" style="margin:2px 0 0">У «Види нарядів» натисніть на номер групи</div></button>`;
  const cm=confMap();
  if(!active().length)h+=`<div class="hint">Поки нікого.</div>`;
- for(const g of groups()){const L=active().filter(p=>p.g===g).sort(byName),nf=L.filter(p=>p.k==='f').length;
-  h+=`<h3>${esc(gName(g))} · ${L.length}<span class="mu" style="font-weight:400;text-transform:none;letter-spacing:0"> · ${L.length-nf} ${pl(L.length-nf,'хлопець','хлопці','хлопців')}, ${nf} ${pl(nf,'дівчина','дівчини','дівчат')}</span></h3>`;
-  L.forEach(p=>{const cur=offOn(p,T),nx=!cur&&p.off.filter(o=>o.from>T).sort((a,b)=>a.from<b.from?-1:1)[0],a=t[p.id],ts=tShort(p);
+ for(const[gi,g]of groups().entries()){const L=active().filter(p=>p.g===g).sort(byName),nf=L.filter(p=>p.k==='f').length;
+  const op=OPEN.has(g),na=L.filter(p=>offOn(p,T)).length;
+  h+=`<div class="pr gh" onclick="tgG(groups()[${gi}])" role="button" aria-expanded="${op}"><div class="nm"><b>${esc(gName(g))}</b><span class="rk">${L.length}</span><div class="cnt">${L.length-nf} ${pl(L.length-nf,'хлопець','хлопці','хлопців')}, ${nf} ${pl(nf,'дівчина','дівчини','дівчат')}${na?` · <span class="dng">⛔ ${na} недоступн${na===1?'ий':'і'}</span>`:''}</div></div><span class="chev">${op?'▾':'▸'}</span></div>`;
+  if(op)L.forEach(p=>{const cur=offOn(p,T),nx=!cur&&p.off.filter(o=>o.from>T).sort((a,b)=>a.from<b.from?-1:1)[0],a=t[p.id],ts=tShort(p);
    h+=`<div class="pr${cur?' na':''}" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm"><b>${esc(p.name)}</b><span class="rk">${RS[p.r]}</span>${cm[p.id]?' <span title="Є конфлікт інтересів">⚔</span>':''}<div class="cnt">${ts?esc(ts):'<span class="dng">не допущений до нарядів</span>'} · ${a.mo} цього міс. · ${a.tot} всього${cur?' · <span class="dng">⛔ '+esc(offTx(cur))+'</span>':nx?' · з '+fd(nx.from)+' недоступний':''}</div></div><span class="chev">›</span></div>`})}
  const G=S.people.filter(p=>p.gone).sort(byName);
- if(G.length)h+=`<h3>Вибули · ${G.length}</h3>`+G.map(p=>`<div class="pr" style="opacity:.6" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm">${esc(p.name)} <span class="rk">${esc(gName(p.g))}</span></div><span class="chev">›</span></div>`).join('');
+ if(G.length){const op=OPEN.has(GONE);
+  h+=`<div class="pr gh" onclick="tgG(GONE)" role="button" aria-expanded="${op}"><div class="nm"><b>Вибули</b><span class="rk">${G.length}</span></div><span class="chev">${op?'▾':'▸'}</span></div>`;
+  if(op)h+=G.map(p=>`<div class="pr" style="opacity:.6" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm">${esc(p.name)} <span class="rk">${esc(gName(p.g))}</span></div><span class="chev">›</span></div>`).join('')}
  return h}
+/* розгорнуті групи — лише до перезавантаження сторінки: при вході всі згорнуті */
+const OPEN=new Set(),GONE='\u0000вибули';
+function tgG(g){OPEN.has(g)?OPEN.delete(g):OPEN.add(g);R()}
 function addForm(){return `<div class="card"><div class="st" style="margin-top:0">Додати людей</div>
  <textarea id="nm" placeholder="Прізвища — кожне з нового рядка.&#10;Можна вставити список з іншого місця." oninput="ADD.tx=this.value;$('addb').textContent=addLbl()">${esc(ADD.tx)}</textarea>
  <div class="seg">${SEX.map(k=>`<button class="${ADD.k===k?'on':''}" onclick="ADD.k='${k}';R()">${K1[k]}</button>`).join('')}</div>
