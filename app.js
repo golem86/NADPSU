@@ -608,7 +608,7 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  <div class="hint">Впишіть назву наряду: якщо такого ще немає, його буде створено. Щоб людина заступала туди замість іншого наряду, зніміть галочку з того наряду.</div>
  <div class="st">Конфлікт інтересів</div>
  ${cf.length?cf.map(c=>`<div class="cf"><span>Не ставити разом з <b>${esc(nm(c.a===id?c.b:c.a))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Немає.</div>'}
- <button class="sec wide" onclick="CA='${id}';CBK='${id}';openSh({t:'conf'})">＋ Додати конфлікт</button>
+ <button class="sec wide" onclick="CB='';CN='';openSh({t:'conf',p:'${id}'})">＋ Додати конфлікт</button>
  <div class="st">Коли не може заступати</div>`
  +(p.hold?`<div class="warnbox"><b>⛔ Не заступає безстроково</b> — з ${fd(p.hold.from)}${p.hold.note?' · '+esc(p.hold.note):''}<div class="hint" style="margin-bottom:0">Автоматично в наряди не ставиться, доки не натиснете кнопку нижче.</div></div><button class="sec wide" onclick="unHold('${id}')">✓ Знову може заступати</button>`
   :`<input type="text" id="hl_n" placeholder="Причина (необовʼязково), напр. лікування" style="width:100%"><button class="sec wide dng" onclick="setHold('${id}')">⛔ Не може заступати — безстроково</button><div class="hint">З сьогоднішнього дня і до відміни. Людина лишається у списку, але в наряди не ставиться. Для періоду з відомими датами — нижче.</div>`);
@@ -665,7 +665,7 @@ function purge(id){if(!ask('pg'+id))return;snap();S.people=S.people.filter(p=>p.
  for(const d in S.days){removeFrom(S.days[d],id);tidy(d)}save();closeSh();toast('Видалено',{l:'Скасувати',f:doUndo})}
 
 /* --- конфлікт інтересів --- */
-let CA='',CB='',CN='',CBK='';
+let CA='',CB='',CN='';
 /* вибір людини з пошуком: поле фільтрує список, не перемальовуючи вікно */
 const cfOpts=(v,q)=>{q=(q||'').trim().toLowerCase();const L=active().sort(byName).filter(p=>!q||p.name.toLowerCase().includes(q)||p.id===v);
  return `<option value="">— оберіть —</option>`+L.map(p=>`<option value="${p.id}"${p.id===v?' selected':''}>${esc(p.name)}${p.g?' ('+esc(p.g)+')':''}</option>`).join('')};
@@ -676,18 +676,21 @@ function cfF(f,q){const el=$('cs_'+f),res=$('cr_'+f);if(!el||!res)return;const q
  const M=active().filter(p=>p.name.toLowerCase().includes(ql)).sort(byName);el.hidden=true;
  res.innerHTML=M.length?M.map(p=>`<div class="pr" onclick="cfPick('${f}','${p.id}')" role="button"><div class="nm"><b>${esc(p.name)}</b><span class="rk">${esc(p.g||'без гр.')}</span><span class="rk">${RS[p.r]}</span></div><span class="chev">›</span></div>`).join(''):'<div class="hint">Нікого не знайдено</div>'}
 function cfPick(f,id){cfSet(f,id);const i=$('ci_'+f),el=$('cs_'+f),res=$('cr_'+f);if(i)i.value='';if(res)res.innerHTML='';if(el){el.innerHTML=cfOpts(id,'');el.hidden=false}}
-function sheetConf(){if(!canEdit())return null;
+function sheetConf(){if(!canEdit())return null;const fp=SH&&SH.p&&PP(SH.p);if(fp)CA=fp.id;
  const sel=(v,f)=>`<input type="search" id="ci_${f}" placeholder="🔍 Пошук за прізвищем" oninput="cfF('${f}',this.value)" autocomplete="off" style="width:100%;margin-bottom:6px"><div id="cr_${f}"></div><select id="cs_${f}" style="width:100%" onchange="cfSet('${f}',this.value)">${cfOpts(v,'')}</select>`;
  let h=`<div class="shh"><div><div class="sht">Конфлікт інтересів</div><div class="mu">Ці люди ніколи не стоятимуть у наряді в один день</div></div>${xBtn}</div>`;
- h+=S.conf.length?S.conf.map(c=>`<div class="cf"><span><b>${esc(nm(c.a))}</b> ✕ <b>${esc(nm(c.b))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Поки немає жодної пари.</div>';
- h+=`<div class="xf"><div class="st" style="margin-top:4px">Додати пару</div>${sel(CA,'CA')}<div style="text-align:center;margin:4px 0" class="mu">не може заступати разом з</div>${sel(CB,'CB')}
+ const CL=fp?S.conf.filter(c=>c.a===fp.id||c.b===fp.id):S.conf;
+ if(fp)h=`<div class="shh"><div><div class="sht">Конфлікт інтересів</div><div class="mu">${esc(fp.name)} не стоятиме в наряді в один день з цими людьми</div></div>${xBtn}</div>`;
+ h+=CL.length?CL.map(c=>`<div class="cf"><span><b>${esc(nm(c.a))}</b> ✕ <b>${esc(nm(c.b))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):`<div class="hint">${fp?'Поки немає.':'Поки немає жодної пари.'}</div>`;
+ h+=`<div class="xf">${fp?`<div class="st" style="margin-top:4px">Не ставити разом з <span style="text-transform:none;letter-spacing:0;color:var(--tx)">${esc(fp.name)}</span></div>${sel(CB,'CB')}`
+  :`<div class="st" style="margin-top:4px">Додати пару</div>${sel(CA,'CA')}<div style="text-align:center;margin:4px 0" class="mu">не може заступати разом з</div>${sel(CB,'CB')}`}
  <input type="text" style="width:100%;margin-top:8px" placeholder="Причина (напр., подружжя, брати)" value="${esc(CN)}" oninput="CN=this.value">
  <button class="pri" onclick="addConf()" style="margin-top:8px">Додати</button></div>
  <div class="hint">Автоматичний підбір не поставить цих людей в один день (у будь-які наряди). Якщо поставити вручну — день буде позначено ⚠.</div>`;
  return h}
 function addConf(){if(!CA||!CB)return toast('Оберіть обох людей');if(CA===CB)return toast('Оберіть двох різних людей');
  if(S.conf.some(c=>(c.a===CA&&c.b===CB)||(c.a===CB&&c.b===CA)))return toast('Така пара вже є');
- S.conf.push({id:uid('c'),a:CA,b:CB,note:CN.trim()});const a=CA,b=CB;CA=CB=CN='';save();if(CBK){const k=CBK;CBK='';openSh({t:'p',id:k})}else R();
+ S.conf.push({id:uid('c'),a:CA,b:CB,note:CN.trim()});const a=CA,b=CB;CA=CB=CN='';save();if(SH&&SH.p){openSh({t:'p',id:SH.p})}else R();
  const ds=Object.keys(S.days).filter(d=>d>=today()&&allIds(S.days[d]).includes(a)&&allIds(S.days[d]).includes(b));
  if(ds.length)toast(`Ці люди вже разом на ${ds.length} ${pl(ds.length,'день','дні','днів')}`,{l:'Переставити',f:()=>{snap();refillDays(ds);save();R();toast('Переставлено',{l:'Скасувати',f:doUndo})}});
  else toast('Пару додано')}
