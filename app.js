@@ -112,7 +112,7 @@ function migrate(s){
   if(!x.s||typeof x.s!=='object'||Array.isArray(x.s))x.s={};
   for(const tid in x.s){const sl=x.s[tid];if(!sl||typeof sl!=='object'||Array.isArray(sl)){delete x.s[tid];continue}
    const len=Array.isArray(sl.ids)?sl.ids.length:0;if(!(sl.n>0))delete sl.n;else sl.n=Math.min(20,sl.n|0);normSlot(sl,Math.max(TT[tid]?(sl.n||TT[tid].slots):1,len));
-   if(sl.comp&&!(TT[tid]&&combos(TT[tid]).includes(sl.comp)))delete sl.comp;
+   if(sl.comp&&!(typeof sl.comp==='string'&&/^[fm]+$/.test(sl.comp)&&sl.comp.length===sl.ids.length))delete sl.comp;
    if(typeof sl.on!=='boolean')delete sl.on}
   x.ex=(Array.isArray(x.ex)?x.ex:[]).filter(e=>e&&typeof e==='object').map(e=>{e.c=Math.max(1,Math.min(20,e.c|0||1));normSlot(e,e.c);
    e.kd=(Array.isArray(e.kd)?e.kd:CATS).filter(k=>CATS.includes(k));if(!e.kd.length)e.kd=CATS.slice();e.n=String(e.n||'Наряд');e.nc=!!e.nc;return e});
@@ -230,7 +230,7 @@ function fillType(x,d,st,T,u){
   if(!sl.pin[0]){let b=0;sl.ids.forEach((id,j)=>{if(j&&id&&!sl.pin[j]&&canLead(PP(id),T)&&rnk(PP(id))>rnk(PP(sl.ids[b])))b=j});if(b){const t=sl.ids[0];sl.ids[0]=sl.ids[b];sl.ids[b]=t}}
   return}
  const fixed=sl.ids.filter(Boolean).map(PP).filter(Boolean);
- const comp=sl.comp||T.comp;let need=comp?comp.split(''):[];
+ const comp=sl.comp&&sl.comp.length===sl.ids.length?sl.comp:(T.comp&&T.comp.length===sl.ids.length?T.comp:'');let need=comp?comp.split(''):[];
  if(need.length)fixed.forEach(p=>{const i=need.indexOf(p.k);if(i>=0)need.splice(i,1);else need.pop()});
  const tryPick=(g,exact,adj)=>{const uu=new Set(u),res=[];let c=0;
   const P=pool.filter(p=>g==null||grp(p)===g),o={cap:T.cnt,adj};
@@ -525,8 +525,11 @@ function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days
   h+=`<div class="st" style="display:flex;justify-content:space-between;align-items:center">${esc(Ty.name)}<button class="sec sm" style="text-transform:none;letter-spacing:0;font-weight:500" onclick="setOn('${d}','${Ty.id}',false)">Прибрати з дня</button></div>`;
   const can0=cands.length,nn=sl.ids.length;
   h+=`<div class="hint" style="margin:0 0 6px">Можуть: <b>${can0}</b>${Ty.sex?' · '+SEXL[Ty.sex]:''}${Ty.lead?' · старший — з позначкою «старший»':''} · <a href="#" onclick="event.preventDefault();openSh({t:'types'})">змінити, хто може</a></div>`;
-  if(!past)h+=`<div class="fld"><span>Людей цього дня</span><div style="display:flex;gap:8px;align-items:center"><button class="sec sm" style="width:44px" onclick="setDayN('${d}','${Ty.id}',-1)"${nn<=1?' disabled':''}>−</button><b style="min-width:24px;text-align:center">${nn}</b><button class="sec sm" style="width:44px" onclick="setDayN('${d}','${Ty.id}',1)"${nn>=20?' disabled':''}>＋</button></div></div>`;
-  if(!past&&cb.length)h+=`<label class="fld"><span>Склад для автопідбору</span><select onchange="setComp('${d}','${Ty.id}',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${(sl.comp||Ty.comp)===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`;
+  const stp=(lab,on,val,lo,hi)=>`<div class="fld"><span>${lab}</span><div style="display:flex;gap:8px;align-items:center"><button class="sec sm" style="width:44px" onclick="${on}(-1)"${val<=lo?' disabled':''}>−</button><b style="min-width:24px;text-align:center">${val}</b><button class="sec sm" style="width:44px" onclick="${on}(1)"${val>=hi?' disabled':''}>＋</button></div></div>`;
+  if(!past){if(Ty.sex)h+=stp('Людей цього дня',`setDayN.bind(null,'${d}','${Ty.id}')`,nn,1,20);
+   else{const [bm,bf]=sexSplit(sl,Ty);h+=stp('Хлопців',`setDaySex.bind(null,'${d}','${Ty.id}','m')`,bm,bf?0:1,20)+stp('Дівчат',`setDaySex.bind(null,'${d}','${Ty.id}','f')`,bf,bm?0:1,20)}}
+
+
   h+=sl.ids.map((v,j)=>slotRow(d,x,st,'t:'+Ty.id,j,slLbl(Ty,sl,j),v,sl.pin[j],past,Ty.lead&&j===0?cands.filter(p=>canLead(p,Ty)):cands,Ty)).join('')});
  x.ex.forEach((e,i)=>{const cands=active().filter(p=>e.kd.includes(p.k));
   h+=`<div class="exb"><div class="st">${esc(e.n)} <span class="mu">· ${e.kd.map(k=>KN[k].toLowerCase()).join(', ')}${e.nc?' · не рахується':''}</span></div>`
@@ -554,6 +557,17 @@ function addN(d,tid,dl){const T=TY(tid);if(!T)return;const k=d+'|'+tid;ADDN[k]=M
 /* додати наряд у день із вибраною кількістю людей; підбирає лише цей наряд, інші не чіпає */
 function addOn(d,tid){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;const k=d+'|'+tid,n=ADDN[k]||T.slots;delete ADDN[k];
  const sl=slotOf(x,T);if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;if(n===T.slots)delete sl.n;else sl.n=n;sl.ids=sl.ids.slice(0,n);sl.pin=sl.pin.slice(0,n);normSlot(sl,n);
+ if(d>=today()){CMAP=confMap();fillType(x,d,stats(d.slice(0,7)),T,new Set(allIds(x)))}tidy(d);save();R()}
+/* скільки хлопців / дівчат у наряді цього дня: з заданого складу, інакше — за тими, хто вже стоїть */
+function sexSplit(sl,T){const n=sl.ids.length,c=sl.comp&&sl.comp.length===n?sl.comp:(T.comp&&T.comp.length===n?T.comp:'');
+ if(c){const f=c.split('').filter(k=>k==='f').length;return[n-f,f]}const f=sl.ids.filter(id=>{const p=PP(id);return p&&p.k==='f'}).length;return[n-f,f]}
+function setDaySex(d,tid,k,dl){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;const sl=slotOf(x,T);let[m,f]=sexSplit(sl,T);
+ if(k==='m')m=Math.max(0,m+dl);else f=Math.max(0,f+dl);if(m+f<1||m+f>20)return;const n=m+f;
+ if(typeof sl.on!=='boolean'&&!T.wd.includes(dow(d)))sl.on=true;
+ /* лишаємо тих, хто вже стоїть і вміщається в нову кількість (ручних — у першу чергу) */
+ const left={m,f},keep=[];[true,false].forEach(pf=>sl.ids.forEach((id,j)=>{const p=PP(id);if(!id||!p||!!sl.pin[j]!==pf)return;if(left[p.k]>0){left[p.k]--;keep.push([id,sl.pin[j]])}}));
+ sl.ids=keep.map(z=>z[0]);sl.pin=keep.map(z=>z[1]);normSlot(sl,n);if(n===T.slots)delete sl.n;else sl.n=n;
+ sl.comp='f'.repeat(f)+'m'.repeat(m);if(T.comp===sl.comp)delete sl.comp;
  if(d>=today()){CMAP=confMap();fillType(x,d,stats(d.slice(0,7)),T,new Set(allIds(x)))}tidy(d);save();R()}
 function setDayN(d,tid,dl){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;const sl=slotOf(x,T),n=Math.max(1,Math.min(20,sl.ids.length+dl));
  if(n===sl.ids.length)return;if(typeof sl.on!=='boolean'&&!T.wd.includes(dow(d)))sl.on=true;
@@ -598,7 +612,7 @@ function sheetTypes(){if(!canEdit())return null;
 function setT(id,f,v){const T=TY(id);if(!T)return;
  if(f==='name'){v=v.trim();if(!v)return R();T.name=v}
  else if(f==='short'){v=v.trim();if(!v)return R();T.short=v.slice(0,6)}
- else if(f==='slots'){T.slots=Math.max(1,Math.min(10,v|0||1));if(T.comp&&T.comp.length!==T.slots)T.comp='';const td=today();for(const d in S.days){if(d<td)continue;const sl=S.days[d].s[id];if(sl){normSlot(sl,T.slots);if(sl.comp&&sl.comp.length!==T.slots)delete sl.comp}}
+ else if(f==='slots'){T.slots=Math.max(1,Math.min(10,v|0||1));if(T.comp&&T.comp.length!==T.slots)T.comp='';const td=today();for(const d in S.days){if(d<td)continue;const sl=S.days[d].s[id];if(sl&&!sl.n){normSlot(sl,T.slots);if(sl.comp&&sl.comp.length!==T.slots)delete sl.comp}}
   if(!T.comp){const df=DEF_TYPES().find(z=>z.id===T.id);if(df&&df.comp&&combos(T).includes(df.comp))T.comp=df.comp}}
  else if(f==='comp')T.comp=v;
  else if(f==='sex')T.sex=['m','f'].includes(v)?v:'';
