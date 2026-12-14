@@ -43,9 +43,10 @@ const dnum=d=>Math.round(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8))/864
 const pl=(n,a,b,c)=>{const m10=n%10,m100=n%100;return m10===1&&m100!==11?a:m10>=2&&m10<=4&&(m100<10||m100>=20)?b:c};
 const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
 const inO=(o,d)=>(!o.from||d>=o.from)&&d<=o.to;
-const offOn=(p,d)=>p.off.find(o=>inO(o,d));
+/* p.hold = {from, note} — не заступає безстроково (до відміни) */
+const offOn=(p,d)=>p.off.find(o=>inO(o,d))||(p.hold&&d>=p.hold.from?{from:p.hold.from,to:'',note:p.hold.note,hold:1}:undefined);
 const av=(p,d)=>!offOn(p,d);
-const offTx=o=>(o.from?(o.from===o.to?fd(o.from):fd(o.from)+'–'+fd(o.to)):'до '+fd(o.to))+(o.note?' · '+o.note:'');
+const offTx=o=>o.hold?'з '+fd(o.from)+' безстроково'+(o.note?' · '+o.note:''):(o.from?(o.from===o.to?fd(o.from):fd(o.from)+'–'+fd(o.to)):'до '+fd(o.to))+(o.note?' · '+o.note:'');
 const uid=(c='p')=>c+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const catN=(k,n)=>k==='ch'?pl(n,'черговий','чергові','чергових'):k==='f'?pl(n,'дівчина','дівчини','дівчат'):pl(n,'хлопець','хлопці','хлопців');
 const compLabel=c=>{if(!c)return 'будь-хто з дозволених';const m={};c.split('').forEach(k=>m[k]=(m[k]||0)+1);return CATS.filter(k=>m[k]).map(k=>m[k]+' '+catN(k,m[k])).join(' + ')};
@@ -77,6 +78,7 @@ function migrate(s){
   p.off=p.off.filter(o=>o&&isDate(o.to)).map(o=>({from:isDate(o.from)?o.from:'',to:o.to,note:String(o.note||'')}));
   if(!RN[p.r])p.r='sol';if(!KN[p.k])p.k='m';if(!p.id)p.id=uid();p.name=String(p.name||'?');p.gone=!!p.gone;
   p.g=String(p.g==null?'':p.g).trim();
+  p.hold=p.hold&&isDate(p.hold.from)?{from:p.hold.from,note:String(p.hold.note||'')}:null;
   /* старий формат: допуск визначався списком (чергові/дівчата/хлопці) */
   if(!Array.isArray(p.t))p.t=s.types.filter(t=>t.cats.includes(p.k)).map(t=>t.id);
   p.t=[...new Set(p.t.filter(i=>typeof i==='string'))];
@@ -591,7 +593,9 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  <div class="st">Конфлікт інтересів</div>
  ${cf.length?cf.map(c=>`<div class="cf"><span>Не ставити разом з <b>${esc(nm(c.a===id?c.b:c.a))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Немає.</div>'}
  <button class="sec wide" onclick="CA='${id}';openSh({t:'conf'})">＋ Додати конфлікт</button>
- <div class="st">Коли не може заступати</div>`;
+ <div class="st">Коли не може заступати</div>`
+ +(p.hold?`<div class="warnbox"><b>⛔ Не заступає безстроково</b> — з ${fd(p.hold.from)}${p.hold.note?' · '+esc(p.hold.note):''}<div class="hint" style="margin-bottom:0">Автоматично в наряди не ставиться, доки не натиснете кнопку нижче.</div></div><button class="sec wide" onclick="unHold('${id}')">✓ Знову може заступати</button>`
+  :`<input type="text" id="hl_n" placeholder="Причина (необовʼязково), напр. лікування" style="width:100%"><button class="sec wide dng" onclick="setHold('${id}')">⛔ Не може заступати — безстроково</button><div class="hint">З сьогоднішнього дня і до відміни. Людина лишається у списку, але в наряди не ставиться. Для періоду з відомими датами — нижче.</div>`);
  if(!p.off.length)h+=`<div class="hint">Немає. Додайте відпустку, лікарняний, відрядження тощо — у ці дні людину не ставитимуть у наряд.</div>`;
  h+=p.off.map((o,i)=>`<div class="of${o.to<T?' old':''}"><span>${esc(offTx(o))}${o.to<T?' (минуло)':''}</span><button class="sec sm" onclick="delOff('${id}',${i})" aria-label="Видалити">✕</button></div>`).join('');
  h+=`<div class="offf" style="margin-top:8px"><label>З дати<input type="date" id="of_f"></label><label>По дату (включно)<input type="date" id="of_t"></label><label class="full">Причина<input type="text" id="of_n" placeholder="напр., відпустка"></label></div>
@@ -633,6 +637,11 @@ function addOff(id){const f=$('of_f').value;let t=$('of_t').value||f;const note=
 function removeFrom(x,id){for(const k in x.s){const sl=x.s[k];sl.ids=sl.ids.map((v,j)=>{if(v===id){sl.pin[j]=false;return ''}return v})}
  x.ex.forEach(e=>e.ids=e.ids.map((v,j)=>{if(v===id){e.pin[j]=false;return ''}return v}))}
 function delOff(id,i){PP(id).off.splice(i,1);save();R()}
+function setHold(id){const p=PP(id),e=$('hl_n'),T=today();p.hold={from:T,note:e?e.value.trim():''};save();R();
+ const ds=futureDaysWith(id,T);
+ if(ds.length)toast(`${p.name} уже стоїть у графіку на ${ds.length} ${pl(ds.length,'день','дні','днів')}`,{l:'Замінити',f:()=>{snap();ds.forEach(d=>removeFrom(S.days[d],id));refillDays(ds);save();R();toast('Замінено',{l:'Скасувати',f:doUndo})}});
+ else toast(`${p.name}: не заступає безстроково`)}
+function unHold(id){const p=PP(id);p.hold=null;save();R();toast(`${p.name} знову може заступати`)}
 function retire(id){if(!ask('rt'+id))return;snap();const p=PP(id),ds=futureDaysWith(id);p.gone=true;ds.forEach(d=>removeFrom(S.days[d],id));save();closeSh();
  toast(ds.length?`${p.name}: знято з ${ds.length} ${pl(ds.length,'майбутнього наряду','майбутніх нарядів','майбутніх нарядів')}`:`${p.name} — у списку вибулих`,ds.length?{l:'Заповнити замість',f:()=>{refillDays(ds);save();R();toast('Заповнено')}}:{l:'Скасувати',f:doUndo})}
 function restore(id){PP(id).gone=false;save();R();toast('Повернуто до списку')}
