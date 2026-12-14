@@ -285,6 +285,8 @@ function gn(){
  toast(emp?`Готово. ${emp} ${pl(emp,'місце','місця','місць')} не заповнено — не вистачає вільних людей.`:'Графік складено ✓',{l:'Скасувати',f:doUndo});
 }
 function refillDays(days){days.forEach(d=>{const x=S.days[d];if(!x)return;clearAuto(x,d);fillDay(x,d,stats(d.slice(0,7)));tidy(d)})}
+let ODAY='';
+function oneDay(){const e=$('od'),d=e&&e.value;if(!d||!isDate(d))return toast('Оберіть день');ODAY=d;autoDay(d);openDay(d)}
 function autoDay(d,quiet){if(!quiet)snap();const x=mk(d);clearAuto(x,d);fillDay(x,d,stats(d.slice(0,7)));const e=emptyCount(d,x);tidy(d);save();R();
  toast(e?`Підібрано, але ${e} ${pl(e,'місце','місця','місць')} не заповнено — немає вільних людей.`:'Підібрано ✓',quiet?null:{l:'Скасувати',f:doUndo})}
 
@@ -496,6 +498,7 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   +(sw.length?`<div class="warnbox">${sw.map(esc).join('<br>')}</div>`:'')
   +(emp&&!sw.length?`<div class="warnbox">${emp} ${pl(emp,'місце','місця','місць')} не заповнено (позначено «—»): вільних людей не вистачає — усі або вже мають ${S.set.max} ${pl(S.set.max,'наряд','наряди','нарядів')} цього місяця, або недоступні, або стояли напередодні, або мають конфлікт інтересів. Можна поставити когось вручну, додати людей або збільшити ліміт у ⚙.</div>`:'')
   +(canGen?`<button class="pri" onclick="gn()">${gen0?'Перескласти графік':'Скласти графік'}</button><div class="hint">Заповнить дні з ${fdl(gd[0])} по ${fdl(M+'-'+pad(n))}. Те, що ви поставили вручну (📌), не зміниться. Минулі дні${M===curMonth()?' й сьогоднішній наряд':''} не чіпає.</div>`
+   +`<div class="st" style="margin-top:12px">Або лише один день</div><div class="row2" style="align-items:center"><input type="date" id="od" value="${ODAY&&ODAY.startsWith(M)?ODAY:gd[0]}" min="${M}-01" max="${M}-${pad(n)}" onchange="ODAY=this.value" aria-label="День"><button class="sec" onclick="oneDay()">⚡ Розставити цей день</button></div><div class="hint">Підбере людей лише на вибраний день; інші дні не зміняться.</div>`
    :`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
   +`<div class="row2"><button class="sec sm" onclick="openSh({t:'types'})">🗂 Види нарядів</button><button class="sec sm" onclick="openSh({t:'gm'})">⋯ Ще</button></div></div>`
   +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
