@@ -335,7 +335,7 @@ function R(){
  const r=document.documentElement;if(THEME==='auto')r.removeAttribute('data-theme');else r.dataset.theme=THEME;
  const ready=CST==='ready',ed=ROLE==='ed';
  if((ready&&!ed&&!['g','s'].includes(tab))||!['g','p','s'].includes(tab))tab='g';
- const rc=$('role');
+ const rc=$('role'),hb=$('histb');if(hb)hb.hidden=!(ready&&canEdit());
  rc.textContent=MODE==='cloud'&&ready?(navigator.onLine?(ed?'редактор':'перегляд'):'офлайн'):'';
  rc.className='rolec'+(navigator.onLine?'':' off');
  document.querySelector('.tabs').hidden=!ready;
@@ -737,7 +737,7 @@ function Ss(){const t=stats(MONTH),m=+MONTH.slice(5),max=S.set.max,ed=canEdit();
 /* ---------- налаштування ---------- */
 function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  let h=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`
- +(ed?addForm():'')+`
+ +(ed?`<button class="sec wide" onclick="HL=null;openSh({t:'hist'})">🕘 Попередні стани<div class="hint" style="margin:2px 0 0">Повернути, як було раніше, якщо щось випадково змінили чи видалили</div></button>`+addForm():'')+`
  <div class="st">Тема</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
  if(ready&&active().length)h+=`<div class="st">Хто я</div><select style="width:100%" onchange="setMe(this.value)"><option value="">— не вибрано —</option>${active().sort(byName).map(p=>`<option value="${p.id}"${p.id===ME?' selected':''}>${esc(p.name)}</option>`).join('')}</select><div class="hint">Ваші наряди підсвічуватимуться в графіку. Зберігається лише на цьому пристрої.</div>`;
  if(ed){h+=`<div class="st">Правила складання</div>
@@ -747,7 +747,6 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  <button class="sec wide" onclick="openSh({t:'conf'})">⚔ Конфлікт інтересів</button>
  <div class="st">Резервна копія</div>
  <div class="hint">${MODE==='cloud'?'Дані зберігаються в спільній базі. Файл-копія — на випадок, якщо щось зіпсують.':'Усі дані зберігаються лише на цьому пристрої. Регулярно робіть копію, щоб не втратити їх або щоб перенести на інший телефон.'}</div>
- <button class="sec wide" onclick="HL=null;openSh({t:'hist'})">🕘 Попередні стани<div class="hint" style="margin:2px 0 0">Повернути, як було раніше, якщо щось випадково змінили</div></button>
  <div class="row2"><button class="sec" onclick="exp()">⬇ Зберегти файл</button><button class="sec" onclick="$('imf').click()">⬆ Відновити з файлу</button></div>
  <input type="file" id="imf" accept=".json,application/json" hidden onchange="imp(this)">`}
  if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;

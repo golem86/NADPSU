@@ -1,4 +1,4 @@
-const CACHE = 'naryad-v6';
+const CACHE = 'naryad-v7';
 const PRECACHE = ['./', './index.html', './config.js', './cloud.js', './manifest.webmanifest', './icon.svg'];
 const SDK_HOST = 'www.gstatic.com';
 
