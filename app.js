@@ -646,6 +646,7 @@ function sheetTypes(){if(!canEdit())return null;
   ${cb.length?`<label class="fld"><span>Склад за замовч.</span><select onchange="setT('${T.id}','comp',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${T.comp===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`:''}
   ${T.slots>1&&!isCP(T)&&!isRI(T)?`<label class="chk"><input type="checkbox"${T.same?' checked':''} onchange="setT('${T.id}','same',this.checked)"> Один рівень у зміні (солдати з солдатами, сержанти з сержантами)</label>`:''}
   <label class="chk"><input type="checkbox"${T.cnt?' checked':''} onchange="setT('${T.id}','cnt',this.checked)"> Рахувати в обліку й ліміті</label>
+  <button class="sec wide" onclick="copyT('${T.id}')">⧉ Ще один такий наряд (з тими самими допусками людей)</button>
   <button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button></div>`});
  h+=`<button class="pri" onclick="addT()">＋ Додати вид наряду</button>
  <div class="hint">Зміни застосуються, коли ви натиснете «Перескласти графік» (або «Підібрати» в окремому дні). Для одного конкретного дня наряд можна додати чи прибрати у вікні цього дня.</div>`;
@@ -676,7 +677,12 @@ function setTWd(id,n){const T=TY(id);if(!T)return;T.wd=T.wd.includes(n)?T.wd.fil
 function moveT(i,s){const j=i+s;if(j<0||j>=S.types.length)return;const a=S.types;[a[i],a[j]]=[a[j],a[i]];a.forEach((t,k)=>t.o=k);save();R()}
 function addT(){S.types.push(normType({id:uid('t'),name:'Новий наряд',short:'НН',slots:1,cats:['m','f'],comp:'',same:false,cnt:true,wd:ALLWD.slice(),o:S.types.length},S.types.length));save();R();
  setTimeout(()=>{const b=$('sb');if(b)b.scrollTop=b.scrollHeight},30)}
-function delT(id){if(!ask('dt'+id))return;snap();S.types=S.types.filter(t=>t.id!==id);S.people.forEach(p=>p.t=p.t.filter(i=>i!==id));S.types.forEach((t,k)=>t.o=k);
+/* копія наряду: ті самі люди допущені, ті самі «старші», ті самі правила; ставиться лише в ті дні, куди його додати («＋ Додати» у дні) */
+function copyT(id){const T=TY(id);if(!T)return;snap();let k=2;while(S.types.some(t=>t.name===T.name+' '+k||t.short===(T.short+k).slice(0,6)))k++;
+ const N=normType({...JSON.parse(JSON.stringify(T)),id:uid('t'),name:T.name+' '+k,short:(T.short+k).slice(0,6),wd:[],o:S.types.length},S.types.length);S.types.push(N);
+ let n=0;S.people.forEach(p=>{if((p.t||[]).includes(T.id)){p.t.push(N.id);n++}if(Array.isArray(p.ld)&&p.ld.includes(T.id))p.ld.push(N.id)});
+ save();R();toast(`Створено «${N.name}» (${N.short}): допущено ${n} ${pl(n,'людину','людини','людей')}. Додайте його в потрібний день кнопкою «＋ Додати»`,{l:'Скасувати',f:doUndo})}
+function delT(id){if(!ask('dt'+id))return;snap();S.types=S.types.filter(t=>t.id!==id);S.people.forEach(p=>{p.t=p.t.filter(i=>i!==id);if(Array.isArray(p.ld))p.ld=p.ld.filter(i=>i!==id)});S.types.forEach((t,k)=>t.o=k);
  const T=today();for(const d in S.days){if(d>=T&&S.days[d].s[id]){delete S.days[d].s[id];tidy(d)}}save();R();toast('Вид наряду видалено',{l:'Скасувати',f:doUndo})}
 
 /* --- меню «Ще» --- */
