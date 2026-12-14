@@ -26,7 +26,8 @@ const LS='nar1',LS_THEME='nar_theme',LS_ME='nar_me';
 const grp=p=>p.r==='sol'?0:1;
 const SEX=['m','f'];
 /* чи допущена людина до виду наряду (список — у картці людини) */
-const can=(p,T)=>Array.isArray(p.t)&&p.t.includes(T.id);
+const gOff=(T,g)=>Array.isArray(T.noG)&&T.noG.includes(g||'');
+const can=(p,T)=>Array.isArray(p.t)&&p.t.includes(T.id)&&!gOff(T,p.g);
 const gName=g=>g?'Група '+g:'Без групи';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -85,7 +86,7 @@ function migrate(s){
   if(p.k==='ch')p.k='m';
  });
  /* категорії видів наряду тепер лише для складу «дівчата/хлопці» */
- s.types.forEach(t=>{t.cats=['f','m'];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
+ s.types.forEach(t=>{t.cats=['f','m'];t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
  const TT={};s.types.forEach(t=>TT[t.id]=t);
  for(const d in s.days){
   let x=s.days[d];
@@ -571,20 +572,16 @@ function setT(id,f,v){const T=TY(id);if(!T)return;
  else T[f]=v;
  save();R()}
 function permBlock(T){const a=active(),n=a.filter(p=>can(p,T)).length,G=groups();
- return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. Окремо для кожного — у картці людини (вкладка «Люди»). Натисніть на групу, щоб допустити її всю; натисніть ще раз — повернеться як було:</div>`
-  +(G.length?`<div class="wd">${G.map(g=>{const L=a.filter(p=>p.g===g),k=L.filter(p=>can(p,T)).length;return `<button class="${k===L.length&&k?'on':''}" onclick="permG('${T.id}','${esc(g)}')" title="Допущено ${k} з ${L.length}">${esc(g||'без гр.')}${k&&k<L.length?' ('+k+')':''}</button>`}).join('')}</div>`:'')
+ return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. Окремо для кожного — у картці людини (вкладка «Люди»). Натисніть на групу, щоб <b>ця група не заступала</b> в цей наряд; натисніть ще раз — знову заступає (допуски людей при цьому не змінюються):</div>`
+  +(G.length?`<div class="wd">${G.map(g=>{const L=a.filter(p=>p.g===g),off=gOff(T,g),k=L.filter(p=>(p.t||[]).includes(T.id)).length;return `<button class="${off?'':'on'}" onclick="permG('${T.id}','${esc(g)}')" title="${off?'Група не заступає':'Допущено '+k+' з '+L.length}"${off?' style="text-decoration:line-through;opacity:.6"':''}>${esc(g||'без гр.')}<br><small>${off?'не заступає':k+' з '+L.length}</small></button>`}).join('')}</div>`:'')
   +`<div class="row2"><button class="sec sm" onclick="permAll('${T.id}',1)">Усі</button><button class="sec sm" onclick="permAll('${T.id}',2)">Лише сержанти</button><button class="sec sm" onclick="permAll('${T.id}',0)">Ніхто</button></div>`}
 function setPerm(p,tid,on){p.t=p.t.filter(i=>i!==tid);if(on)p.t.push(tid)}
 /* група: якщо всі вже допущені — зняти всім, інакше — допустити всіх */
-/* кнопка групи: 1-ше натискання — допустити всю групу (попередній стан запамʼятовується),
-   2-ге — повернути як було. Якщо запамʼятованого стану немає, а група вже вся допущена — зняти всім. */
-const PMEM={};
-function permG(tid,g){const T=TY(tid);if(!T)return;const L=active().filter(p=>p.g===g),all=L.every(p=>can(p,T)),k=tid+'|'+g;snap();let msg;
- if(!all){PMEM[k]=L.filter(p=>can(p,T)).map(p=>p.id);L.forEach(p=>setPerm(p,tid,true));msg=`${gName(g)}: усі допущені до «${T.short}»`}
- else if(PMEM[k]){const was=new Set(PMEM[k]);delete PMEM[k];L.forEach(p=>setPerm(p,tid,was.has(p.id)));msg=`${gName(g)}: «${T.short}» — повернуто як було`}
- else{L.forEach(p=>setPerm(p,tid,false));msg=`${gName(g)}: знято з «${T.short}»`}
- save();R();toast(msg,{l:'Скасувати',f:doUndo})}
-function permAll(tid,m){const T=TY(tid);if(!T)return;snap();Object.keys(PMEM).forEach(k=>{if(k.startsWith(tid+'|'))delete PMEM[k]});active().forEach(p=>setPerm(p,tid,m===1||(m===2&&p.r!=='sol')));save();R();
+/* кнопка групи: вмикає / вимикає всю групу для наряду, не змінюючи допусків окремих людей */
+function permG(tid,g){const T=TY(tid);if(!T)return;snap();T.noG=Array.isArray(T.noG)?T.noG:[];const off=gOff(T,g);
+ T.noG=off?T.noG.filter(x=>x!==g):[...T.noG,g];save();R();
+ toast(`${gName(g)} ${off?'знову заступає':'не заступає'} в «${T.short}»`,{l:'Скасувати',f:doUndo})}
+function permAll(tid,m){const T=TY(tid);if(!T)return;snap();if(m)T.noG=[];active().forEach(p=>setPerm(p,tid,m===1||(m===2&&p.r!=='sol')));save();R();
  toast(`«${T.short}»: `+(m===1?'допущені всі':m===2?'допущені лише сержанти':'знято всім'),{l:'Скасувати',f:doUndo})}
 function setTCat(id,k,on){const T=TY(id);if(!T)return;const c=T.cats.filter(z=>z!==k);if(on)c.push(k);
  if(!c.length){toast('Має бути хоча б одна категорія');return R()}T.cats=CATS.filter(z=>c.includes(z));normType(T);save();R()}
@@ -676,7 +673,7 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(p.g)}" onchange="setG('${id}',this.value)"></label>${gList()}
  <label class="fld"><span>Звання</span><select onchange="rk('${id}',this.value)">${rkOpts(p.r)}</select></label>
  <div class="st">Може заступати</div>
- ${S.types.length?S.types.map(Ty=>`<label class="chk"><input type="checkbox"${can(p,Ty)?' checked':''} onchange="pPerm('${id}','${Ty.id}',this.checked)"> ${esc(Ty.name)} (${esc(Ty.short)})</label>`).join('<br>'):'<div class="hint">Видів нарядів ще немає.</div>'}
+ ${S.types.length?S.types.map(Ty=>`<label class="chk"><input type="checkbox"${(p.t||[]).includes(Ty.id)?' checked':''} onchange="pPerm('${id}','${Ty.id}',this.checked)"> ${esc(Ty.name)} (${esc(Ty.short)})${gOff(Ty,p.g)?` <span class="mu">— група ${esc(p.g)} зараз не заступає</span>`:''}</label>`).join('<br>'):'<div class="hint">Видів нарядів ще немає.</div>'}
  <div class="row2" style="margin-top:8px;align-items:center"><input type="text" id="nt" list="tlist" placeholder="Свій наряд, напр. черговий факультету" onkeydown="if(event.key==='Enter')pNewT('${id}',this.value)"><button class="sec" style="width:auto" onclick="pNewT('${id}',$('nt').value)">＋ Додати</button></div><datalist id="tlist">${S.types.map(Ty=>`<option value="${esc(Ty.name)}">`).join('')}</datalist>
  <div class="hint">Впишіть назву наряду: якщо такого ще немає, його буде створено. Щоб людина заступала туди замість іншого наряду, зніміть галочку з того наряду.</div>
  <div class="st">Конфлікт інтересів</div>
