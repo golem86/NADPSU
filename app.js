@@ -498,13 +498,21 @@ function setT(id,f,v){const T=TY(id);if(!T)return;
  else T[f]=v;
  save();R()}
 function permBlock(T){const a=active(),n=a.filter(p=>can(p,T)).length,G=groups();
- return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. Окремо для кожного — у картці людини (вкладка «Люди»). Натисніть на групу, щоб допустити або зняти її всю:</div>`
+ return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. Окремо для кожного — у картці людини (вкладка «Люди»). Натисніть на групу, щоб допустити її всю; натисніть ще раз — повернеться як було:</div>`
   +(G.length?`<div class="wd">${G.map(g=>{const L=a.filter(p=>p.g===g),k=L.filter(p=>can(p,T)).length;return `<button class="${k===L.length&&k?'on':''}" onclick="permG('${T.id}','${esc(g)}')" title="Допущено ${k} з ${L.length}">${esc(g||'без гр.')}${k&&k<L.length?' ('+k+')':''}</button>`}).join('')}</div>`:'')
   +`<div class="row2"><button class="sec sm" onclick="permAll('${T.id}',1)">Усі</button><button class="sec sm" onclick="permAll('${T.id}',2)">Лише сержанти</button><button class="sec sm" onclick="permAll('${T.id}',0)">Ніхто</button></div>`}
 function setPerm(p,tid,on){p.t=p.t.filter(i=>i!==tid);if(on)p.t.push(tid)}
 /* група: якщо всі вже допущені — зняти всім, інакше — допустити всіх */
-function permG(tid,g){const T=TY(tid);if(!T)return;const L=active().filter(p=>p.g===g),all=L.every(p=>can(p,T));L.forEach(p=>setPerm(p,tid,!all));save();R()}
-function permAll(tid,m){if(!TY(tid))return;active().forEach(p=>setPerm(p,tid,m===1||(m===2&&p.r!=='sol')));save();R()}
+/* кнопка групи: 1-ше натискання — допустити всю групу (попередній стан запамʼятовується),
+   2-ге — повернути як було. Якщо запамʼятованого стану немає, а група вже вся допущена — зняти всім. */
+const PMEM={};
+function permG(tid,g){const T=TY(tid);if(!T)return;const L=active().filter(p=>p.g===g),all=L.every(p=>can(p,T)),k=tid+'|'+g;snap();let msg;
+ if(!all){PMEM[k]=L.filter(p=>can(p,T)).map(p=>p.id);L.forEach(p=>setPerm(p,tid,true));msg=`${gName(g)}: усі допущені до «${T.short}»`}
+ else if(PMEM[k]){const was=new Set(PMEM[k]);delete PMEM[k];L.forEach(p=>setPerm(p,tid,was.has(p.id)));msg=`${gName(g)}: «${T.short}» — повернуто як було`}
+ else{L.forEach(p=>setPerm(p,tid,false));msg=`${gName(g)}: знято з «${T.short}»`}
+ save();R();toast(msg,{l:'Скасувати',f:doUndo})}
+function permAll(tid,m){const T=TY(tid);if(!T)return;snap();Object.keys(PMEM).forEach(k=>{if(k.startsWith(tid+'|'))delete PMEM[k]});active().forEach(p=>setPerm(p,tid,m===1||(m===2&&p.r!=='sol')));save();R();
+ toast(`«${T.short}»: `+(m===1?'допущені всі':m===2?'допущені лише сержанти':'знято всім'),{l:'Скасувати',f:doUndo})}
 function setTCat(id,k,on){const T=TY(id);if(!T)return;const c=T.cats.filter(z=>z!==k);if(on)c.push(k);
  if(!c.length){toast('Має бути хоча б одна категорія');return R()}T.cats=CATS.filter(z=>c.includes(z));normType(T);save();R()}
 function setTWd(id,n){const T=TY(id);if(!T)return;T.wd=T.wd.includes(n)?T.wd.filter(z=>z!==n):[...T.wd,n].sort();save();R()}
