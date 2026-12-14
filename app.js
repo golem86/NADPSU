@@ -545,8 +545,7 @@ const addTs=()=>ADD.t||S.types.map(T=>T.id);
 function addTt(id,on){const c=addTs().filter(i=>i!==id);if(on)c.push(id);ADD.t=c}
 function gList(){return `<datalist id="glist">${groups().filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}
 function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
- let h=`<button class="sec wide" onclick="openSh({t:'conf'})">⚔ Конфлікт інтересів${S.conf.length?` · ${S.conf.length} ${pl(S.conf.length,'пара','пари','пар')}`:''}<div class="hint" style="margin:2px 0 0">Хто не може заступати в один день (родичі, подружжя тощо)</div></button>
- <button class="sec wide" onclick="openSh({t:'types'})">🗂 Хто в які наряди — швидко для цілої групи<div class="hint" style="margin:2px 0 0">У «Види нарядів» натисніть на номер групи</div></button>`;
+ let h=`<button class="sec wide" onclick="openSh({t:'types'})">🗂 Хто в які наряди — швидко для цілої групи<div class="hint" style="margin:2px 0 0">У «Види нарядів» натисніть на номер групи</div></button>`;
  const cm=confMap();
  const A=active(),af=A.filter(p=>p.k==='f').length;
  h+=A.length?`<div class="total">Усього: <b>${A.length}</b> ${pl(A.length,'людина','людини','людей')}<span class="mu"> · ${A.length-af} ${pl(A.length-af,'хлопець','хлопці','хлопців')}, ${af} ${pl(af,'дівчина','дівчини','дівчат')}</span></div>`:`<div class="hint">Поки нікого.</div>`;
@@ -601,7 +600,7 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  <div class="hint">Впишіть назву наряду: якщо такого ще немає, його буде створено. Щоб людина заступала туди замість іншого наряду, зніміть галочку з того наряду.</div>
  <div class="st">Конфлікт інтересів</div>
  ${cf.length?cf.map(c=>`<div class="cf"><span>Не ставити разом з <b>${esc(nm(c.a===id?c.b:c.a))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Немає.</div>'}
- <button class="sec wide" onclick="CA='${id}';openSh({t:'conf'})">＋ Додати конфлікт</button>
+ <button class="sec wide" onclick="CA='${id}';CBK='${id}';openSh({t:'conf'})">＋ Додати конфлікт</button>
  <div class="st">Коли не може заступати</div>`
  +(p.hold?`<div class="warnbox"><b>⛔ Не заступає безстроково</b> — з ${fd(p.hold.from)}${p.hold.note?' · '+esc(p.hold.note):''}<div class="hint" style="margin-bottom:0">Автоматично в наряди не ставиться, доки не натиснете кнопку нижче.</div></div><button class="sec wide" onclick="unHold('${id}')">✓ Знову може заступати</button>`
   :`<input type="text" id="hl_n" placeholder="Причина (необовʼязково), напр. лікування" style="width:100%"><button class="sec wide dng" onclick="setHold('${id}')">⛔ Не може заступати — безстроково</button><div class="hint">З сьогоднішнього дня і до відміни. Людина лишається у списку, але в наряди не ставиться. Для періоду з відомими датами — нижче.</div>`);
@@ -658,7 +657,7 @@ function purge(id){if(!ask('pg'+id))return;snap();S.people=S.people.filter(p=>p.
  for(const d in S.days){removeFrom(S.days[d],id);tidy(d)}save();closeSh();toast('Видалено',{l:'Скасувати',f:doUndo})}
 
 /* --- конфлікт інтересів --- */
-let CA='',CB='',CN='';
+let CA='',CB='',CN='',CBK='';
 function sheetConf(){if(!canEdit())return null;const L=active().sort(byName);
  const sel=(v,f)=>`<select style="width:100%" onchange="${f}=this.value"><option value="">— оберіть —</option>${L.map(p=>`<option value="${p.id}"${p.id===v?' selected':''}>${esc(p.name)}${p.g?' ('+esc(p.g)+')':''}</option>`).join('')}</select>`;
  let h=`<div class="shh"><div><div class="sht">Конфлікт інтересів</div><div class="mu">Ці люди ніколи не стоятимуть у наряді в один день</div></div>${xBtn}</div>`;
@@ -670,7 +669,7 @@ function sheetConf(){if(!canEdit())return null;const L=active().sort(byName);
  return h}
 function addConf(){if(!CA||!CB)return toast('Оберіть обох людей');if(CA===CB)return toast('Оберіть двох різних людей');
  if(S.conf.some(c=>(c.a===CA&&c.b===CB)||(c.a===CB&&c.b===CA)))return toast('Така пара вже є');
- S.conf.push({id:uid('c'),a:CA,b:CB,note:CN.trim()});const a=CA,b=CB;CA=CB=CN='';save();R();
+ S.conf.push({id:uid('c'),a:CA,b:CB,note:CN.trim()});const a=CA,b=CB;CA=CB=CN='';save();if(CBK){const k=CBK;CBK='';openSh({t:'p',id:k})}else R();
  const ds=Object.keys(S.days).filter(d=>d>=today()&&allIds(S.days[d]).includes(a)&&allIds(S.days[d]).includes(b));
  if(ds.length)toast(`Ці люди вже разом на ${ds.length} ${pl(ds.length,'день','дні','днів')}`,{l:'Переставити',f:()=>{snap();refillDays(ds);save();R();toast('Переставлено',{l:'Скасувати',f:doUndo})}});
  else toast('Пару додано')}
