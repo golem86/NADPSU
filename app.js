@@ -550,16 +550,25 @@ function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
  const cm=confMap();
  const A=active(),af=A.filter(p=>p.k==='f').length;
  h+=A.length?`<div class="total">Усього: <b>${A.length}</b> ${pl(A.length,'людина','людини','людей')}<span class="mu"> · ${A.length-af} ${pl(A.length-af,'хлопець','хлопці','хлопців')}, ${af} ${pl(af,'дівчина','дівчини','дівчат')}</span></div>`:`<div class="hint">Поки нікого.</div>`;
+ if(S.people.length)h+=`<input type="search" id="pq" placeholder="🔍 Пошук за прізвищем" value="${esc(PQ)}" oninput="PQ=this.value;pSearch()" style="width:100%;margin-top:10px" autocomplete="off"><div id="pres">${pResults()}</div>`;
+ h+=`<div id="pgr"${PQ.trim()?' hidden':''}>`;
  for(const[gi,g]of groups().entries()){const L=active().filter(p=>p.g===g).sort(byName),nf=L.filter(p=>p.k==='f').length;
   const op=OPEN.has(g),na=L.filter(p=>offOn(p,T)).length;
   h+=`<div class="pr gh" onclick="tgG(groups()[${gi}])" role="button" aria-expanded="${op}"><div class="nm"><b>${esc(gName(g))}</b><span class="rk">${L.length}</span><div class="cnt">${L.length-nf} ${pl(L.length-nf,'хлопець','хлопці','хлопців')}, ${nf} ${pl(nf,'дівчина','дівчини','дівчат')}${na?` · <span class="dng">⛔ ${na} недоступн${na===1?'ий':'і'}</span>`:''}</div></div><span class="chev">${op?'▾':'▸'}</span></div>`;
-  if(op)L.forEach(p=>{const cur=offOn(p,T),nx=!cur&&p.off.filter(o=>o.from>T).sort((a,b)=>a.from<b.from?-1:1)[0],a=t[p.id],ts=tShort(p);
-   h+=`<div class="pr${cur?' na':''}" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm"><b>${esc(p.name)}</b><span class="rk">${RS[p.r]}</span>${cm[p.id]?' <span title="Є конфлікт інтересів">⚔</span>':''}<div class="cnt">${ts?esc(ts):'<span class="dng">не допущений до нарядів</span>'} · ${a.mo} цього міс. · ${a.tot} всього${cur?' · <span class="dng">⛔ '+esc(offTx(cur))+'</span>':nx?' · з '+fd(nx.from)+' недоступний':''}</div></div><span class="chev">›</span></div>`})}
+  if(op)L.forEach(p=>h+=pRow(p,T,t,cm))}
  const G=S.people.filter(p=>p.gone).sort(byName);
  if(G.length){const op=OPEN.has(GONE);
   h+=`<div class="pr gh" onclick="tgG(GONE)" role="button" aria-expanded="${op}"><div class="nm"><b>Вибули</b><span class="rk">${G.length}</span></div><span class="chev">${op?'▾':'▸'}</span></div>`;
   if(op)h+=G.map(p=>`<div class="pr" style="opacity:.6" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm">${esc(p.name)} <span class="rk">${esc(gName(p.g))}</span></div><span class="chev">›</span></div>`).join('')}
- return h}
+ return h+'</div>'}
+function pRow(p,T,t,cm,sg){const cur=offOn(p,T),nx=!cur&&p.off.filter(o=>o.from>T).sort((a,b)=>a.from<b.from?-1:1)[0],a=t[p.id],ts=tShort(p);
+   return `<div class="pr${cur?' na':''}" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm"><b>${esc(p.name)}</b><span class="rk">${RS[p.r]}</span>${sg?`<span class="rk">${esc(p.gone?'вибув':p.g||'без гр.')}</span>`:''}${cm[p.id]?' <span title="Є конфлікт інтересів">⚔</span>':''}<div class="cnt">${ts?esc(ts):'<span class="dng">не допущений до нарядів</span>'} · ${a.mo} цього міс. · ${a.tot} всього${cur?' · <span class="dng">⛔ '+esc(offTx(cur))+'</span>':nx?' · з '+fd(nx.from)+' недоступний':''}</div></div><span class="chev">›</span></div>`}
+/* пошук: оновлює лише результати, щоб поле не втрачало фокус */
+let PQ='';
+function pResults(){const q=PQ.trim().toLowerCase().replace(/['’ʼ`]/g,'');if(!q)return '';
+ const T=today(),t=stats(MONTH),cm=confMap(),L=S.people.filter(p=>p.name.toLowerCase().replace(/['’ʼ`]/g,'').includes(q)).sort(byName);
+ return `<div class="hint">${L.length?`Знайдено: ${L.length}`:'Нікого не знайдено'}</div>`+L.map(p=>pRow(p,T,t,cm,1)).join('')}
+function pSearch(){const r=$('pres'),g=$('pgr');if(!r||!g)return R();r.innerHTML=pResults();g.hidden=!!PQ.trim()}
 /* розгорнуті групи — лише до перезавантаження сторінки: при вході всі згорнуті */
 const OPEN=new Set(),GONE='\u0000вибули';
 function tgG(g){OPEN.has(g)?OPEN.delete(g):OPEN.add(g);R()}
