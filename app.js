@@ -30,6 +30,7 @@ const gOff=(T,g)=>Array.isArray(T.noG)&&T.noG.includes(g||'');
 const can=(p,T)=>Array.isArray(p.t)&&p.t.includes(T.id)&&!gOff(T,p.g)&&(!T.sex||p.k===T.sex);
 const SEXL={'':'хлопці й дівчата',m:'лише хлопці',f:'лише дівчата'};
 const isLead=p=>p&&p.r!=='sol';
+const RORD=['sol','msg','sgt','ssg','gsg'],rnk=p=>p?RORD.indexOf(p.r):-1;
 const slN=(sl,T)=>sl&&sl.n>0?sl.n:T.slots;
 const slLbl=(T,sl,j)=>T.lead&&j===0?T.short+' · старший':(sl.ids.length>1?T.short+' '+(j+1):T.short);
 const gName=g=>g?'Група '+g:'Без групи';
@@ -219,7 +220,12 @@ function fillType(x,d,st,T,u){
  /* старший: перше місце — лише сержантський склад */
  if(T.lead&&!sl.ids[0]){let r=null;for(const adj of[false,true]){r=pick(pool.filter(isLead),st,d,1,u,{cap:T.cnt,adj})[0];if(r)break}
   if(r){sl.ids[0]=r[0].id;sl.pin[0]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt)}}
- const free=sl.ids.map((v,i)=>v?-1:i).filter(i=>i>=0&&!(T.lead&&i===0));if(!free.length)return;
+ const free=sl.ids.map((v,i)=>v?-1:i).filter(i=>i>=0&&!(T.lead&&i===0));if(!free.length&&!T.lead)return;
+ /* наряд зі старшим: решта — в першу чергу солдати; старший має бути найвищим за званням */
+ if(T.lead){free.forEach(i=>{let r=null;for(const P of[pool.filter(p=>p.r==='sol'),pool])for(const adj of[false,true]){if(r)break;r=pick(P,st,d,1,u,{cap:T.cnt,adj})[0]}
+   if(r){sl.ids[i]=r[0].id;sl.pin[i]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt)}});
+  if(!sl.pin[0]){let b=0;sl.ids.forEach((id,j)=>{if(j&&id&&!sl.pin[j]&&rnk(PP(id))>rnk(PP(sl.ids[b])))b=j});if(b){const t=sl.ids[0];sl.ids[0]=sl.ids[b];sl.ids[b]=t}}
+  return}
  const fixed=sl.ids.filter(Boolean).map(PP).filter(Boolean);
  const comp=sl.comp||T.comp;let need=comp?comp.split(''):[];
  if(need.length)fixed.forEach(p=>{const i=need.indexOf(p.k);if(i>=0)need.splice(i,1);else need.pop()});
