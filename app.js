@@ -599,7 +599,7 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  <div class="st">Наряди</div>${pDuties(id)}
  <div class="st">Інше</div>`;
  h+=p.gone?`<button class="sec wide" onclick="restore('${id}')">Повернути до списку</button><button class="sec wide dng" onclick="purge('${id}')">${CF==='pg'+id?'Точно? Наряди цієї людини зникнуть з історії':'Видалити назавжди'}</button>`
-  :`<button class="sec wide dng" onclick="retire('${id}')">${CF==='rt'+id?'Точно? Натисніть ще раз':'Вибув — прибрати зі списку'}</button><div class="hint">Минулі наряди лишаться в історії та обліку; з майбутніх людину буде знято.</div>`;
+  :`<button class="sec wide dng" onclick="retire('${id}')">${CF==='rt'+id?'Точно? Натисніть ще раз':'Вибув — прибрати зі списку'}</button><div class="hint">Минулі наряди лишаться в картці та обліку; з майбутніх людину буде знято.</div>`;
  return h}
 /* усі наряди людини (минулі й заплановані), від найновіших */
 function pDuties(id){const T=today(),L=Object.keys(S.days).filter(d=>allIds(S.days[d]).includes(id)).sort().reverse();
