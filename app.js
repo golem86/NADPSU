@@ -68,7 +68,7 @@ function normType(t,i){
  t.slots=Math.max(1,Math.min(10,t.slots|0||1));
  t.cats=(Array.isArray(t.cats)?t.cats:[]).filter(k=>CATS.includes(k));if(!t.cats.length)t.cats=['m','f'];
  t.comp=typeof t.comp==='string'&&t.comp.length===t.slots&&t.comp.split('').every(k=>t.cats.includes(k))?t.comp:'';
- t.same=!!t.same;t.cnt=t.cnt!==false;t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;
+ t.same=!!t.same;t.cnt=t.cnt!==false;t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;
  t.wd=[...new Set((Array.isArray(t.wd)?t.wd:ALLWD).filter(n=>Number.isInteger(n)&&n>=0&&n<=6))];
  if(typeof t.o!=='number')t.o=i;return t}
 function normSlot(sl,n){const I=Array.isArray(sl.ids)?sl.ids:[];sl.ids=Array.from({length:n},(_,j)=>typeof I[j]==='string'?I[j]:'');if(!Array.isArray(sl.pin))sl.pin=[];sl.pin=sl.ids.map((v,j)=>!!v&&!!(sl.pin||[])[j]);return sl}
@@ -94,7 +94,7 @@ function migrate(s){
   if(p.k==='ch')p.k='m';
  });
  /* категорії видів наряду тепер лише для складу «дівчата/хлопці» */
- s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
+ s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
  const TT={};s.types.forEach(t=>TT[t.id]=t);
  for(const d in s.days){
   let x=s.days[d];
@@ -199,6 +199,7 @@ function stats(M){
   new Set(allIds(x)).forEach(i=>{const a=t[i];if(a)a.days.add(dn)});
   new Set(cntIds(x)).forEach(i=>{const a=t[i];if(!a)return;a.tot++;if(w)a.we++;if(inM)a.mo++;if(dn>a.last)a.last=dn})}
  return t}
+function unbump(t,id,d,counted){const a=t[id];if(!a)return;a.days.delete(dnum(d));if(counted){a.tot--;if(we(d))a.we--;a.mo--}}
 function bump(t,id,d,counted){const a=t[id];if(!a)return;const dn=dnum(d);a.days.add(dn);
  if(counted){a.tot++;if(we(d))a.we++;a.mo++;if(dn>a.last)a.last=dn}}
 function gap(a,dn){for(let k=1;k<=6;k++)if(a.days.has(dn-k)||a.days.has(dn+k))return k;return 99}
@@ -254,6 +255,12 @@ function fillType(x,d,st,T,u){
  const ord=k=>CATS.indexOf(k)===-1?9:['ch','f','m'].indexOf(k);
  const sel=(best||part||{res:[]}).res.slice().sort((a,b)=>ord(a.k)-ord(b.k));
  free.forEach((i,j)=>{const p=sel[j];if(p){sl.ids[i]=p.id;sl.pin[i]=false;u.add(p.id);bump(st,p.id,d,T.cnt)}});
+ /* змішаний склад: якщо всі лише солдати або лише сержанти — одного з автопідібраних міняємо на іншого (тієї ж статі) */
+ if(T.mix&&sl.ids.filter(Boolean).length>=2){const P=sl.ids.map(PP);const hasS=P.some(isLead),hasO=P.some(p=>p&&!isLead(p));
+  if(!(hasS&&hasO)){const want=hasS?(p=>!isLead(p)):isLead;
+   for(let j=sl.ids.length-1;j>=0;j--){const o=P[j];if(!o||sl.pin[j])continue;u.delete(o.id);unbump(st,o.id,d,T.cnt);
+    let r=null;for(const adj of[false,true]){if(r)break;r=pick(pool.filter(p=>want(p)&&p.k===o.k),st,d,1,u,{cap:T.cnt,adj})[0]}
+    if(r){sl.ids[j]=r[0].id;u.add(r[0].id);bump(st,r[0].id,d,T.cnt);break}u.add(o.id);bump(st,o.id,d,T.cnt)}}}
 }
 function fillEx(x,d,st,e,u){const cnt=!e.nc,pool=active().filter(p=>e.kd.includes(p.k));
  for(let j=0;j<e.c;j++){if(e.ids[j])continue;let r=null;
@@ -605,6 +612,7 @@ function sheetTypes(){if(!canEdit())return null;
   <label class="fld"><span>Скільки людей</span><input type="number" min="1" max="10" value="${T.slots}" onchange="setT('${T.id}','slots',this.value)"></label>
   <label class="fld"><span>Хто може</span><select onchange="setT('${T.id}','sex',this.value)">${['','m','f'].map(v=>`<option value="${v}"${T.sex===v?' selected':''}>${SEXL[v][0].toUpperCase()+SEXL[v].slice(1)}</option>`).join('')}</select></label>
   <label class="chk"><input type="checkbox"${T.lead?' checked':''} onchange="setT('${T.id}','lead',this.checked)"> Перший — старший (хто позначений «Старший» у картці людини; спочатку — сержантський склад)</label>
+  ${T.lead?'':`<label class="chk"><input type="checkbox"${T.mix?' checked':''} onchange="setT('${T.id}','mix',this.checked)"> Змішаний склад — і солдати, і сержанти (не лише одні)</label>`}
   ${permBlock(T)}
   ${cb.length?`<label class="fld"><span>Склад за замовч.</span><select onchange="setT('${T.id}','comp',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${T.comp===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`:''}
   ${T.slots>1?`<label class="chk"><input type="checkbox"${T.same?' checked':''} onchange="setT('${T.id}','same',this.checked)"> Один рівень у зміні (солдати з солдатами, сержанти з сержантами)</label>`:''}
@@ -621,6 +629,7 @@ function setT(id,f,v){const T=TY(id);if(!T)return;
  else if(f==='comp')T.comp=v;
  else if(f==='sex')T.sex=['m','f'].includes(v)?v:'';
  else if(f==='lead')T.lead=!!v;
+ else if(f==='mix')T.mix=!!v;
  else T[f]=v;
  save();R()}
 function permBlock(T){const a=active(),n=a.filter(p=>can(p,T)).length,G=groups();
