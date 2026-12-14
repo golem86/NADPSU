@@ -511,7 +511,7 @@ function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days
  if(past)h+=`<div class="hint">Минулий день: внесіть, хто фактично заступав, — це врахується в обліку.</div>`;
  if(iss.length)h+=`<div class="warnbox"><b>Зауваження</b><ul>${iss.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`;
  S.types.forEach(Ty=>{
-  if(!isOn(Ty,d,x)&&!(x.s[Ty.id]&&x.s[Ty.id].ids.some(Boolean))){h+=`<div class="inact"><span>${esc(Ty.name)} — цього дня немає</span><button class="sec sm" onclick="setOn('${d}','${Ty.id}',true)">＋ Додати</button></div>`;return}
+  if(!isOn(Ty,d,x)&&!(x.s[Ty.id]&&x.s[Ty.id].ids.some(Boolean))){const an=ADDN[d+'|'+Ty.id]||Ty.slots;h+=`<div class="inact"><span>${esc(Ty.name)} — цього дня немає</span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span style="display:flex;gap:4px;align-items:center" title="Скільки людей"><button class="sec sm" style="width:36px;padding-left:0;padding-right:0" onclick="addN('${d}','${Ty.id}',-1)"${an<=1?' disabled':''} aria-label="Менше людей">−</button><b style="min-width:52px;text-align:center">${an} ${pl(an,'люд.','люд.','люд.')}</b><button class="sec sm" style="width:36px;padding-left:0;padding-right:0" onclick="addN('${d}','${Ty.id}',1)"${an>=20?' disabled':''} aria-label="Більше людей">＋</button></span><button class="sec sm" style="width:auto" onclick="addOn('${d}','${Ty.id}')">Додати</button></span></div>`;return}
   const sl=x.s[Ty.id]?slotOf(x,Ty):{ids:Array(Ty.slots).fill(''),pin:Array(Ty.slots).fill(false)},cands=active().filter(p=>can(p,Ty)),cb=combos(Ty);
   h+=`<div class="st" style="display:flex;justify-content:space-between;align-items:center">${esc(Ty.name)}<button class="sec sm" style="text-transform:none;letter-spacing:0;font-weight:500" onclick="setOn('${d}','${Ty.id}',false)">Прибрати з дня</button></div>`;
   const can0=cands.length,nn=sl.ids.length;
@@ -540,6 +540,12 @@ function xform(d){return `<div class="xf"><div class="st" style="margin-top:4px"
 function slotByKey(x,key){if(key.startsWith('t:')){const T=TY(key.slice(2));return T?slotOf(x,T):null}return x.ex[+key.slice(2)]}
 function setSlot(d,key,i,v){if(!canEdit())return;const x=mk(d),sl=slotByKey(x,key);if(!sl)return;sl.ids[i]=v;sl.pin[i]=!!v;tidy(d);save();R()}
 function tp(d,key,i){const x=mk(d),sl=slotByKey(x,key);if(!sl)return;sl.pin[i]=!sl.pin[i];save();R()}
+const ADDN={};
+function addN(d,tid,dl){const T=TY(tid);if(!T)return;const k=d+'|'+tid;ADDN[k]=Math.max(1,Math.min(20,(ADDN[k]||T.slots)+dl));R()}
+/* додати наряд у день із вибраною кількістю людей; підбирає лише цей наряд, інші не чіпає */
+function addOn(d,tid){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;const k=d+'|'+tid,n=ADDN[k]||T.slots;delete ADDN[k];
+ const sl=slotOf(x,T);if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;if(n===T.slots)delete sl.n;else sl.n=n;sl.ids=sl.ids.slice(0,n);sl.pin=sl.pin.slice(0,n);normSlot(sl,n);
+ if(d>=today()){CMAP=confMap();fillType(x,d,stats(d.slice(0,7)),T,new Set(allIds(x)))}tidy(d);save();R()}
 function setDayN(d,tid,dl){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;const sl=slotOf(x,T),n=Math.max(1,Math.min(20,sl.ids.length+dl));
  if(n===sl.ids.length)return;if(typeof sl.on!=='boolean'&&!T.wd.includes(dow(d)))sl.on=true;
  if(n===T.slots)delete sl.n;else sl.n=n;sl.ids=sl.ids.slice(0,n);sl.pin=sl.pin.slice(0,n);normSlot(sl,n);
