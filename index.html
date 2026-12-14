@@ -77,7 +77,7 @@ textarea{width:100%;min-height:96px;resize:vertical}
 .sb{overflow:auto;padding:14px 16px calc(22px + env(safe-area-inset-bottom));overscroll-behavior:contain}
 @media(min-width:720px){.sh{bottom:auto;top:4vh;border-radius:22px;max-height:92vh}}
 /* відкрите вікно не перекриває верхню панель: «Назад»/«Вперед» спрацьовують одразу */
-body:has(#sh:not([hidden])) .top{z-index:21}
+body:has(#sh:not([hidden])) .top{z-index:21;box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(-100vmax -100vmax 0 -100vmax)}
 body:has(#sh:not([hidden])) .sh{max-height:calc(100dvh - 64px)}
 @media(min-width:720px){body:has(#sh:not([hidden])) .sh{top:64px;max-height:calc(100dvh - 80px)}}
 .shh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -158,8 +158,8 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu);
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=36"></script>
-<script src="app.js?v=36"></script>
-<script type="module" src="cloud.js?v=36"></script>
+<script src="config.js?v=37"></script>
+<script src="app.js?v=37"></script>
+<script type="module" src="cloud.js?v=37"></script>
 </body>
 </html>

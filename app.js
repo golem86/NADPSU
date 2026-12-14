@@ -30,6 +30,8 @@ const gOff=(T,g)=>Array.isArray(T.noG)&&T.noG.includes(g||'');
 const can=(p,T)=>Array.isArray(p.t)&&p.t.includes(T.id)&&!gOff(T,p.g)&&(!T.sex||p.k===T.sex);
 const SEXL={'':'хлопці й дівчата',m:'лише хлопці',f:'лише дівчата'};
 const isLead=p=>p&&p.r!=='sol';
+/* особливі наряди: «старший» — лише ЧП; «змішаний склад» — лише ЧП і РЇ; у ЧП — лише хлопці */
+const isCP=T=>!!T&&(T.short==='ЧП'||/підрозділ/i.test(T.name)),isRI=T=>!!T&&(T.short==='РЇ'||T.short==='РІ'||/їдальн/i.test(T.name));
 /* хто може бути старшим: позначка в картці; поки не позначали — сержантський склад */
 const canLead=(p,T)=>can(p,T)&&(Array.isArray(p.ld)?p.ld.includes(T.id):isLead(p));
 const RORD=['sol','msg','sgt','ssg','gsg'],rnk=p=>p?RORD.indexOf(p.r):-1;
@@ -94,7 +96,7 @@ function migrate(s){
   if(p.k==='ch')p.k='m';
  });
  /* категорії видів наряду тепер лише для складу «дівчата/хлопці» */
- s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
+ s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;if(isCP(t))t.sex='m';else t.lead=false;if(!isCP(t)&&!isRI(t))t.mix=false;t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
  const TT={};s.types.forEach(t=>TT[t.id]=t);
  for(const d in s.days){
   let x=s.days[d];
@@ -228,7 +230,7 @@ function fillType(x,d,st,T,u){
  /* наряд зі старшим: 3–4 із сержантського складу (разом зі старшим), решта — солдати; не вистачає — ставить як може.
     Старший має бути найвищим за званням */
  if(T.lead){let flex=false;const sgN=()=>sl.ids.filter(id=>isLead(PP(id))).length;
-  free.forEach(i=>{let r=null;const c=sgN(),w=c<3?'s':(c<4&&!flex?'a':'o');if(w==='a')flex=true;
+  free.forEach(i=>{let r=null;const c=sgN(),w=!T.mix?'a':c<3?'s':(c<4&&!flex?'a':'o');if(w==='a')flex=true;
    const Ps=w==='s'?[pool.filter(isLead),pool]:w==='o'?[pool.filter(p=>!isLead(p)),pool]:[pool];
    for(const P of Ps)for(const adj of[false,true]){if(r)break;r=pick(P,st,d,1,u,{cap:T.cnt,adj})[0]}
    if(r){sl.ids[i]=r[0].id;sl.pin[i]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt)}});
@@ -613,9 +615,9 @@ function sheetTypes(){if(!canEdit())return null;
   <label class="fld"><span>Назва</span><input type="text" value="${esc(T.name)}" onchange="setT('${T.id}','name',this.value)"></label>
   <label class="fld"><span>Скорочення</span><input type="text" maxlength="6" value="${esc(T.short)}" onchange="setT('${T.id}','short',this.value)"></label>
   <label class="fld"><span>Скільки людей</span><input type="number" min="1" max="10" value="${T.slots}" onchange="setT('${T.id}','slots',this.value)"></label>
-  <label class="fld"><span>Хто може</span><select onchange="setT('${T.id}','sex',this.value)">${['','m','f'].map(v=>`<option value="${v}"${T.sex===v?' selected':''}>${SEXL[v][0].toUpperCase()+SEXL[v].slice(1)}</option>`).join('')}</select></label>
-  <label class="chk"><input type="checkbox"${T.lead?' checked':''} onchange="setT('${T.id}','lead',this.checked)"> Перший — старший (хто позначений «Старший» у картці людини; спочатку — сержантський склад)</label>
-  ${T.lead?'':`<label class="chk"><input type="checkbox"${T.mix?' checked':''} onchange="setT('${T.id}','mix',this.checked)"> Змішаний склад — і солдати, і сержанти (не лише одні)</label>`}
+  ${isCP(T)?`<label class="fld"><span>Хто може</span><b style="padding:10px 0">Лише хлопці</b></label>`:`<label class="fld"><span>Хто може</span><select onchange="setT('${T.id}','sex',this.value)">${['','m','f'].map(v=>`<option value="${v}"${T.sex===v?' selected':''}>${SEXL[v][0].toUpperCase()+SEXL[v].slice(1)}</option>`).join('')}</select></label>`}
+  ${isCP(T)?`<label class="chk"><input type="checkbox"${T.lead?' checked':''} onchange="setT('${T.id}','lead',this.checked)"> Перший — старший (хто позначений «Старший ЧП» у картці людини; спочатку — сержантський склад)</label>`:''}
+  ${!isCP(T)&&!isRI(T)?'':`<label class="chk"><input type="checkbox"${T.mix?' checked':''} onchange="setT('${T.id}','mix',this.checked)"> Змішаний склад — і солдати, і сержанти${isCP(T)?' (3–4 із сержантського складу, решта — солдати)':' (не лише одні)'}</label>`}
   ${permBlock(T)}
   ${cb.length?`<label class="fld"><span>Склад за замовч.</span><select onchange="setT('${T.id}','comp',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${T.comp===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`:''}
   ${T.slots>1?`<label class="chk"><input type="checkbox"${T.same?' checked':''} onchange="setT('${T.id}','same',this.checked)"> Один рівень у зміні (солдати з солдатами, сержанти з сержантами)</label>`:''}
@@ -630,9 +632,9 @@ function setT(id,f,v){const T=TY(id);if(!T)return;
  else if(f==='slots'){T.slots=Math.max(1,Math.min(10,v|0||1));if(T.comp&&T.comp.length!==T.slots)T.comp='';const td=today();for(const d in S.days){if(d<td)continue;const sl=S.days[d].s[id];if(sl&&!sl.n){normSlot(sl,T.slots);if(sl.comp&&sl.comp.length!==T.slots)delete sl.comp}}
   if(!T.comp){const df=DEF_TYPES().find(z=>z.id===T.id);if(df&&df.comp&&combos(T).includes(df.comp))T.comp=df.comp}}
  else if(f==='comp')T.comp=v;
- else if(f==='sex')T.sex=['m','f'].includes(v)?v:'';
- else if(f==='lead')T.lead=!!v;
- else if(f==='mix')T.mix=!!v;
+ else if(f==='sex')T.sex=isCP(T)?'m':['m','f'].includes(v)?v:'';
+ else if(f==='lead')T.lead=isCP(T)&&!!v;
+ else if(f==='mix')T.mix=(isCP(T)||isRI(T))&&!!v;
  else T[f]=v;
  save();R()}
 function permBlock(T){const a=active(),n=a.filter(p=>can(p,T)).length,G=groups();
@@ -736,7 +738,7 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(p.g)}" onchange="setG('${id}',this.value)"></label>${gList()}
  <label class="fld"><span>Звання</span><select onchange="rk('${id}',this.value)">${rkOpts(p.r)}</select></label>
  <div class="st">Може заступати</div>
- ${S.types.length?S.types.map(Ty=>`<label class="chk"><input type="checkbox"${(p.t||[]).includes(Ty.id)?' checked':''} onchange="pPerm('${id}','${Ty.id}',this.checked)"> ${esc(Ty.name)} (${esc(Ty.short)})${gOff(Ty,p.g)?` <span class="mu">— група ${esc(p.g)} зараз не заступає</span>`:''}</label>${Ty.lead?`<br><label class="chk" style="margin-left:28px"><input type="checkbox"${(Array.isArray(p.ld)?p.ld.includes(Ty.id):isLead(p))&&(p.t||[]).includes(Ty.id)?' checked':''} onchange="pLead('${id}','${Ty.id}',this.checked)"> Старший ${esc(Ty.short)}</label>`:''}`).join('<br>'):'<div class="hint">Видів нарядів ще немає.</div>'}
+ ${S.types.length?S.types.filter(Ty=>!Ty.sex||Ty.sex===p.k).map(Ty=>`<label class="chk"><input type="checkbox"${(p.t||[]).includes(Ty.id)?' checked':''} onchange="pPerm('${id}','${Ty.id}',this.checked)"> ${esc(Ty.name)} (${esc(Ty.short)})${gOff(Ty,p.g)?` <span class="mu">— група ${esc(p.g)} зараз не заступає</span>`:''}</label>${Ty.lead&&isCP(Ty)?`<br><label class="chk" style="margin-left:28px"><input type="checkbox"${(Array.isArray(p.ld)?p.ld.includes(Ty.id):isLead(p))&&(p.t||[]).includes(Ty.id)?' checked':''} onchange="pLead('${id}','${Ty.id}',this.checked)"> Старший ${esc(Ty.short)}</label>`:''}`).join('<br>'):'<div class="hint">Видів нарядів ще немає.</div>'}
  <div class="row2" style="margin-top:8px;align-items:center"><input type="text" id="nt" list="tlist" placeholder="Свій наряд, напр. черговий факультету" onkeydown="if(event.key==='Enter')pNewT('${id}',this.value)"><button class="sec" style="width:auto" onclick="pNewT('${id}',$('nt').value)">＋ Додати</button></div><datalist id="tlist">${S.types.map(Ty=>`<option value="${esc(Ty.name)}">`).join('')}</datalist>
  <div class="hint">Впишіть назву наряду: якщо такого ще немає, його буде створено. Щоб людина заступала туди замість іншого наряду, зніміть галочку з того наряду.</div>
  <div class="st">Конфлікт інтересів</div>
