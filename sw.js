@@ -1,4 +1,4 @@
-const CACHE = 'naryad-v4';
+const CACHE = 'naryad-v5';
 const PRECACHE = ['./', './index.html', './config.js', './cloud.js', './manifest.webmanifest', './icon.svg'];
 const SDK_HOST = 'www.gstatic.com';
 
@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
 
   // Власні файли: спершу мережа (щоб оновлення було видно одразу), без мережі — кеш
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.ok && res.type === 'basic') {
           const copy = res.clone();
