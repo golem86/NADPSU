@@ -1,5 +1,6 @@
-const CACHE = 'naryad-v2';
-const PRECACHE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'naryad-v3';
+const PRECACHE = ['./', './index.html', './config.js', './cloud.js', './manifest.webmanifest', './icon.svg'];
+const SDK_HOST = 'www.gstatic.com';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -20,8 +21,24 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // Бібліотеки Firebase мають версію в адресі й не змінюються — беремо з кешу (щоб додаток відкривався без інтернету)
+  if (url.host === SDK_HOST && url.pathname.startsWith('/firebasejs/')) {
+    event.respondWith(
+      caches.match(req).then((cached) => cached || fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }))
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
+  // Власні файли: спершу мережа (щоб оновлення було видно одразу), без мережі — кеш
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -32,7 +49,7 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(() =>
-        caches.match(req).then((cached) => {
+        caches.match(req, { ignoreSearch: true }).then((cached) => {
           if (cached) return cached;
           if (req.mode === 'navigate') return caches.match('./index.html');
           return Response.error();

@@ -1,0 +1,658 @@
+'use strict';
+/* =========================================================
+   Наряд — складання графіка нарядів
+   Дані: S = {people, types, conf, set, days}
+   ========================================================= */
+
+/* ---------- довідники ---------- */
+const $=id=>document.getElementById(id);
+const MN=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+const MG=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+const WD=['нд','пн','вт','ср','чт','пт','сб'];
+const WDL=['неділя','понеділок','вівторок','середа','четвер','пʼятниця','субота'];
+const WORDER=[1,2,3,4,5,6,0];
+const CATS=['ch','f','m'];
+const KN={ch:'Чергові',f:'Дівчата',m:'Хлопці'};
+const K1={ch:'Черговий',f:'Дівчина',m:'Хлопець'};
+const RN={sol:'Солдат',msg:'Мол. сержант',sgt:'Сержант',ssg:'Ст. сержант',gsg:'Гол. сержант'};
+const RS={sol:'солд.',msg:'мол. серж.',sgt:'серж.',ssg:'ст. серж.',gsg:'гол. серж.'};
+const ALLWD=[0,1,2,3,4,5,6];
+const DEF_TYPES=()=>[
+ {id:'ch',name:'Черговий курсу',short:'ЧК',slots:1,cats:['ch'],comp:'',same:false,cnt:true,wd:ALLWD.slice(),o:0},
+ {id:'dk',name:'Днювальні',short:'ДК',slots:3,cats:['f','m'],comp:'fmm',same:true,cnt:true,wd:ALLWD.slice(),o:1}];
+const LS='nar1',LS_THEME='nar_theme',LS_ME='nar_me';
+
+/* ---------- утиліти ---------- */
+const grp=p=>p.r==='sol'?0:1;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=t=>t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate());
+const today=()=>ymd(new Date());
+const curMonth=()=>today().slice(0,7);
+const addD=(d,n)=>{const t=new Date(d+'T12:00:00');t.setDate(t.getDate()+n);return ymd(t)};
+const fd=d=>d.slice(8)+'.'+d.slice(5,7);
+const fdl=d=>(+d.slice(8))+' '+MG[+d.slice(5,7)-1];
+const dim=m=>{const[y,mm]=m.split('-').map(Number);return new Date(y,mm,0).getDate()};
+const dow=d=>new Date(d+'T12:00:00').getDay();
+const we=d=>{const w=dow(d);return w===0||w===6};
+const dnum=d=>Math.round(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8))/864e5);
+const pl=(n,a,b,c)=>{const m10=n%10,m100=n%100;return m10===1&&m100!==11?a:m10>=2&&m10<=4&&(m100<10||m100>=20)?b:c};
+const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
+const inO=(o,d)=>(!o.from||d>=o.from)&&d<=o.to;
+const offOn=(p,d)=>p.off.find(o=>inO(o,d));
+const av=(p,d)=>!offOn(p,d);
+const offTx=o=>(o.from?(o.from===o.to?fd(o.from):fd(o.from)+'–'+fd(o.to)):'до '+fd(o.to))+(o.note?' · '+o.note:'');
+const uid=(c='p')=>c+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const catN=(k,n)=>k==='ch'?pl(n,'черговий','чергові','чергових'):k==='f'?pl(n,'дівчина','дівчини','дівчат'):pl(n,'хлопець','хлопці','хлопців');
+const compLabel=c=>{if(!c)return 'будь-хто з дозволених';const m={};c.split('').forEach(k=>m[k]=(m[k]||0)+1);return CATS.filter(k=>m[k]).map(k=>m[k]+' '+catN(k,m[k])).join(' + ')};
+function combos(T){if(T.slots<2||T.cats.length<2)return[];const cats=CATS.filter(k=>T.cats.includes(k)),r=[];
+ const rec=(i,left,acc)=>{if(i===cats.length-1){r.push(acc+cats[i].repeat(left));return}for(let n=left;n>=0;n--)rec(i+1,left-n,acc+cats[i].repeat(n))};
+ rec(0,T.slots,'');return r}
+
+/* ---------- модель даних ---------- */
+function normType(t,i){
+ t.id=t.id||uid('t');t.name=String(t.name||'Наряд');t.short=String(t.short||t.name.slice(0,3)).slice(0,6);
+ t.slots=Math.max(1,Math.min(10,t.slots|0||1));
+ t.cats=(Array.isArray(t.cats)?t.cats:[]).filter(k=>CATS.includes(k));if(!t.cats.length)t.cats=['m','f'];
+ t.comp=typeof t.comp==='string'&&t.comp.length===t.slots&&t.comp.split('').every(k=>t.cats.includes(k))?t.comp:'';
+ t.same=!!t.same;t.cnt=t.cnt!==false;
+ t.wd=[...new Set((Array.isArray(t.wd)?t.wd:ALLWD).filter(n=>Number.isInteger(n)&&n>=0&&n<=6))];
+ if(typeof t.o!=='number')t.o=i;return t}
+function normSlot(sl,n){const I=Array.isArray(sl.ids)?sl.ids:[];sl.ids=Array.from({length:n},(_,j)=>typeof I[j]==='string'?I[j]:'');if(!Array.isArray(sl.pin))sl.pin=[];sl.pin=sl.ids.map((v,j)=>!!v&&!!(sl.pin||[])[j]);return sl}
+function migrate(s){
+ if(!s||typeof s!=='object'||!Array.isArray(s.people))s={people:[],days:{}};
+ if(!s.days||typeof s.days!=='object')s.days={};
+ const old=s.set||{};s.set={max:Math.max(1,Math.min(15,old.max|0||3))};
+ if(!Array.isArray(s.types)||!s.types.length){s.types=DEF_TYPES();if(old.comp&&combos(s.types[1]).includes(old.comp))s.types[1].comp=old.comp}
+ s.types=s.types.filter(t=>t&&typeof t==='object').map(normType).sort((a,b)=>a.o-b.o);s.types.forEach((t,i)=>t.o=i);
+ s.conf=(Array.isArray(s.conf)?s.conf:[]).filter(c=>c&&c.a&&c.b&&c.a!==c.b).map(c=>({id:c.id||uid('c'),a:c.a,b:c.b,note:String(c.note||'')}));
+ s.people=s.people.filter(p=>p&&typeof p==='object');
+ s.people.forEach(p=>{
+  if(p.until){(p.off=p.off||[]).push({from:'',to:p.until,note:p.note||''});delete p.until;delete p.note}
+  if(!Array.isArray(p.off))p.off=[];
+  p.off=p.off.filter(o=>o&&isDate(o.to)).map(o=>({from:isDate(o.from)?o.from:'',to:o.to,note:String(o.note||'')}));
+  if(!RN[p.r])p.r='sol';if(!KN[p.k])p.k='m';if(!p.id)p.id=uid();p.name=String(p.name||'?');p.gone=!!p.gone;
+ });
+ const TT={};s.types.forEach(t=>TT[t.id]=t);
+ for(const d in s.days){
+  let x=s.days[d];
+  if(!isDate(d)||!x||typeof x!=='object'){delete s.days[d];continue}
+  if(!x.s){ /* старі формати: {ch,k[,lock|pin,comp]} або {f,m} */
+   if(!Array.isArray(x.k))x.k=[x.f||'',...(Array.isArray(x.m)?x.m:['',''])];
+   const L=!!x.lock,P=x.pin&&typeof x.pin==='object'?x.pin:{ch:L,k:[L,L,L]};if(!Array.isArray(P.k))P.k=[];
+   x.ex=(Array.isArray(x.ex)?x.ex:[]).filter(e=>e&&typeof e==='object');if(typeof x.ch!=='string')x.ch='';
+   x.s={};
+   if(x.ch||P.ch)x.s.ch={ids:[x.ch||''],pin:[!!P.ch]};
+   x.s.dk={ids:x.k,pin:P.k.map(Boolean)};if(x.comp)x.s.dk.comp=x.comp;
+   x.ex.forEach(e=>{if(!Array.isArray(e.pin))e.pin=(e.ids||[]).map(()=>L)});
+   ['ch','k','f','m','lock','pin','comp'].forEach(k=>delete x[k]);
+  }
+  if(!x.s||typeof x.s!=='object'||Array.isArray(x.s))x.s={};
+  for(const tid in x.s){const sl=x.s[tid];if(!sl||typeof sl!=='object'||Array.isArray(sl)){delete x.s[tid];continue}
+   const len=Array.isArray(sl.ids)?sl.ids.length:0;normSlot(sl,Math.max(TT[tid]?TT[tid].slots:1,len));
+   if(sl.comp&&!(TT[tid]&&combos(TT[tid]).includes(sl.comp)))delete sl.comp;
+   if(typeof sl.on!=='boolean')delete sl.on}
+  x.ex=(Array.isArray(x.ex)?x.ex:[]).filter(e=>e&&typeof e==='object').map(e=>{e.c=Math.max(1,Math.min(20,e.c|0||1));normSlot(e,e.c);
+   e.kd=(Array.isArray(e.kd)?e.kd:CATS).filter(k=>CATS.includes(k));if(!e.kd.length)e.kd=CATS.slice();e.n=String(e.n||'Наряд');e.nc=!!e.nc;return e});
+ }
+ return s}
+
+/* ---------- режим роботи: локально чи спільна база ---------- */
+const MODE=window.FB_CONFIG?'cloud':'local';
+let ROLE=MODE==='local'?'ed':null;      // 'ed' — редактор, 'vw' — перегляд
+let CST=MODE==='local'?'ready':'boot';  // boot | login | loading | ready | error
+let CEMPTY=false,CERR='',PREV={},PENDR=false,MONTH=curMonth();
+let S;
+function loadLocal(){const raw=localStorage.getItem(LS);try{return migrate(JSON.parse(raw))}catch(e){console.error(e);try{if(raw)localStorage.setItem(LS+'_backup_'+Date.now(),raw)}catch(_){}setTimeout(()=>toast('Не вдалося прочитати збережені дані — їх копію збережено. Зверніться до розробника.'),500);return migrate(null)}}
+S=MODE==='local'?loadLocal():migrate(null);
+const canEdit=()=>ROLE==='ed'&&CST==='ready';
+
+/* поділ стану на окремі записи — для синхронізації лише змінених частин */
+function ents(s){const m={};
+ s.people.forEach(p=>m['people|'+p.id]=JSON.stringify(p));
+ s.types.forEach(t=>m['types|'+t.id]=JSON.stringify(t));
+ s.conf.forEach(c=>m['conf|'+c.id]=JSON.stringify(c));
+ m['set|']=JSON.stringify(s.set);
+ for(const d in s.days)m['d|'+d]=JSON.stringify(s.days[d]);
+ return m}
+function save(){
+ if(MODE==='local'){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Не вдалося зберегти дані на пристрої!')}return}
+ if(!canEdit()||!window.CLOUD)return;
+ const cur=ents(S),ops=[];
+ for(const k in cur)if(cur[k]!==PREV[k]){const[kk,id]=k.split('|');ops.push({k:kk,id,val:JSON.parse(cur[k])})}
+ for(const k in PREV)if(!(k in cur)){const[kk,id]=k.split('|');ops.push({k:kk,id,val:null})}
+ PREV=cur;
+ for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400)).catch(e=>{console.error(e);toast('Не вдалося зберегти в спільну базу: '+(e.code||e.message))});
+}
+/* колбеки з cloud.js */
+window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r)S=migrate(null);R()};
+window.onCloudData=(M,MO)=>{try{cloudData(M,MO)}catch(e){console.error(e);CERR='Не вдалося прочитати дані зі спільної бази: '+e.message;CST='error';R()}};
+function cloudData(M,MO){
+ const days={};for(const m in MO){const dd=(MO[m]&&MO[m].d)||{};for(const k in dd)days[m+'-'+k]=dd[k]}
+ CEMPTY=!M||!(M.people||M.types);
+ S=migrate({people:Object.values((M&&M.people)||{}),types:Object.values((M&&M.types)||{}),conf:Object.values((M&&M.conf)||{}),set:(M&&M.set)||{},days});
+ PREV=CEMPTY?{}:ents(S);const first=CST!=='ready';CST='ready';safeR();if(first&&tab==='g')scrollToday()}
+window.onCloudErr=e=>{console.error(e);const c=(e&&e.code)||'';
+ CERR=c==='permission-denied'?'Немає доступу до бази. Перевірте правила (Rules) у Firebase.':'Помилка зʼєднання зі спільною базою: '+(c||e.message||e);
+ if(CST!=='ready'){CST='error';R()}else toast(CERR)};
+if(MODE==='cloud')setTimeout(()=>{if(CST==='boot'){CERR='Не вдалося завантажити модуль спільної бази. Перевірте інтернет і оновіть сторінку.';CST='error';R()}},20000);
+function safeR(){const a=document.activeElement;
+ if(a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&!['checkbox','radio','file'].includes(a.type)))){PENDR=true;return}R()}
+addEventListener('focusout',()=>setTimeout(()=>{if(PENDR){PENDR=false;R()}},0));
+
+/* ---------- доступ до даних ---------- */
+const PP=id=>S.people.find(p=>p.id===id);
+const TY=id=>S.types.find(t=>t.id===id);
+const active=()=>S.people.filter(p=>!p.gone);
+const byName=(a,b)=>a.name.localeCompare(b.name,'uk');
+const byK=k=>active().filter(p=>p.k===k);
+const nm=id=>{const p=PP(id);return p?p.name:'?'};
+const ND=()=>({s:{},ex:[]});
+const mk=d=>S.days[d]||(S.days[d]=ND());
+function slotOf(x,T){let sl=x.s[T.id];if(!sl)sl=x.s[T.id]={ids:[],pin:[]};
+ if(sl.ids.length<T.slots)normSlot(sl,T.slots);
+ else if(sl.ids.length>T.slots){const keep=Math.max(T.slots,sl.ids.reduce((m,v,j)=>v?j+1:m,0));if(keep!==sl.ids.length)normSlot(sl,keep)}
+ return sl}
+const shownTypes=(d,x)=>S.types.filter(T=>isOn(T,d,x)||(x&&x.s[T.id]&&x.s[T.id].ids.some(Boolean)));
+function isOn(T,d,x){const sl=x&&x.s[T.id];return sl&&typeof sl.on==='boolean'?sl.on:T.wd.includes(dow(d))}
+const activeTypes=(d,x)=>S.types.filter(T=>isOn(T,d,x));
+/* усі місця дня: [ключ, індекс, id, рахується?, назва] */
+function allSlots(x){const r=[];
+ S.types.forEach(T=>{const sl=x.s[T.id];if(sl)sl.ids.forEach((v,j)=>r.push(['t:'+T.id,j,v,T.cnt,T.slots>1?T.short+' '+(j+1):T.short]))});
+ for(const tid in x.s)if(!TY(tid))x.s[tid].ids.forEach((v,j)=>r.push(['t:'+tid,j,v,true,'видалений наряд']));
+ x.ex.forEach((e,i)=>e.ids.forEach((v,j)=>r.push(['e:'+i,j,v,!e.nc,e.n])));return r}
+const allIds=x=>allSlots(x).map(s=>s[2]).filter(Boolean);
+const cntIds=x=>allSlots(x).filter(s=>s[3]&&s[2]).map(s=>s[2]);
+function emptyCount(d,x){let n=0;activeTypes(d,x).forEach(T=>{const sl=x.s[T.id];n+=sl?sl.ids.filter(v=>!v).length:T.slots});x.ex.forEach(e=>n+=e.ids.filter(v=>!v).length);return n}
+function tidy(d){const x=S.days[d];if(!x)return;
+ for(const tid in x.s){const sl=x.s[tid];if(!sl.ids.some(Boolean)&&typeof sl.on!=='boolean'&&!sl.comp)delete x.s[tid]}
+ if(!Object.keys(x.s).length&&!x.ex.length)delete S.days[d]}
+function confMap(){const m={};S.conf.forEach(c=>{(m[c.a]||(m[c.a]=new Set())).add(c.b);(m[c.b]||(m[c.b]=new Set())).add(c.a)});return m}
+
+/* ---------- облік (статистика) ---------- */
+function stats(M){
+ const t={};S.people.forEach(p=>t[p.id]={tot:0,we:0,mo:0,days:new Set(),last:0});
+ for(const d in S.days){const x=S.days[d],dn=dnum(d),w=we(d),inM=d.startsWith(M);
+  new Set(allIds(x)).forEach(i=>{const a=t[i];if(a)a.days.add(dn)});
+  new Set(cntIds(x)).forEach(i=>{const a=t[i];if(!a)return;a.tot++;if(w)a.we++;if(inM)a.mo++;if(dn>a.last)a.last=dn})}
+ return t}
+function bump(t,id,d,counted){const a=t[id];if(!a)return;const dn=dnum(d);a.days.add(dn);
+ if(counted){a.tot++;if(we(d))a.we++;a.mo++;if(dn>a.last)a.last=dn}}
+function gap(a,dn){for(let k=1;k<=6;k++)if(a.days.has(dn-k)||a.days.has(dn+k))return k;return 99}
+function cost(a,w,dn){const g=gap(a,dn);return(w?a.we*1000:0)+a.tot*10+a.mo*15+(g<7?(7-g)*8:0)+a.last/1e7}
+let CMAP={};
+/* обирає до n людей по черзі (кожен наступний — з урахуванням уже обраних: конфлікти інтересів) */
+function pick(c,st,d,n,u,o){const w=we(d),dn=dnum(d),max=S.set.max,uu=new Set(u),res=[];
+ const ok=p=>!uu.has(p.id)&&av(p,d)&&(!o.cap||st[p.id].mo<max)&&(o.adj||gap(st[p.id],dn)>1)&&!(CMAP[p.id]&&[...CMAP[p.id]].some(i=>uu.has(i)));
+ const sorted=c.map(p=>[p,cost(st[p.id],w,dn)]).sort((a,b)=>a[1]-b[1]);
+ for(const e of sorted){if(res.length>=n)break;if(ok(e[0])){res.push(e);uu.add(e[0].id)}}
+ return res}
+
+/* ---------- автоматичне складання ---------- */
+function clearAuto(x,d){
+ for(const tid in x.s){const sl=x.s[tid],T=TY(tid);
+  sl.ids=sl.ids.map((v,j)=>sl.pin[j]?v:'');
+  if(!T||(d&&!isOn(T,d,x)))if(!sl.pin.some(Boolean)&&typeof sl.on!=='boolean')delete x.s[tid]}
+ x.ex.forEach(e=>{e.ids=e.ids.map((v,j)=>e.pin[j]?v:'')});
+}
+function fillType(x,d,st,T,u){
+ const sl=slotOf(x,T),free=sl.ids.map((v,i)=>v?-1:i).filter(i=>i>=0);if(!free.length)return;
+ const fixed=sl.ids.filter(Boolean).map(PP).filter(Boolean);
+ const pool=active().filter(p=>T.cats.includes(p.k));
+ const comp=sl.comp||T.comp;let need=comp?comp.split(''):[];
+ if(need.length)fixed.forEach(p=>{const i=need.indexOf(p.k);if(i>=0)need.splice(i,1);else need.pop()});
+ const tryPick=(g,exact,adj)=>{const uu=new Set(u),res=[];let c=0;
+  const P=pool.filter(p=>g==null||grp(p)===g),o={cap:T.cnt,adj};
+  if(exact&&need.length){for(const k of CATS){const n=need.filter(z=>z===k).length;if(!n)continue;
+    pick(P.filter(p=>p.k===k),st,d,n,uu,o).forEach(([p,cc])=>{res.push(p);uu.add(p.id);c+=cc})}}
+  else pick(P,st,d,free.length,uu,o).forEach(([p,cc])=>{res.push(p);c+=cc});
+  return{res,c}};
+ const G=T.same?(fixed.length?[grp(fixed[0])]:[0,1]):[null];
+ const steps=[[G,true],[G,false]];if(T.same)steps.push([[null],true],[[null],false]);
+ /* порядок послаблень: склад → рівень → день у день */
+ let best=null,part=null;
+ outer:for(const adj of[false,true])for(const[gs,exact]of steps){
+  for(const g of gs){const r=tryPick(g,exact,adj);
+   if(r.res.length===free.length){if(!best||r.c<best.c)best=r}
+   else if(!part||r.res.length>part.res.length)part=r}
+  if(best)break outer}
+ const ord=k=>CATS.indexOf(k)===-1?9:['ch','f','m'].indexOf(k);
+ const sel=(best||part||{res:[]}).res.slice().sort((a,b)=>ord(a.k)-ord(b.k));
+ free.forEach((i,j)=>{const p=sel[j];if(p){sl.ids[i]=p.id;sl.pin[i]=false;u.add(p.id);bump(st,p.id,d,T.cnt)}});
+}
+function fillEx(x,d,st,e,u){const cnt=!e.nc,pool=active().filter(p=>e.kd.includes(p.k));
+ for(let j=0;j<e.c;j++){if(e.ids[j])continue;let r=null;
+  for(const adj of[false,true]){r=pick(pool,st,d,1,u,{cap:cnt,adj})[0];if(r)break}
+  if(r){e.ids[j]=r[0].id;e.pin[j]=false;u.add(r[0].id);bump(st,r[0].id,d,cnt)}}}
+function fillDay(x,d,st){CMAP=confMap();const u=new Set(allIds(x));
+ activeTypes(d,x).forEach(T=>fillType(x,d,st,T,u));
+ x.ex.forEach(e=>fillEx(x,d,st,e,u))}
+function monthDaysFrom(M){const T=today(),r=[];for(let k=1;k<=dim(M);k++){const d=M+'-'+pad(k);if(d>=T)r.push(d)}return r}
+/* сьогоднішній наряд уже заступив — перескладаємо з завтра (сьогодні — лише якщо порожньо) */
+function genDays(M){const T=today();return monthDaysFrom(M).filter(d=>d>T||!(S.days[d]&&allIds(S.days[d]).length))}
+function gn(){
+ const M=MONTH,days=genDays(M);
+ if(!days.length)return toast('У цьому місяці не лишилося днів для складання — змінюйте дні вручну.');
+ if(!active().length)return toast('Спочатку додайте людей у вкладці «Люди».');
+ if(!S.types.length)return toast('Немає жодного виду наряду — додайте у «Види нарядів».');
+ snap();
+ days.forEach(d=>{if(S.days[d])clearAuto(S.days[d],d)});
+ const st=stats(M);let emp=0;
+ days.forEach(d=>{const x=mk(d);fillDay(x,d,st);emp+=emptyCount(d,x);tidy(d)});
+ save();R();
+ toast(emp?`Готово. ${emp} ${pl(emp,'місце','місця','місць')} не заповнено — не вистачає вільних людей.`:'Графік складено ✓',{l:'Скасувати',f:doUndo});
+}
+function refillDays(days){days.forEach(d=>{const x=S.days[d];if(!x)return;clearAuto(x,d);fillDay(x,d,stats(d.slice(0,7)));tidy(d)})}
+function autoDay(d,quiet){if(!quiet)snap();const x=mk(d);clearAuto(x,d);fillDay(x,d,stats(d.slice(0,7)));const e=emptyCount(d,x);tidy(d);save();R();
+ toast(e?`Підібрано, але ${e} ${pl(e,'місце','місця','місць')} не заповнено — немає вільних людей.`:'Підібрано ✓',quiet?null:{l:'Скасувати',f:doUndo})}
+
+/* ---------- перевірка (зауваження) ---------- */
+function index(){const days={},mc={},ord={};
+ Object.keys(S.days).sort().forEach(d=>{const x=S.days[d],dn=dnum(d),M=d.slice(0,7);
+  new Set(allIds(x)).forEach(i=>{(days[i]||(days[i]=new Set())).add(dn)});
+  new Set(cntIds(x)).forEach(i=>{const k=i+'|'+M;mc[k]=(mc[k]||0)+1;ord[i+'|'+d]=mc[k]})});
+ return{days,mc,ord}}
+function issues(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set();
+ allSlots(x).forEach(([key,j,i,cnt,lab])=>{if(!i)return;const p=PP(i);if(!p)return;
+  if(seen[i]){out.push(`${p.name} стоїть двічі (${seen[i]} і ${lab})`);return}
+  seen[i]=lab;ids.add(i);
+  if(key.startsWith('t:')){const T=TY(key.slice(2));if(T&&!T.cats.includes(p.k))out.push(`${p.name} — не з категорії, дозволеної для «${T.short}»`)}
+  const o=offOn(p,d);if(o)out.push(`${p.name} — недоступний${o.note?' ('+o.note+')':''}`);
+  const st=ix.days[i];if(st&&(st.has(dn-1)||st.has(dn+1)))out.push(`${p.name} — наряд день у день`);
+  const n=ix.ord[i+'|'+d];if(n>S.set.max)out.push(`${p.name} — ${n}-й наряд за місяць (ліміт ${S.set.max})`);
+  if(p.gone)out.push(`${p.name} — вибув зі списку`)});
+ S.types.forEach(T=>{if(!T.same)return;const sl=x.s[T.id];if(!sl)return;const K=sl.ids.map(PP).filter(Boolean);
+  if(K.length>1&&new Set(K.map(grp)).size>1)out.push(`${T.short}: різного рівня (сержанти разом із солдатами)`)});
+ S.types.forEach(T=>{const sl=x.s[T.id];if(sl&&sl.ids.some(Boolean)&&!isOn(T,d,x))out.push(`«${T.short}» цього дня не передбачено, але там стоять люди`)});
+ S.conf.forEach(c=>{if(ids.has(c.a)&&ids.has(c.b))out.push(`${nm(c.a)} і ${nm(c.b)} — конфлікт інтересів${c.note?' ('+c.note+')':''}`)});
+ return out}
+
+/* ---------- стан інтерфейсу ---------- */
+let tab='g',SH=null,SHF=false,CF='',XO=0,HF='',HD=addD(today(),-1),UNDO=null,TT=0,TA=null;
+let X={n:'',c:1,nc:false,kd:CATS.slice()};
+const ADD={tx:'',k:'m',r:'sol'};
+let ME=localStorage.getItem(LS_ME)||'',THEME=localStorage.getItem(LS_THEME)||'auto';
+function snap(){UNDO=JSON.stringify(S)}
+function doUndo(){if(!UNDO)return;S=migrate(JSON.parse(UNDO));UNDO=null;save();R();toast('Скасовано')}
+function toast(msg,act){const el=$('toast');TA=act?act.f:null;
+ el.innerHTML=`<span>${esc(msg)}</span>${act?`<button onclick="const f=TA;hideToast();f&&f()">${esc(act.l)}</button>`:''}`;
+ el.classList.add('show');clearTimeout(TT);TT=setTimeout(hideToast,act?8000:3800)}
+function hideToast(){$('toast').classList.remove('show');TA=null}
+function ask(k){if(CF===k){CF='';return true}CF=k;R();return false}
+function T_(t){tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday()}
+let skipPop=false;
+function openSh(o){const was=!!SH;SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
+function closeSh(){if(!SH)return;SH=null;CF='';if(history.state&&history.state.sh){skipPop=true;history.back()}R()}
+addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}if(SH){SH=null;CF='';R()}});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSh()});
+addEventListener('online',()=>R());addEventListener('offline',()=>R());
+const openDay=d=>{if(isDate(d)&&canEdit())openSh({t:'d',d})};
+function mv(s){let[y,m]=MONTH.split('-').map(Number);m+=s;if(m<1){m=12;y--}if(m>12){m=1;y++}MONTH=y+'-'+pad(m);CF='';R();scrollTo(0,0)}
+function goToday(){MONTH=curMonth();R();scrollToday()}
+function scrollToday(){setTimeout(()=>{const e=$('d_'+today());if(e)e.scrollIntoView({block:'center'})},30)}
+
+function R(){
+ const r=document.documentElement;if(THEME==='auto')r.removeAttribute('data-theme');else r.dataset.theme=THEME;
+ const ready=CST==='ready',ed=ROLE==='ed';
+ if(ready&&!ed&&!['g','s'].includes(tab))tab='g';
+ const rc=$('role');
+ rc.textContent=MODE==='cloud'&&ready?(navigator.onLine?(ed?'редактор':'перегляд'):'офлайн'):'';
+ rc.className='rolec'+(navigator.onLine?'':' off');
+ document.querySelector('.tabs').hidden=!ready;
+ ['p','h'].forEach(k=>$('t_'+k).hidden=!ed);
+ const app=$('app');
+ app.className=ed?'':'ro';
+ app.innerHTML=!ready?Boot():CEMPTY&&MODE==='cloud'?Empty():tab==='g'?G():tab==='p'?Pp():tab==='h'?Hh():Ss();
+ ['g','p','h','s'].forEach(k=>$('t_'+k).classList.toggle('on',tab===k));
+ const sh=$('sh');
+ if(SH){const old=$('sb'),st=old&&!SHF?old.scrollTop:0;
+  const f={d:()=>sheetDay(SH.d),p:()=>sheetP(SH.id),set:sheetSet,gm:sheetGM,types:sheetTypes,conf:sheetConf}[SH.t];
+  const body=f?f():null;
+  if(body==null){SH=null;return R()}
+  sh.innerHTML=`<div class="ov" onclick="closeSh()"></div><div class="sh${SHF?' in':''}" role="dialog" aria-modal="true"><div class="sb" id="sb">${body}</div></div>`;
+  sh.hidden=false;$('sb').scrollTop=st;SHF=false;document.body.classList.add('lock')}
+ else{sh.hidden=true;sh.innerHTML='';document.body.classList.remove('lock')}
+}
+const xBtn=`<button class="ib sec" onclick="closeSh()" aria-label="Закрити">✕</button>`;
+function monthNav(){const[y,m]=MONTH.split('-').map(Number);
+ return `<div class="mnav"><button class="ib sec" onclick="mv(-1)" aria-label="Попередній місяць">‹</button><b>${MN[m-1]} ${y}</b><button class="ib sec" onclick="mv(1)" aria-label="Наступний місяць">›</button></div>`
+ +(MONTH!==curMonth()?`<div style="text-align:center"><button class="sec sm" onclick="goToday()">↩ До поточного місяця</button></div>`:'')}
+
+/* ---------- вхід / завантаження ---------- */
+function Boot(){
+ if(CST==='login')return `<div class="card login"><b style="font-size:20px">Вхід</b><div class="hint">Введіть код, який дав адміністратор. Код редактора дозволяє змінювати графік, код перегляду — лише дивитися наряди й облік.</div>
+  <input type="password" id="code" autocomplete="current-password" placeholder="Код" onkeydown="if(event.key==='Enter')login()"><button class="pri" id="lgb" onclick="login()">Увійти</button><div class="hint" id="lge"></div></div>`;
+ if(CST==='error')return `<div class="card empty"><b>Не вдалося підключитися</b><div class="hint">${esc(CERR)}</div><button class="pri" onclick="location.reload()" style="margin-top:10px">Спробувати ще раз</button>${ROLE?`<button class="sec wide" onclick="logout()">Вийти</button>`:''}</div>`;
+ return `<div class="card empty"><b>Завантаження…</b><div class="hint">Підключення до спільної бази</div></div>`}
+async function login(){const c=$('code').value.trim(),e=$('lge'),b=$('lgb');if(!c){$('code').focus();return}
+ if(!window.CLOUD){e.textContent='Модуль бази ще завантажується, спробуйте за мить.';return}
+ b.disabled=true;e.textContent='Перевірка…';
+ try{const r=await window.CLOUD.login(c);if(!r){e.textContent='Невірний код';b.disabled=false;$('code').select()}}
+ catch(err){b.disabled=false;const k=err.code||'';e.textContent=k==='auth/network-request-failed'?'Немає інтернету':k==='auth/too-many-requests'?'Забагато спроб. Зачекайте кілька хвилин.':k==='auth/unauthorized-domain'?'Цей сайт не додано в Authorized domains у Firebase':'Помилка: '+(k||err.message)}}
+function logout(){if(window.CLOUD)window.CLOUD.logout();closeSh()}
+function Empty(){
+ if(ROLE!=='ed')return `<div class="card empty"><b>Графік ще не заповнено</b><div class="hint">Адміністратор ще не вніс дані. Зазирніть пізніше.</div></div>`;
+ const L=loadLocal(),n=L.people.length;
+ return `<div class="card empty"><b>Спільна база порожня</b><div class="hint">${n?`На цьому пристрої є дані: ${n} ${pl(n,'людина','людини','людей')}, ${Object.keys(L.days).length} днів графіка. Їх можна перенести в спільну базу — тоді всі побачать те саме.`:'Почніть з додавання людей.'}</div>
+ ${n?`<button class="pri" onclick="toCloud(1)" style="margin-top:10px">Перенести дані з цього пристрою</button>`:''}<button class="${n?'sec wide':'pri'}" onclick="toCloud(0)" style="margin-top:8px">Почати з нуля</button></div>`}
+function toCloud(withLocal){S=withLocal?loadLocal():migrate(null);CEMPTY=false;PREV={};save();tab=withLocal?'g':'p';R();toast(withLocal?'Дані перенесено в спільну базу ✓':'Готово — додайте людей')}
+
+/* ---------- вкладка «Графік» ---------- */
+function chip(id,pin,showPin,hl){if(!id)return '<span class="ch em">—</span>';
+ return `<span class="ch${pin&&showPin?' pn':''}${hl&&hl===id?' hl':''}">${esc(nm(id))}</span>`}
+function dayCard(d,x,iss,T,o){o=o||{};const c=['day'];if(we(d))c.push('we');if(d===T)c.push('td');if(d<T&&!o.nodim)c.push('past');if(iss.length&&canEdit())c.push('bad');
+ x=x||ND();const fut=d>=T&&canEdit(),hl=o.hl||ME;
+ let b=shownTypes(d,x).map(Ty=>{const sl=x.s[Ty.id]||{ids:Array(Ty.slots).fill(''),pin:[]};
+  return `<div class="ln"><span class="tg">${esc(Ty.short)}</span>${sl.ids.map((v,j)=>chip(v,sl.pin[j],fut,hl)).join('')}</div>`}).join('');
+ x.ex.forEach(e=>b+=`<div class="ln"><span class="tg x">${esc(e.n)}</span>${e.ids.map((v,j)=>chip(v,e.pin[j],fut,hl)).join('')}${e.nc?'<small class="mu">не рах.</small>':''}</div>`);
+ if(!b)b='<div class="ln mu" style="font-size:14px">нарядів немає</div>';
+ return `<div class="${c.join(' ')}" id="d_${d}"${canEdit()?` onclick="openDay('${d}')" role="button" tabindex="0"`:''}><div class="dd"><b>${o.full?fd(d):+d.slice(8)}</b><small>${WD[dow(d)]}</small>${d===T?'<em>сьогодні</em>':''}</div><div class="dc">${b}</div>${iss.length&&canEdit()?`<div class="wa" title="${esc(iss.join('\n'))}">⚠${iss.length>1?iss.length:''}</div>`:''}</div>`}
+function setupWarn(){const w=[],a=active();
+ if(!a.length)return w;
+ if(!S.types.length){w.push('Немає жодного виду наряду — натисніть «Види нарядів».');return w}
+ const n=dim(MONTH),mx=S.set.max;let need=0;
+ S.types.forEach(T=>{const P=a.filter(p=>T.cats.includes(p.k));
+  if(P.length<T.slots)w.push(`«${T.name}»: потрібно ${T.slots} ${pl(T.slots,'людина','людини','людей')}, а в дозволених категоріях (${T.cats.map(k=>KN[k].toLowerCase()).join(', ')}) — ${P.length}.`);
+  if(T.cnt){let k=0;for(let i=1;i<=n;i++)if(T.wd.includes(dow(MONTH+'-'+pad(i))))k++;need+=k*T.slots}});
+ const capAll=a.length*mx;
+ if(need>capAll)w.push(`Людей замало: на місяць потрібно ${need} місць у нарядах, а ${a.length} × ${mx} = ${capAll}. Частина місць лишиться порожньою — збільште ліміт у ⚙ або додайте людей.`);
+ S.types.forEach(T=>{if(!T.cnt)return;const P=a.filter(p=>T.cats.includes(p.k));let k=0;for(let i=1;i<=n;i++)if(T.wd.includes(dow(MONTH+'-'+pad(i))))k++;
+  if(P.length&&P.length*mx<k*T.slots&&need<=capAll)w.push(`«${T.name}»: на місяць потрібно ${k*T.slots}, а ${P.length} × ${mx} = ${P.length*mx} — частина місць лишиться порожньою.`)});
+ return w}
+function meCard(){const p=ME&&PP(ME);
+ if(!p)return canEdit()?'':`<div class="card"><div class="hint" style="margin-top:0">Оберіть себе, щоб бачити свої наряди:</div><select style="width:100%" onchange="setMe(this.value)"><option value="">— хто ви? —</option>${active().sort(byName).map(q=>`<option value="${q.id}">${esc(q.name)}</option>`).join('')}</select></div>`;
+ const T=today(),L=Object.keys(S.days).filter(d=>d>=T&&allIds(S.days[d]).includes(ME)).sort().slice(0,6);
+ const lab=d=>{const x=S.days[d],s=allSlots(x).find(z=>z[2]===ME);return s?s[4]:''};
+ return `<div class="card me"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(p.name)}</b><button class="sec sm" onclick="setMe('')">Змінити</button></div>
+ <div class="hint">${L.length?'Найближчі наряди: '+L.map(d=>`<b>${fd(d)}</b> ${WD[dow(d)]} (${esc(lab(d))})`).join(', '):'Найближчих нарядів немає.'}</div></div>`}
+function setMe(v){ME=v;localStorage.setItem(LS_ME,v);R()}
+function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
+ let h=monthNav()+meCard();
+ if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей: чергових, дівчат і хлопців. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="T_('p')" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
+ const gd=genDays(M),gen0=gd.some(d=>S.days[d]&&allIds(S.days[d]).length)||monthDaysFrom(M).some(d=>S.days[d]&&allIds(S.days[d]).length);
+ let full=0,prob=0,emp=0;const cards=[];
+ for(let k=1;k<=n;k++){const d=M+'-'+pad(k),x=S.days[d],iss=x?issues(d,x,ix):[];
+  if(iss.length)prob++;const e=emptyCount(d,x||ND());if(!e&&activeTypes(d,x||ND()).length)full++;if(d>=T&&gen0)emp+=e;
+  cards.push(dayCard(d,x,iss,T))}
+ if(ed){const canGen=gd.length>0,sw=setupWarn();
+  h+=`<div class="card"><div class="sumr"><div><div class="big">${full}<small> / ${n}</small></div><div class="hint" style="margin:2px 0 0">днів повністю заповнено</div></div>${prob?`<div class="pill w">⚠ ${prob} ${pl(prob,'день','дні','днів')} із зауваженнями</div>`:emp?`<div class="pill w">${emp} ${pl(emp,'порожнє місце','порожні місця','порожніх місць')}</div>`:full?'<div class="pill o">✓ без зауважень</div>':''}</div>`
+  +(sw.length?`<div class="warnbox">${sw.map(esc).join('<br>')}</div>`:'')
+  +(emp&&!sw.length?`<div class="warnbox">${emp} ${pl(emp,'місце','місця','місць')} не заповнено (позначено «—»): вільних людей не вистачає — усі або вже мають ${S.set.max} ${pl(S.set.max,'наряд','наряди','нарядів')} цього місяця, або недоступні, або стояли напередодні, або мають конфлікт інтересів. Можна поставити когось вручну, додати людей або збільшити ліміт у ⚙.</div>`:'')
+  +(canGen?`<button class="pri" onclick="gn()">${gen0?'Перескласти графік':'Скласти графік'}</button><div class="hint">Заповнить дні з ${fdl(gd[0])} по ${fdl(M+'-'+pad(n))}. Те, що ви поставили вручну (📌), не зміниться. Минулі дні${M===curMonth()?' й сьогоднішній наряд':''} не чіпає.</div>`
+   :`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
+  +`<div class="row2"><button class="sec sm" onclick="openSh({t:'types'})">🗂 Види нарядів</button><button class="sec sm" onclick="openSh({t:'gm'})">⋯ Ще</button></div></div>`
+  +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
+ else h+=`<div class="row2" style="margin-bottom:6px"><button class="sec sm" onclick="copyM()">📋 Копіювати</button><button class="sec sm" onclick="printM()">🖨 Друк</button></div>`;
+ return h+cards.join('')}
+
+/* --- вікно дня --- */
+function optsFor(d,x,st,key,i,cands,v,T){const dn=dnum(d),w=we(d),max=S.set.max,cm=confMap();
+ const others=new Set();allSlots(x).forEach(([k,ii,id])=>{if(id&&!(k===key&&ii===i))others.add(id)});
+ let gref=null;if(T&&T.same){const sl=x.s[T.id],o=sl?sl.ids.filter((id,j)=>id&&j!==i).map(PP).filter(Boolean):[];if(o.length)gref=grp(o[0])}
+ const ok=[],meh=[],no=[];
+ cands.forEach(p=>{if(p.id===v)return;const a=st[p.id],why=[];
+  if(others.has(p.id)){no.push([p,'вже стоїть у цей день',1]);return}
+  const o=offOn(p,d);if(o){no.push([p,'недоступний'+(o.note?': '+o.note:'')]);return}
+  const cf=cm[p.id]&&[...cm[p.id]].filter(id=>others.has(id));if(cf&&cf.length)why.push('конфлікт з '+cf.map(nm).join(', '));
+  if(gap(a,dn)===1)why.push('наряд поруч');
+  if(a.mo>=max)why.push('ліміт на місяць');
+  if(gref!=null&&grp(p)!==gref)why.push('інший рівень');
+  (why.length?meh:ok).push([p,why.join(', '),cost(a,w,dn)])});
+ ok.sort((a,b)=>a[2]-b[2]);meh.sort((a,b)=>a[2]-b[2]);
+ const lab=(p,why)=>`${esc(p.name)} · ${RS[p.r]} · ${st[p.id].mo} за міс.${why?' — '+esc(why):''}`;
+ let h='<option value="">— не призначено —</option>';
+ if(v){const p=PP(v);h+=`<option value="${v}" selected>${p?lab(p,''):'?'}</option>`}
+ if(ok.length)h+=`<optgroup label="Рекомендовані (першим — чия черга)">${ok.map(([p])=>`<option value="${p.id}">${lab(p,'')}</option>`).join('')}</optgroup>`;
+ if(meh.length)h+=`<optgroup label="Небажано">${meh.map(([p,w])=>`<option value="${p.id}">${lab(p,w)}</option>`).join('')}</optgroup>`;
+ if(no.length)h+=`<optgroup label="Недоступні">${no.map(([p,w,dis])=>`<option value="${p.id}"${dis?' disabled':''}>${lab(p,w)}</option>`).join('')}</optgroup>`;
+ return h}
+function slotRow(d,x,st,key,i,l,v,pin,past,cands,T){
+ return `<div class="slot"><span class="lb">${esc(l)}</span><select onchange="setSlot('${d}','${key}',${i},this.value)" aria-label="${esc(l)}">${optsFor(d,x,st,key,i,cands,v,T)}</select>${v&&!past?`<button class="pinb${pin?' on':''}" onclick="tp('${d}','${key}',${i})" title="${pin?'Поставлено вручну — не зміниться при складанні. Натисніть, щоб віддати автомату.':'Підібрано автоматично — може змінитися при складанні. Натисніть, щоб закріпити.'}">${pin?'📌 ручн.':'авто'}</button>`:''}</div>`}
+function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days[d]||ND(),st=stats(d.slice(0,7)),iss=issues(d,x,index());
+ let h=`<div class="shh"><div><div class="sht">${fdl(d)} ${d.slice(0,4)}</div><div class="mu">${WDL[dow(d)]}${we(d)?' · вихідний':''}${d===T?' · сьогодні':past?' · минулий день':''}</div></div>${xBtn}</div>`
+  +`<div class="dnav"><button class="sec sm" onclick="openDay('${addD(d,-1)}')">‹ ${fd(addD(d,-1))}</button><button class="sec sm" onclick="openDay('${addD(d,1)}')">${fd(addD(d,1))} ›</button></div>`;
+ if(past)h+=`<div class="hint">Минулий день: внесіть, хто фактично заступав, — це врахується в обліку.</div>`;
+ if(iss.length)h+=`<div class="warnbox"><b>Зауваження</b><ul>${iss.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`;
+ S.types.forEach(Ty=>{
+  if(!isOn(Ty,d,x)&&!(x.s[Ty.id]&&x.s[Ty.id].ids.some(Boolean))){h+=`<div class="inact"><span>${esc(Ty.name)} — цього дня немає</span><button class="sec sm" onclick="setOn('${d}','${Ty.id}',true)">＋ Додати</button></div>`;return}
+  const sl=x.s[Ty.id]?slotOf(x,Ty):{ids:Array(Ty.slots).fill(''),pin:Array(Ty.slots).fill(false)},cands=active().filter(p=>Ty.cats.includes(p.k)),cb=combos(Ty);
+  h+=`<div class="st" style="display:flex;justify-content:space-between;align-items:center">${esc(Ty.name)}<button class="sec sm" style="text-transform:none;letter-spacing:0;font-weight:500" onclick="setOn('${d}','${Ty.id}',false)">Прибрати з дня</button></div>`;
+  if(!past&&cb.length)h+=`<label class="fld"><span>Склад для автопідбору</span><select onchange="setComp('${d}','${Ty.id}',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${(sl.comp||Ty.comp)===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`;
+  h+=sl.ids.map((v,j)=>slotRow(d,x,st,'t:'+Ty.id,j,Ty.slots>1?Ty.short+' '+(j+1):Ty.short,v,sl.pin[j],past,cands,Ty)).join('')});
+ x.ex.forEach((e,i)=>{const cands=active().filter(p=>e.kd.includes(p.k));
+  h+=`<div class="exb"><div class="st">${esc(e.n)} <span class="mu">· ${e.kd.map(k=>KN[k].toLowerCase()).join(', ')}${e.nc?' · не рахується':''}</span></div>`
+  +e.ids.map((v,j)=>slotRow(d,x,st,'e:'+i,j,'№'+(j+1),v,e.pin[j],past,cands,null)).join('')
+  +`<div class="row2" style="align-items:center"><label class="chk"><input type="checkbox"${e.nc?'':' checked'} onchange="tn('${d}',${i})"> Рахувати в обліку</label><button class="sec sm dng" onclick="de('${d}',${i})">${CF==='x'+d+i?'Точно видалити?':'Видалити наряд'}</button></div></div>`});
+ h+=XO?xform(d):`<button class="sec wide" onclick="XO=1;R()">＋ Разовий наряд на цей день (ЧП тощо)</button>`;
+ if(!past)h+=`<div class="hint" style="margin-top:12px">«авто» — підібрано додатком, може змінитися при перескладанні. «📌 ручн.» — поставлено вами, не зміниться. Натисніть на позначку, щоб перемкнути.</div>`
+  +`<button class="pri" onclick="autoDay('${d}')" style="margin-top:8px">Підібрати цей день автоматично</button>`;
+ h+=`<button class="sec wide dng" onclick="clrDay('${d}')">${CF==='c'+d?'Точно очистити день? Натисніть ще раз':'Очистити день'}</button>`;
+ return h}
+function xform(d){return `<div class="xf"><div class="st" style="margin-top:4px">Новий разовий наряд</div>
+ <input type="text" placeholder="Назва (наприклад, ЧП)" value="${esc(X.n)}" oninput="X.n=this.value" id="xn">
+ <label class="fld"><span>Скільки людей</span><input type="number" min="1" max="20" value="${X.c}" oninput="X.c=+this.value"></label>
+ <div class="hint">Хто може заступати:</div>
+ <div>${CATS.map(k=>`<label class="chk"><input type="checkbox"${X.kd.includes(k)?' checked':''} onchange="tk('${k}',this.checked)"> ${KN[k]}</label>`).join('')}</div>
+ <label class="chk"><input type="checkbox"${X.nc?'':' checked'} onchange="X.nc=!this.checked"> Рахувати в обліку</label>
+ <div class="row2"><button class="sec" onclick="XO=0;R()">Скасувати</button><button class="sec" onclick="addX('${d}',0)">Додати, оберу сам</button></div>
+ <button class="pri" onclick="addX('${d}',1)" style="margin-top:8px">Додати й підібрати людей</button>
+ <div class="hint">Якщо такий наряд буває регулярно — краще додайте його у «Види нарядів», тоді він складатиметься автоматично.</div></div>`}
+function slotByKey(x,key){if(key.startsWith('t:')){const T=TY(key.slice(2));return T?slotOf(x,T):null}return x.ex[+key.slice(2)]}
+function setSlot(d,key,i,v){if(!canEdit())return;const x=mk(d),sl=slotByKey(x,key);if(!sl)return;sl.ids[i]=v;sl.pin[i]=!!v;tidy(d);save();R()}
+function tp(d,key,i){const x=mk(d),sl=slotByKey(x,key);if(!sl)return;sl.pin[i]=!sl.pin[i];save();R()}
+function setOn(d,tid,on){const x=mk(d),T=TY(tid);if(!T)return;const sl=slotOf(x,T),def=T.wd.includes(dow(d));
+ if(on===def)delete sl.on;else sl.on=on;
+ if(!on){sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false);tidy(d);save();R()}
+ else if(d>=today())autoDay(d,true);else{save();R()}}
+function setComp(d,tid,c){const x=mk(d),T=TY(tid);if(!T)return;const sl=slotOf(x,T);if(!c||c===T.comp)delete sl.comp;else sl.comp=c;autoDay(d,true)}
+function tk(k,v){X.kd=X.kd.filter(i=>i!==k);if(v)X.kd.push(k)}
+function addX(d,auto){const n=X.n.trim(),c=Math.min(20,X.c|0);
+ if(!n){toast('Вкажіть назву наряду');const e=$('xn');if(e)e.focus();return}
+ if(c<1)return toast('Кількість людей — від 1');
+ if(!X.kd.length)return toast('Позначте, хто може заступати');
+ const x=mk(d),e={n,c,nc:X.nc,kd:CATS.filter(k=>X.kd.includes(k)),ids:Array(c).fill(''),pin:Array(c).fill(false)};x.ex.push(e);
+ if(auto){CMAP=confMap();fillEx(x,d,stats(d.slice(0,7)),e,new Set(allIds(x)));const em=e.ids.filter(v=>!v).length;if(em)toast(`Не вистачило вільних людей: ${em} ${pl(em,'місце лишилося порожнім','місця лишилися порожніми','місць лишилися порожніми')}`)}
+ X={n:'',c:1,nc:false,kd:CATS.slice()};XO=0;save();R()}
+function tn(d,i){const e=mk(d).ex[i];e.nc=!e.nc;save();R()}
+function de(d,i){if(!ask('x'+d+i))return;snap();mk(d).ex.splice(i,1);tidy(d);save();R();toast('Наряд видалено',{l:'Скасувати',f:doUndo})}
+function clrDay(d){if(!ask('c'+d))return;snap();delete S.days[d];save();R();toast('День очищено',{l:'Скасувати',f:doUndo})}
+
+/* --- види нарядів --- */
+function sheetTypes(){if(!canEdit())return null;
+ let h=`<div class="shh"><div><div class="sht">Види нарядів</div><div class="mu">Які наряди бувають, у які дні та хто може в них заступати</div></div>${xBtn}</div>`;
+ if(!S.types.length)h+=`<div class="hint">Немає жодного виду наряду.</div>`;
+ S.types.forEach((T,i)=>{const cb=combos(T);
+  h+=`<div class="tcard"><div class="tt"><b>${esc(T.name)}</b><button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>
+  <label class="fld"><span>Назва</span><input type="text" value="${esc(T.name)}" onchange="setT('${T.id}','name',this.value)"></label>
+  <label class="fld"><span>Скорочення</span><input type="text" maxlength="6" value="${esc(T.short)}" onchange="setT('${T.id}','short',this.value)"></label>
+  <label class="fld"><span>Скільки людей</span><input type="number" min="1" max="10" value="${T.slots}" onchange="setT('${T.id}','slots',this.value)"></label>
+  <div class="hint">Хто може заступати:</div><div>${CATS.map(k=>`<label class="chk"><input type="checkbox"${T.cats.includes(k)?' checked':''} onchange="setTCat('${T.id}','${k}',this.checked)"> ${KN[k]}</label>`).join('')}</div>
+  ${cb.length?`<label class="fld"><span>Склад за замовч.</span><select onchange="setT('${T.id}','comp',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${T.comp===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`:''}
+  <div class="hint">У які дні:</div><div class="wd">${WORDER.map(n=>`<button class="${T.wd.includes(n)?'on':''}" onclick="setTWd('${T.id}',${n})">${WD[n]}</button>`).join('')}</div>
+  ${T.slots>1?`<label class="chk"><input type="checkbox"${T.same?' checked':''} onchange="setT('${T.id}','same',this.checked)"> Один рівень у зміні (солдати з солдатами, сержанти з сержантами)</label>`:''}
+  <label class="chk"><input type="checkbox"${T.cnt?' checked':''} onchange="setT('${T.id}','cnt',this.checked)"> Рахувати в обліку й ліміті</label>
+  <button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button></div>`});
+ h+=`<button class="pri" onclick="addT()">＋ Додати вид наряду</button>
+ <div class="hint">Зміни застосуються, коли ви натиснете «Перескласти графік» (або «Підібрати» в окремому дні). Для одного конкретного дня наряд можна додати чи прибрати у вікні цього дня.</div>`;
+ return h}
+function setT(id,f,v){const T=TY(id);if(!T)return;
+ if(f==='name'){v=v.trim();if(!v)return R();T.name=v}
+ else if(f==='short'){v=v.trim();if(!v)return R();T.short=v.slice(0,6)}
+ else if(f==='slots'){T.slots=Math.max(1,Math.min(10,v|0||1));if(T.comp&&T.comp.length!==T.slots)T.comp='';const td=today();for(const d in S.days){if(d<td)continue;const sl=S.days[d].s[id];if(sl){normSlot(sl,T.slots);if(sl.comp&&sl.comp.length!==T.slots)delete sl.comp}}
+  if(!T.comp){const df=DEF_TYPES().find(z=>z.id===T.id);if(df&&df.comp&&combos(T).includes(df.comp))T.comp=df.comp}}
+ else if(f==='comp')T.comp=v;
+ else T[f]=v;
+ save();R()}
+function setTCat(id,k,on){const T=TY(id);if(!T)return;const c=T.cats.filter(z=>z!==k);if(on)c.push(k);
+ if(!c.length){toast('Має бути хоча б одна категорія');return R()}T.cats=CATS.filter(z=>c.includes(z));normType(T);save();R()}
+function setTWd(id,n){const T=TY(id);if(!T)return;T.wd=T.wd.includes(n)?T.wd.filter(z=>z!==n):[...T.wd,n].sort();save();R()}
+function moveT(i,s){const j=i+s;if(j<0||j>=S.types.length)return;const a=S.types;[a[i],a[j]]=[a[j],a[i]];a.forEach((t,k)=>t.o=k);save();R()}
+function addT(){S.types.push(normType({id:uid('t'),name:'Новий наряд',short:'НН',slots:1,cats:['m','f'],comp:'',same:false,cnt:true,wd:ALLWD.slice(),o:S.types.length},S.types.length));save();R();
+ setTimeout(()=>{const b=$('sb');if(b)b.scrollTop=b.scrollHeight},30)}
+function delT(id){if(!ask('dt'+id))return;snap();S.types=S.types.filter(t=>t.id!==id);S.types.forEach((t,k)=>t.o=k);
+ const T=today();for(const d in S.days){if(d>=T&&S.days[d].s[id]){delete S.days[d].s[id];tidy(d)}}save();R();toast('Вид наряду видалено',{l:'Скасувати',f:doUndo})}
+
+/* --- меню «Ще» --- */
+function sheetGM(){const[y,m]=MONTH.split('-').map(Number),fut=monthDaysFrom(MONTH).length>0;
+ return `<div class="shh"><div class="sht">${MN[m-1]} ${y}</div>${xBtn}</div><div class="menu">
+ <button class="sec" onclick="closeSh();copyM()">📋 Копіювати графік текстом<small>Щоб вставити в месенджер</small></button>
+ <button class="sec" onclick="closeSh();printM()">🖨 Друк / зберегти в PDF</button>
+ ${fut?`<button class="sec" onclick="unpinAll()">Відкріпити всі ручні правки<small>Наступне «Перескласти» змінить усі дні з сьогодні</small></button>
+ <button class="sec dng" onclick="clearMonth()">${CF==='cm'?'Точно очистити? Натисніть ще раз':'Очистити графік місяця'}<small>Видалить усі наряди з сьогодні до кінця місяця</small></button>`:''}</div>`}
+function unpinAll(){snap();monthDaysFrom(MONTH).forEach(d=>{const x=S.days[d];if(!x)return;for(const k in x.s)x.s[k].pin=x.s[k].pin.map(()=>false);x.ex.forEach(e=>e.pin=e.pin.map(()=>false))});save();closeSh();toast('Ручні правки відкріплено',{l:'Скасувати',f:doUndo})}
+function clearMonth(){if(!ask('cm'))return;snap();monthDaysFrom(MONTH).forEach(d=>delete S.days[d]);save();closeSh();toast('Графік очищено',{l:'Скасувати',f:doUndo})}
+const pn=id=>{if(!id)return '—';const p=PP(id);return p?RS[p.r]+' '+p.name:'?'};
+function monthText(){const M=MONTH;let s=`Графік нарядів — ${MN[+M.slice(5)-1]} ${M.slice(0,4)}\n`;
+ for(let k=1;k<=dim(M);k++){const d=M+'-'+pad(k),x=S.days[d];if(!x||!allIds(x).length)continue;
+  s+=`\n${fd(d)} ${WD[dow(d)]} — `+[...shownTypes(d,x).map(T=>`${T.short}: ${(x.s[T.id]?x.s[T.id].ids:[]).map(pn).join(', ')||'—'}`),...x.ex.map(e=>`${e.n}: ${e.ids.map(pn).join(', ')}`)].join('; ')}
+ return s}
+function copyM(){const s=monthText();
+ const fb=()=>{const ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();toast(ok?'Графік скопійовано':'Не вдалося скопіювати')};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(()=>toast('Графік скопійовано — вставте в месенджер'),fb);else fb()}
+function printM(){const M=MONTH;
+ let h=`<h2>Графік нарядів — ${MN[+M.slice(5)-1]} ${M.slice(0,4)}</h2><table><tr><th>Дата</th>${S.types.map(T=>`<th>${esc(T.short)}</th>`).join('')}<th>Додатково</th></tr>`;
+ for(let k=1;k<=dim(M);k++){const d=M+'-'+pad(k),x=S.days[d]||ND();
+  h+=`<tr${we(d)?' class="we"':''}><td>${fd(d)} ${WD[dow(d)]}</td>${S.types.map(T=>`<td>${isOn(T,d,x)?(x.s[T.id]?x.s[T.id].ids:Array(T.slots).fill('')).map(i=>esc(pn(i))).join('<br>'):''}</td>`).join('')}<td>${x.ex.map(e=>esc(e.n)+': '+e.ids.map(i=>esc(pn(i))).join(', ')).join('<br>')}</td></tr>`}
+ $('pr').innerHTML=h+'</table>';setTimeout(()=>window.print(),50)}
+
+/* ---------- вкладка «Люди» ---------- */
+const rkOpts=sel=>Object.keys(RN).map(r=>`<option value="${r}"${sel===r?' selected':''}>${RN[r]}</option>`).join('');
+function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
+ let h=`<div class="card"><div class="st" style="margin-top:0">Додати людей</div>
+ <textarea id="nm" placeholder="Прізвища — кожне з нового рядка.&#10;Можна вставити список з іншого місця." oninput="ADD.tx=this.value;$('addb').textContent=addLbl()">${esc(ADD.tx)}</textarea>
+ <div class="seg">${['m','f','ch'].map(k=>`<button class="${ADD.k===k?'on':''}" onclick="ADD.k='${k}';R()">${K1[k]}</button>`).join('')}</div>
+ <label class="fld"><span>Звання</span><select onchange="ADD.r=this.value">${rkOpts(ADD.r)}</select></label>
+ <button class="pri" id="addb" onclick="addP()">${addLbl()}</button>
+ <div class="hint">Усім доданим за раз буде однаковий список і звання — потім можна змінити, натиснувши на людину.</div></div>
+ <button class="sec wide" onclick="openSh({t:'conf'})">⚔ Конфлікт інтересів${S.conf.length?` · ${S.conf.length} ${pl(S.conf.length,'пара','пари','пар')}`:''}<div class="hint" style="margin:2px 0 0">Хто не може заступати в один день (родичі, подружжя тощо)</div></button>`;
+ const cm=confMap();
+ for(const k of['ch','f','m']){const L=byK(k).sort(byName);
+  h+=`<h3>${KN[k]} · ${L.length}</h3>`;
+  if(!L.length)h+=`<div class="hint">Поки нікого.</div>`;
+  L.forEach(p=>{const cur=offOn(p,T),nx=!cur&&p.off.filter(o=>o.from>T).sort((a,b)=>a.from<b.from?-1:1)[0],a=t[p.id];
+   h+=`<div class="pr${cur?' na':''}" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm"><b>${esc(p.name)}</b><span class="rk">${RS[p.r]}</span>${cm[p.id]?' <span title="Є конфлікт інтересів">⚔</span>':''}<div class="cnt">${a.mo} цього міс. · ${a.tot} всього${cur?' · <span class="dng">⛔ '+esc(offTx(cur))+'</span>':nx?' · з '+fd(nx.from)+' недоступний':''}</div></div><span class="chev">›</span></div>`})}
+ const G=S.people.filter(p=>p.gone).sort(byName);
+ if(G.length)h+=`<h3>Вибули · ${G.length}</h3>`+G.map(p=>`<div class="pr" style="opacity:.6" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm">${esc(p.name)} <span class="rk">${KN[p.k]}</span></div><span class="chev">›</span></div>`).join('');
+ return h}
+function addLbl(){const n=ADD.tx.split('\n').filter(s=>s.trim()).length;return n>1?`Додати ${n} ${pl(n,'людину','людини','людей')}`:'Додати'}
+function addP(){const ex=new Set(S.people.map(p=>p.name.toLowerCase()));let skip=[],add=0;
+ const L=ADD.tx.split('\n').map(s=>s.replace(/^\s*\d+[.)]\s*/,'').replace(/\s+/g,' ').trim()).filter(Boolean);
+ if(!L.length){toast('Впишіть хоча б одне прізвище');$('nm').focus();return}
+ L.forEach(s=>{if(ex.has(s.toLowerCase())){skip.push(s);return}ex.add(s.toLowerCase());S.people.push({id:uid(),name:s,k:ADD.k,r:ADD.r,off:[],gone:false});add++});
+ ADD.tx='';save();R();
+ toast(`Додано: ${add}`+(skip.length?`. Вже є у списку: ${skip.join(', ')}`:''))}
+function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(MONTH)[p.id],T=today(),cf=S.conf.filter(c=>c.a===id||c.b===id);
+ let h=`<div class="shh"><div><div class="sht">${esc(p.name)}</div><div class="mu">${RN[p.r]} · ${K1[p.k].toLowerCase()}${p.gone?' · вибув':''}</div></div>${xBtn}</div>
+ <div class="hint">Нарядів: цього місяця — ${t.mo}, усього — ${t.tot}, з них у вихідні — ${t.we}.</div>
+ <div class="st">Дані</div>
+ <label class="fld"><span>Прізвище</span><input type="text" value="${esc(p.name)}" onchange="ren('${id}',this.value)"></label>
+ <label class="fld"><span>Список</span><select onchange="mvK('${id}',this.value)">${CATS.map(k=>`<option value="${k}"${p.k===k?' selected':''}>${KN[k]}</option>`).join('')}</select></label>
+ <label class="fld"><span>Звання</span><select onchange="rk('${id}',this.value)">${rkOpts(p.r)}</select></label>
+ <div class="st">Конфлікт інтересів</div>
+ ${cf.length?cf.map(c=>`<div class="cf"><span>Не ставити разом з <b>${esc(nm(c.a===id?c.b:c.a))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Немає.</div>'}
+ <button class="sec wide" onclick="CA='${id}';openSh({t:'conf'})">＋ Додати конфлікт</button>
+ <div class="st">Коли не може заступати</div>`;
+ if(!p.off.length)h+=`<div class="hint">Немає. Додайте відпустку, лікарняний, відрядження тощо — у ці дні людину не ставитимуть у наряд.</div>`;
+ h+=p.off.map((o,i)=>`<div class="of${o.to<T?' old':''}"><span>${esc(offTx(o))}${o.to<T?' (минуло)':''}</span><button class="sec sm" onclick="delOff('${id}',${i})" aria-label="Видалити">✕</button></div>`).join('');
+ h+=`<div class="offf" style="margin-top:8px"><label>З дати<input type="date" id="of_f"></label><label>По дату (включно)<input type="date" id="of_t"></label><label class="full">Причина<input type="text" id="of_n" placeholder="напр., відпустка"></label></div>
+ <button class="sec wide" onclick="addOff('${id}')">＋ Додати період</button>
+ <div class="st">Інше</div>`;
+ h+=p.gone?`<button class="sec wide" onclick="restore('${id}')">Повернути до списку</button><button class="sec wide dng" onclick="purge('${id}')">${CF==='pg'+id?'Точно? Наряди цієї людини зникнуть з історії':'Видалити назавжди'}</button>`
+  :`<button class="sec wide dng" onclick="retire('${id}')">${CF==='rt'+id?'Точно? Натисніть ще раз':'Вибув — прибрати зі списку'}</button><div class="hint">Минулі наряди лишаться в історії та обліку; з майбутніх людину буде знято.</div>`;
+ return h}
+function ren(id,v){v=v.replace(/\s+/g,' ').trim();if(!v){toast('Прізвище не може бути порожнім');return R()}
+ if(S.people.some(p=>p.id!==id&&p.name.toLowerCase()===v.toLowerCase()))toast('Увага: таке прізвище вже є у списку');
+ PP(id).name=v;save();R()}
+function mvK(id,k){PP(id).k=k;save();R()}
+function rk(id,v){PP(id).r=v;save();R()}
+function futureDaysWith(id,from,to){return Object.keys(S.days).filter(d=>d>=today()&&(!from||d>=from)&&(!to||d<=to)&&allIds(S.days[d]).includes(id))}
+function addOff(id){const f=$('of_f').value;let t=$('of_t').value||f;const note=$('of_n').value.trim();
+ if(!f)return toast('Вкажіть дату «з»');
+ if(t<f)return toast('Дата «по» не може бути раніше за «з»');
+ const p=PP(id);p.off.push({from:f,to:t,note});p.off.sort((a,b)=>(a.from||a.to)<(b.from||b.to)?-1:1);save();R();
+ const ds=futureDaysWith(id,f,t);
+ if(ds.length)toast(`${p.name} уже стоїть у графіку на ${ds.length} ${pl(ds.length,'день','дні','днів')} цього періоду`,{l:'Замінити',f:()=>{snap();ds.forEach(d=>removeFrom(S.days[d],id));refillDays(ds);save();R();toast('Замінено',{l:'Скасувати',f:doUndo})}});
+ else toast('Період додано')}
+function removeFrom(x,id){for(const k in x.s){const sl=x.s[k];sl.ids=sl.ids.map((v,j)=>{if(v===id){sl.pin[j]=false;return ''}return v})}
+ x.ex.forEach(e=>e.ids=e.ids.map((v,j)=>{if(v===id){e.pin[j]=false;return ''}return v}))}
+function delOff(id,i){PP(id).off.splice(i,1);save();R()}
+function retire(id){if(!ask('rt'+id))return;snap();const p=PP(id),ds=futureDaysWith(id);p.gone=true;ds.forEach(d=>removeFrom(S.days[d],id));save();closeSh();
+ toast(ds.length?`${p.name}: знято з ${ds.length} ${pl(ds.length,'майбутнього наряду','майбутніх нарядів','майбутніх нарядів')}`:`${p.name} — у списку вибулих`,ds.length?{l:'Заповнити замість',f:()=>{refillDays(ds);save();R();toast('Заповнено')}}:{l:'Скасувати',f:doUndo})}
+function restore(id){PP(id).gone=false;save();R();toast('Повернуто до списку')}
+function purge(id){if(!ask('pg'+id))return;snap();S.people=S.people.filter(p=>p.id!==id);S.conf=S.conf.filter(c=>c.a!==id&&c.b!==id);
+ for(const d in S.days){removeFrom(S.days[d],id);tidy(d)}save();closeSh();toast('Видалено',{l:'Скасувати',f:doUndo})}
+
+/* --- конфлікт інтересів --- */
+let CA='',CB='',CN='';
+function sheetConf(){if(!canEdit())return null;const L=active().sort(byName);
+ const sel=(v,f)=>`<select style="width:100%" onchange="${f}=this.value"><option value="">— оберіть —</option>${L.map(p=>`<option value="${p.id}"${p.id===v?' selected':''}>${esc(p.name)} (${K1[p.k].toLowerCase()})</option>`).join('')}</select>`;
+ let h=`<div class="shh"><div><div class="sht">Конфлікт інтересів</div><div class="mu">Ці люди ніколи не стоятимуть у наряді в один день</div></div>${xBtn}</div>`;
+ h+=S.conf.length?S.conf.map(c=>`<div class="cf"><span><b>${esc(nm(c.a))}</b> ✕ <b>${esc(nm(c.b))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Поки немає жодної пари.</div>';
+ h+=`<div class="xf"><div class="st" style="margin-top:4px">Додати пару</div>${sel(CA,'CA')}<div style="text-align:center;margin:4px 0" class="mu">не може заступати разом з</div>${sel(CB,'CB')}
+ <input type="text" style="width:100%;margin-top:8px" placeholder="Причина (напр., подружжя, брати)" value="${esc(CN)}" oninput="CN=this.value">
+ <button class="pri" onclick="addConf()" style="margin-top:8px">Додати</button></div>
+ <div class="hint">Автоматичний підбір не поставить цих людей в один день (у будь-які наряди). Якщо поставити вручну — день буде позначено ⚠.</div>`;
+ return h}
+function addConf(){if(!CA||!CB)return toast('Оберіть обох людей');if(CA===CB)return toast('Оберіть двох різних людей');
+ if(S.conf.some(c=>(c.a===CA&&c.b===CB)||(c.a===CB&&c.b===CA)))return toast('Така пара вже є');
+ S.conf.push({id:uid('c'),a:CA,b:CB,note:CN.trim()});const a=CA,b=CB;CA=CB=CN='';save();R();
+ const ds=Object.keys(S.days).filter(d=>d>=today()&&allIds(S.days[d]).includes(a)&&allIds(S.days[d]).includes(b));
+ if(ds.length)toast(`Ці люди вже разом на ${ds.length} ${pl(ds.length,'день','дні','днів')}`,{l:'Переставити',f:()=>{snap();refillDays(ds);save();R();toast('Переставлено',{l:'Скасувати',f:doUndo})}});
+ else toast('Пару додано')}
+function delConf(id){S.conf=S.conf.filter(c=>c.id!==id);save();R()}
+
+/* ---------- вкладка «Історія» ---------- */
+function Hh(){if(!canEdit())return '';const T=today(),ix=index();
+ let h=`<div class="card"><div class="st" style="margin-top:0">Внести минулий наряд</div><div class="hint">Щоб розподіл був справедливим, внесіть, хто вже заступав раніше. Оберіть дату — відкриється день, де можна вказати склад.</div>
+ <div class="row2"><input type="date" value="${HD}" max="${T}" onchange="HD=this.value"><button class="pri" onclick="openDay(HD)" style="width:auto">Відкрити день</button></div></div>
+ <select onchange="HF=this.value;R()" style="width:100%" aria-label="Фільтр по людині"><option value="">Усі люди</option>${[...S.people].sort(byName).map(p=>`<option value="${p.id}"${HF===p.id?' selected':''}>${esc(p.name)}${p.gone?' (вибув)':''}</option>`).join('')}</select>`;
+ const L=Object.keys(S.days).filter(d=>d<=T&&allIds(S.days[d]).length&&(!HF||allIds(S.days[d]).includes(HF))).sort().reverse();
+ if(HF){const c=L.filter(d=>cntIds(S.days[d]).includes(HF)).length;h+=`<div class="hint">Нарядів до сьогодні: ${L.length}${c!==L.length?` (у обліку — ${c})`:''}</div>`}
+ if(!L.length)h+=`<div class="card empty"><div class="hint">Записів поки немає.</div></div>`;
+ let cm='';
+ L.forEach(d=>{if(d.slice(0,7)!==cm){cm=d.slice(0,7);h+=`<h3>${MN[+cm.slice(5)-1]} ${cm.slice(0,4)}</h3>`}
+  h+=dayCard(d,S.days[d],issues(d,S.days[d],ix),T,{nodim:1,full:1,hl:HF})});
+ return h}
+
+/* ---------- вкладка «Облік» ---------- */
+function Ss(){const t=stats(MONTH),m=+MONTH.slice(5),max=S.set.max,ed=canEdit();
+ let h=monthNav()+`<div class="hint">«${MN[m-1]}» — наряди за вибраний місяць (включно із запланованими). «Вих.» — у суботу чи неділю за весь час. Наряди, що «не рахуються», тут не враховано.</div>`;
+ for(const k of CATS){const L=byK(k).sort(byName);if(!L.length)continue;
+  const tots=L.map(p=>t[p.id].tot),mn=Math.min(...tots),mx=Math.max(...tots);
+  h+=`<h3>${KN[k]}</h3><table><tr><th>Прізвище</th><th>${MN[m-1].slice(0,3)}.</th><th>Вих.</th><th>Всього</th><th>Ост.</th></tr>`;
+  L.forEach(p=>{const a=t[p.id];h+=`<tr${ed?` onclick="HF='${p.id}';T_('h')" style="cursor:pointer"`:''}${p.id===ME?' class="me"':''}><td>${esc(p.name)} <span class="rk">${RS[p.r]}</span></td><td${a.mo>max?' class="hi"':''}>${a.mo}</td><td>${a.we}</td><td>${a.tot}</td><td class="mu">${a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'—'}</td></tr>`});
+  h+=`</table><div class="hint">Усього нарядів: від ${mn} до ${mx}${mx-mn<=1?' — рівномірно ✓':' — ті, в кого менше, будуть ставитися частіше'}</div>`}
+ if(!active().length)h+=`<div class="card empty"><div class="hint">Людей ще не додано.</div></div>`;
+ return h}
+
+/* ---------- налаштування ---------- */
+function sheetSet(){const ed=canEdit(),ready=CST==='ready';
+ let h=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>
+ <div class="st">Тема</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
+ if(ready&&active().length)h+=`<div class="st">Хто я</div><select style="width:100%" onchange="setMe(this.value)"><option value="">— не вибрано —</option>${active().sort(byName).map(p=>`<option value="${p.id}"${p.id===ME?' selected':''}>${esc(p.name)}</option>`).join('')}</select><div class="hint">Ваші наряди підсвічуватимуться в графіку. Зберігається лише на цьому пристрої.</div>`;
+ if(ed){h+=`<div class="st">Правила складання</div>
+ <label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
+ <div class="hint">Автоматично більше не поставить; більше можна лише вручну.</div>
+ <button class="sec wide" onclick="openSh({t:'types'})">🗂 Види нарядів</button>
+ <button class="sec wide" onclick="openSh({t:'conf'})">⚔ Конфлікт інтересів</button>
+ <div class="st">Резервна копія</div>
+ <div class="hint">${MODE==='cloud'?'Дані зберігаються в спільній базі. Файл-копія — на випадок, якщо щось зіпсують.':'Усі дані зберігаються лише на цьому пристрої. Регулярно робіть копію, щоб не втратити їх або щоб перенести на інший телефон.'}</div>
+ <div class="row2"><button class="sec" onclick="exp()">⬇ Зберегти файл</button><button class="sec" onclick="$('imf').click()">⬆ Відновити з файлу</button></div>
+ <input type="file" id="imf" accept=".json,application/json" hidden onchange="imp(this)">`}
+ if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;
+ else if(MODE==='local')h+=`<div class="st">Спільний доступ</div><div class="hint">Зараз дані лише на цьому пристрої. Щоб інші бачили той самий графік і могли його редагувати, підключіть спільну базу — інструкція у файлі SETUP.md.</div>`;
+ if(ed)h+=`<div class="st">Небезпечна зона</div><button class="sec wide dng" onclick="wipe()">${CF==='wipe'?'Точно видалити ВСІ дані? Натисніть ще раз':'Видалити всі дані'}</button>`;
+ return h}
+function setMax(v){S.set.max=Math.max(1,Math.min(15,v|0||3));save();R()}
+function exp(){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(b);a.download='naryad-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Файл збережено')}
+function imp(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{let o;try{o=JSON.parse(r.result)}catch(e){return toast('Це не файл резервної копії')}
+  if(!o||!Array.isArray(o.people))return toast('Це не файл резервної копії');
+  snap();S=migrate(o);save();closeSh();toast(`Відновлено: ${S.people.length} людей`,{l:'Скасувати',f:doUndo})};
+ r.readAsText(f);inp.value=''}
+function wipe(){if(!ask('wipe'))return;snap();const set=S.set;S=migrate(null);S.set=set;save();closeSh();toast('Усі дані видалено',{l:'Скасувати',f:doUndo})}
+
+/* ---------- старт ---------- */
+R();scrollToday();
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});

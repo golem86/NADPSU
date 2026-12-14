@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// Правила доступу до бази "Наряд".
+// Скопіюйте весь цей текст у Firestore Database → Rules і натисніть Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Дані застосунку: документ naryad/main і всі його підколекції (months/...).
+    match /naryad/{document=**} {
+      // Читати може будь-хто, хто ввійшов (код редактора або код перегляду).
+      allow read: if request.auth != null;
+      // Змінювати може лише обліковий запис редактора.
+      allow write: if request.auth != null
+                   && request.auth.token.email == 'editor@naryad.local';
+    }
+
+    // Усе інше заборонено (окремого правила не потрібно — за замовчуванням доступу немає).
+  }
+}
