@@ -279,7 +279,7 @@ function issues(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set();
  return out}
 
 /* ---------- стан інтерфейсу ---------- */
-let tab='g',SH=null,SHF=false,CF='',XO=0,HF='',HD=addD(today(),-1),UNDO=null,TT=0,TA=null;
+let tab='g',SH=null,SHF=false,CF='',XO=0,UNDO=null,TT=0,TA=null;
 let X={n:'',c:1,nc:false,kd:SEX.slice()};
 const ADD={tx:'',k:'m',r:'sol',g:'',t:null};
 let ME=localStorage.getItem(LS_ME)||'',THEME=localStorage.getItem(LS_THEME)||'auto';
@@ -305,16 +305,16 @@ function scrollToday(){setTimeout(()=>{const e=$('d_'+today());if(e)e.scrollInto
 function R(){
  const r=document.documentElement;if(THEME==='auto')r.removeAttribute('data-theme');else r.dataset.theme=THEME;
  const ready=CST==='ready',ed=ROLE==='ed';
- if(ready&&!ed&&!['g','s'].includes(tab))tab='g';
+ if((ready&&!ed&&!['g','s'].includes(tab))||!['g','p','s'].includes(tab))tab='g';
  const rc=$('role');
  rc.textContent=MODE==='cloud'&&ready?(navigator.onLine?(ed?'редактор':'перегляд'):'офлайн'):'';
  rc.className='rolec'+(navigator.onLine?'':' off');
  document.querySelector('.tabs').hidden=!ready;
- ['p','h'].forEach(k=>$('t_'+k).hidden=!ed);
+ $('t_p').hidden=!ed;
  const app=$('app');
  app.className=ed?'':'ro';
- app.innerHTML=!ready?Boot():CEMPTY&&MODE==='cloud'?Empty():tab==='g'?G():tab==='p'?Pp():tab==='h'?Hh():Ss();
- ['g','p','h','s'].forEach(k=>$('t_'+k).classList.toggle('on',tab===k));
+ app.innerHTML=!ready?Boot():CEMPTY&&MODE==='cloud'?Empty():tab==='g'?G():tab==='p'?Pp():Ss();
+ ['g','p','s'].forEach(k=>$('t_'+k).classList.toggle('on',tab===k));
  const sh=$('sh');
  if(SH){const old=$('sb'),st=old&&!SHF?old.scrollTop:0;
   const f={d:()=>sheetDay(SH.d),p:()=>sheetP(SH.id),set:sheetSet,gm:sheetGM,types:sheetTypes,conf:sheetConf}[SH.t];
@@ -596,10 +596,18 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  h+=p.off.map((o,i)=>`<div class="of${o.to<T?' old':''}"><span>${esc(offTx(o))}${o.to<T?' (минуло)':''}</span><button class="sec sm" onclick="delOff('${id}',${i})" aria-label="Видалити">✕</button></div>`).join('');
  h+=`<div class="offf" style="margin-top:8px"><label>З дати<input type="date" id="of_f"></label><label>По дату (включно)<input type="date" id="of_t"></label><label class="full">Причина<input type="text" id="of_n" placeholder="напр., відпустка"></label></div>
  <button class="sec wide" onclick="addOff('${id}')">＋ Додати період</button>
+ <div class="st">Наряди</div>${pDuties(id)}
  <div class="st">Інше</div>`;
  h+=p.gone?`<button class="sec wide" onclick="restore('${id}')">Повернути до списку</button><button class="sec wide dng" onclick="purge('${id}')">${CF==='pg'+id?'Точно? Наряди цієї людини зникнуть з історії':'Видалити назавжди'}</button>`
   :`<button class="sec wide dng" onclick="retire('${id}')">${CF==='rt'+id?'Точно? Натисніть ще раз':'Вибув — прибрати зі списку'}</button><div class="hint">Минулі наряди лишаться в історії та обліку; з майбутніх людину буде знято.</div>`;
  return h}
+/* усі наряди людини (минулі й заплановані), від найновіших */
+function pDuties(id){const T=today(),L=Object.keys(S.days).filter(d=>allIds(S.days[d]).includes(id)).sort().reverse();
+ if(!L.length)return '<div class="hint">Нарядів ще не було. Минулий наряд можна внести на вкладці «Графік»: перейдіть на потрібний місяць і натисніть на день.</div>';
+ const fut=L.filter(d=>d>T).length;
+ return `<div class="hint">Усього: ${L.length}${fut?`, з них заплановано — ${fut}`:''}. Натисніть, щоб відкрити день.</div>`
+  +L.map(d=>{const s=allSlots(S.days[d]).filter(z=>z[2]===id);
+   return `<div class="of" onclick="openDay('${d}')" style="cursor:pointer"><span><b>${fd(d)}.${d.slice(0,4)}</b> ${WD[dow(d)]} — ${s.map(z=>esc(z[4])+(z[3]?'':' (не рахується)')).join(', ')}${d>T?' · <span class="mu">заплановано</span>':d===T?' · сьогодні':''}</span><span class="chev">›</span></div>`}).join('')}
 function ren(id,v){v=v.replace(/\s+/g,' ').trim();if(!v){toast('Прізвище не може бути порожнім');return R()}
  if(S.people.some(p=>p.id!==id&&p.name.toLowerCase()===v.toLowerCase()))toast('Увага: таке прізвище вже є у списку');
  PP(id).name=v;save();R()}
@@ -650,26 +658,13 @@ function addConf(){if(!CA||!CB)return toast('Оберіть обох людей'
  else toast('Пару додано')}
 function delConf(id){S.conf=S.conf.filter(c=>c.id!==id);save();R()}
 
-/* ---------- вкладка «Історія» ---------- */
-function Hh(){if(!canEdit())return '';const T=today(),ix=index();
- let h=`<div class="card"><div class="st" style="margin-top:0">Внести минулий наряд</div><div class="hint">Щоб розподіл був справедливим, внесіть, хто вже заступав раніше. Оберіть дату — відкриється день, де можна вказати склад.</div>
- <div class="row2"><input type="date" value="${HD}" max="${T}" onchange="HD=this.value"><button class="pri" onclick="openDay(HD)" style="width:auto">Відкрити день</button></div></div>
- <select onchange="HF=this.value;R()" style="width:100%" aria-label="Фільтр по людині"><option value="">Усі люди</option>${[...S.people].sort(byName).map(p=>`<option value="${p.id}"${HF===p.id?' selected':''}>${esc(p.name)}${p.gone?' (вибув)':''}</option>`).join('')}</select>`;
- const L=Object.keys(S.days).filter(d=>d<=T&&allIds(S.days[d]).length&&(!HF||allIds(S.days[d]).includes(HF))).sort().reverse();
- if(HF){const c=L.filter(d=>cntIds(S.days[d]).includes(HF)).length;h+=`<div class="hint">Нарядів до сьогодні: ${L.length}${c!==L.length?` (у обліку — ${c})`:''}</div>`}
- if(!L.length)h+=`<div class="card empty"><div class="hint">Записів поки немає.</div></div>`;
- let cm='';
- L.forEach(d=>{if(d.slice(0,7)!==cm){cm=d.slice(0,7);h+=`<h3>${MN[+cm.slice(5)-1]} ${cm.slice(0,4)}</h3>`}
-  h+=dayCard(d,S.days[d],issues(d,S.days[d],ix),T,{nodim:1,full:1,hl:HF})});
- return h}
-
 /* ---------- вкладка «Облік» ---------- */
 function Ss(){const t=stats(MONTH),m=+MONTH.slice(5),max=S.set.max,ed=canEdit();
  let h=monthNav()+`<div class="hint">«${MN[m-1]}» — наряди за вибраний місяць (включно із запланованими). «Вих.» — у суботу чи неділю за весь час. Наряди, що «не рахуються», тут не враховано.</div>`;
  for(const g of groups()){const L=active().filter(p=>p.g===g).sort(byName);if(!L.length)continue;
   const tots=L.map(p=>t[p.id].tot),mn=Math.min(...tots),mx=Math.max(...tots);
   h+=`<h3>${esc(gName(g))}</h3><table><tr><th>Прізвище</th><th>${MN[m-1].slice(0,3)}.</th><th>Вих.</th><th>Всього</th><th>Ост.</th></tr>`;
-  L.forEach(p=>{const a=t[p.id];h+=`<tr${ed?` onclick="HF='${p.id}';T_('h')" style="cursor:pointer"`:''}${p.id===ME?' class="me"':''}><td>${esc(p.name)} <span class="rk">${RS[p.r]}</span></td><td${a.mo>max?' class="hi"':''}>${a.mo}</td><td>${a.we}</td><td>${a.tot}</td><td class="mu">${a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'—'}</td></tr>`});
+  L.forEach(p=>{const a=t[p.id];h+=`<tr${ed?` onclick="openSh({t:'p',id:'${p.id}'})" style="cursor:pointer"`:''}${p.id===ME?' class="me"':''}><td>${esc(p.name)} <span class="rk">${RS[p.r]}</span></td><td${a.mo>max?' class="hi"':''}>${a.mo}</td><td>${a.we}</td><td>${a.tot}</td><td class="mu">${a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'—'}</td></tr>`});
   h+=`</table><div class="hint">Усього нарядів: від ${mn} до ${mx}${mx-mn<=1?' — рівномірно ✓':' — ті, в кого менше, будуть ставитися частіше'}</div>`}
  if(!active().length)h+=`<div class="card empty"><div class="hint">Людей ще не додано.</div></div>`;
  return h}
