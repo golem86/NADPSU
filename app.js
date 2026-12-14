@@ -337,7 +337,7 @@ function gn(){
 function refillDays(days){days.forEach(d=>{const x=S.days[d];if(!x)return;clearAuto(x,d);fillDay(x,d,stats(d.slice(0,7)));tidy(d)})}
 let ODAY='';
 /* разові наряди (ЧФ, ЧК2, ДК2 …) на кілька днів поспіль: з такого-то по таке-то число */
-const rangeTypes=()=>S.types.filter(T=>!T.wd.length&&!isCP(T)&&!isRI(T));
+const rangeTypes=()=>S.types.filter(T=>!T.wd.length);
 let RNG={t:'',a:'',b:''};
 function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!L.some(t=>t.id===RNG.t))RNG.t=L[0].id;if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
  return`<div class="st" style="margin-top:12px">Наряд на кілька днів</div>
