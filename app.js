@@ -41,7 +41,16 @@ function chiefOf(x){const C=S.types.find(isCH);const id=C&&x.s[C.id]&&x.s[C.id].
 function dkOpts(x,d,fixed){const c=chiefOf(x),A=p=>!isLead(p),B=p=>isLead(p)&&(!c||rnk(p)<=rnk(c));
  if(!c||!isLead(c))return[A];
  if(fixed.some(isLead))return[B];if(fixed.length)return[A];
- return[A,B]}
+ /* зміна сержантів — коли за місяць їх менше потрібної частки від усіх змін ДК */
+ const D=S.types.find(isDK);let n=0,g=0;for(const k in S.days){if(k===d||k.slice(0,7)!==d.slice(0,7))continue;const sl=D&&S.days[k].s[D.id];if(!sl)continue;const P=sl.ids.map(PP).filter(Boolean);if(!P.length)continue;n++;if(P.every(isLead))g++}
+ return g<Math.round(sgShare()*(n+1))?[B,A]:[A]}
+/* частка сержантського складу: як серед допущених до ДК (зараз ≈13,8%) — для ЧП (без старшого), РЇ і змін ДК */
+function sgShare(){const D=S.types.find(isDK);const P=D?active().filter(p=>can(p,D)):[];return P.length?P.filter(isLead).length/P.length:0}
+/* скільки місць / сержантів у цьому наряді вже стоїть цього місяця (крім дня d) */
+function sgSoFar(T,d,skipLead){let tot=0,sg=0;for(const k in S.days){if(k===d||k.slice(0,7)!==d.slice(0,7))continue;const sl=S.days[k].s[T.id];if(!sl)continue;
+ sl.ids.forEach((id,j)=>{if(!id||(skipLead&&j===0))return;const p=PP(id);if(!p)return;tot++;if(isLead(p))sg++})}return[tot,sg]}
+/* скільки сержантів поставити зараз, щоб за місяць вийшла потрібна частка */
+function sgNeed(T,d,n,skipLead){const[t,g]=sgSoFar(T,d,skipLead);return Math.max(0,Math.min(n,Math.round(sgShare()*(t+n))-g))}
 function dkBad(x){const D=S.types.find(isDK),c=chiefOf(x);if(!D||!x.s[D.id]||!c)return'';const P=x.s[D.id].ids.map(PP).filter(Boolean);if(!P.length)return'';
  if(!isLead(c)&&P.some(isLead))return`ЧК — солдат (${c.name}), а в ДК є сержант: з солдатом мають бути лише солдати`;
  if(P.some(isLead)&&P.some(p=>!isLead(p)))return'У ДК і солдати, і сержанти — мають бути або всі солдати, або всі сержанти';
@@ -238,14 +247,15 @@ function fillType(x,d,st,T,u){
  if(T.lead&&!sl.ids[0]){let r=null;for(const adj of[false,true]){r=pick(pool.filter(p=>canLead(p,T)),st,d,1,u,{cap:T.cnt,adj})[0];if(r)break}
   if(r){sl.ids[0]=r[0].id;sl.pin[0]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt)}}
  const free=sl.ids.map((v,i)=>v?-1:i).filter(i=>i>=0&&!(T.lead&&i===0));if(!free.length&&!T.lead)return;
- /* наряд зі старшим: 3–4 із сержантського складу (разом зі старшим), решта — солдати; не вистачає — ставить як може.
-    Старший має бути найвищим за званням */
- if(T.lead){let flex=false;const sgN=()=>sl.ids.filter(id=>isLead(PP(id))).length;
-  free.forEach(i=>{let r=null;const c=sgN(),w=!T.mix?'a':c<3?'s':(c<4&&!flex?'a':'o');if(w==='a')flex=true;
-   const Ps=w==='s'?[pool.filter(isLead),pool]:w==='o'?[pool.filter(p=>!isLead(p)),pool]:[pool];
+ /* ЧП (крім старшого) і РЇ: сержантів — та сама частка, що серед днювальних (≈13,8%), рахуючи за місяць; решта — солдати.
+    Не вистачає — ставить як може. Старший ЧП має бути найвищим за званням */
+ if(T.lead||isRI(T)){const sk=!!T.lead,slots=sl.ids.map((v,i)=>i).filter(i=>!(sk&&i===0));
+  const have=slots.filter(i=>sl.ids[i]&&isLead(PP(sl.ids[i]))).length,want=sgNeed(T,d,slots.length,sk);let put=have;
+  free.forEach(i=>{let r=null;const sgt=put<want;
+   const Ps=sgt?[pool.filter(isLead),pool]:[pool.filter(p=>!isLead(p)),pool];
    for(const P of Ps)for(const adj of[false,true]){if(r)break;r=pick(P,st,d,1,u,{cap:T.cnt,adj})[0]}
-   if(r){sl.ids[i]=r[0].id;sl.pin[i]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt)}});
-  if(!sl.pin[0]){let b=0;sl.ids.forEach((id,j)=>{if(j&&id&&!sl.pin[j]&&canLead(PP(id),T)&&rnk(PP(id))>rnk(PP(sl.ids[b])))b=j});if(b){const t=sl.ids[0];sl.ids[0]=sl.ids[b];sl.ids[b]=t}}
+   if(r){sl.ids[i]=r[0].id;sl.pin[i]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt);if(isLead(r[0]))put++}});
+  if(sk&&!sl.pin[0]){let b=0;sl.ids.forEach((id,j)=>{if(j&&id&&!sl.pin[j]&&canLead(PP(id),T)&&rnk(PP(id))>rnk(PP(sl.ids[b])))b=j});if(b){const t=sl.ids[0];sl.ids[0]=sl.ids[b];sl.ids[b]=t}}
   return}
  const fixed=sl.ids.filter(Boolean).map(PP).filter(Boolean);
  const comp=sl.comp&&sl.comp.length===sl.ids.length?sl.comp:(T.comp&&T.comp.length===sl.ids.length?T.comp:'');let need=comp?comp.split(''):[];
@@ -267,9 +277,9 @@ function fillType(x,d,st,T,u){
   if(best)break outer}};
  /* ДК при ЧК-сержанті: зміна солдатів або зміна сержантів — обирається та, де в людей менше нарядів (рівномірність) */
  if(isDK(T)){let win=null,wpart=null;const O=dkOpts(x,d,fixed);
-  /* спершу — варіанти з потрібним складом (дівчата/хлопці), лише потім без нього */
-  for(const ex of[true,false]){for(const f of O){best=null;part=null;pool=pool0.filter(f);search([[[null],ex]]);
-    if(best&&(!win||best.c<win.c))win=best;if(part&&(!wpart||part.res.length>wpart.res.length))wpart=part}if(win)break}
+  /* варіанти по черзі (див. dkOpts); у кожному — спершу з потрібним складом дівчат/хлопців, потім без нього */
+  for(const f of O){best=null;part=null;pool=pool0.filter(f);search([[[null],true],[[null],false]]);
+   if(best){win=best;break}if(part&&(!wpart||part.res.length>wpart.res.length))wpart=part}
   best=win;part=wpart;
   /* не вийшло дотримати ієрархію — ставить як може (день позначиться ⚠) */
   if(!best){pool=pool0;search(steps)}}
@@ -277,12 +287,6 @@ function fillType(x,d,st,T,u){
  const ord=k=>CATS.indexOf(k)===-1?9:['ch','f','m'].indexOf(k);
  const sel=(best||part||{res:[]}).res.slice().sort((a,b)=>ord(a.k)-ord(b.k));
  free.forEach((i,j)=>{const p=sel[j];if(p){sl.ids[i]=p.id;sl.pin[i]=false;u.add(p.id);bump(st,p.id,d,T.cnt)}});
- /* змішаний склад: якщо всі лише солдати або лише сержанти — одного з автопідібраних міняємо на іншого (тієї ж статі) */
- if(T.mix&&sl.ids.filter(Boolean).length>=2){const P=sl.ids.map(PP);const hasS=P.some(isLead),hasO=P.some(p=>p&&!isLead(p));
-  if(!(hasS&&hasO)){const want=hasS?(p=>!isLead(p)):isLead;
-   for(let j=sl.ids.length-1;j>=0;j--){const o=P[j];if(!o||sl.pin[j])continue;u.delete(o.id);unbump(st,o.id,d,T.cnt);
-    let r=null;for(const adj of[false,true]){if(r)break;r=pick(pool.filter(p=>want(p)&&p.k===o.k),st,d,1,u,{cap:T.cnt,adj})[0]}
-    if(r){sl.ids[j]=r[0].id;u.add(r[0].id);bump(st,r[0].id,d,T.cnt);break}u.add(o.id);bump(st,o.id,d,T.cnt)}}}
 }
 function fillEx(x,d,st,e,u){const cnt=!e.nc,pool=active().filter(p=>e.kd.includes(p.k));
  for(let j=0;j<e.c;j++){if(e.ids[j])continue;let r=null;
