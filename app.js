@@ -573,8 +573,7 @@ function setT(id,f,v){const T=TY(id);if(!T)return;
  save();R()}
 function permBlock(T){const a=active(),n=a.filter(p=>can(p,T)).length,G=groups();
  return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. Окремо для кожного — у картці людини (вкладка «Люди»). Натисніть на групу, щоб <b>ця група не заступала</b> в цей наряд; натисніть ще раз — знову заступає (допуски людей при цьому не змінюються):</div>`
-  +(G.length?`<div class="wd">${G.map(g=>{const L=a.filter(p=>p.g===g),off=gOff(T,g),k=L.filter(p=>(p.t||[]).includes(T.id)).length;return `<button class="${off?'':'on'}" onclick="permG('${T.id}','${esc(g)}')" title="${off?'Група не заступає':'Допущено '+k+' з '+L.length}"${off?' style="text-decoration:line-through;opacity:.6"':''}>${esc(g||'без гр.')}<br><small>${off?'не заступає':k+' з '+L.length}</small></button>`}).join('')}</div>`:'')
-  +`<div class="row2"><button class="sec sm" onclick="permAll('${T.id}',1)">Усі</button><button class="sec sm" onclick="permAll('${T.id}',2)">Лише сержанти</button><button class="sec sm" onclick="permAll('${T.id}',0)">Ніхто</button></div>`}
+  +(G.length?`<div class="wd">${G.map(g=>{const L=a.filter(p=>p.g===g),off=gOff(T,g),k=L.filter(p=>(p.t||[]).includes(T.id)).length;return `<button class="${off?'':'on'}" onclick="permG('${T.id}','${esc(g)}')" title="${off?'Група не заступає':'Допущено '+k+' з '+L.length}"${off?' style="text-decoration:line-through;opacity:.6"':''}>${esc(g||'без гр.')}<br><small>${off?'не заступає':k+' з '+L.length}</small></button>`}).join('')}</div>`:'')}
 function setPerm(p,tid,on){p.t=p.t.filter(i=>i!==tid);if(on)p.t.push(tid)}
 /* група: якщо всі вже допущені — зняти всім, інакше — допустити всіх */
 /* кнопка групи: вмикає / вимикає всю групу для наряду, не змінюючи допусків окремих людей */
