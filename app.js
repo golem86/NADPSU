@@ -556,7 +556,6 @@ function sheetTypes(){if(!canEdit())return null;
   <label class="fld"><span>Скільки людей</span><input type="number" min="1" max="10" value="${T.slots}" onchange="setT('${T.id}','slots',this.value)"></label>
   ${permBlock(T)}
   ${cb.length?`<label class="fld"><span>Склад за замовч.</span><select onchange="setT('${T.id}','comp',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${T.comp===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`:''}
-  <div class="hint">У які дні:</div><div class="wd">${WORDER.map(n=>`<button class="${T.wd.includes(n)?'on':''}" onclick="setTWd('${T.id}',${n})">${WD[n]}</button>`).join('')}</div>
   ${T.slots>1?`<label class="chk"><input type="checkbox"${T.same?' checked':''} onchange="setT('${T.id}','same',this.checked)"> Один рівень у зміні (солдати з солдатами, сержанти з сержантами)</label>`:''}
   <label class="chk"><input type="checkbox"${T.cnt?' checked':''} onchange="setT('${T.id}','cnt',this.checked)"> Рахувати в обліку й ліміті</label>
   <button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button></div>`});
