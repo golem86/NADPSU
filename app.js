@@ -547,7 +547,8 @@ function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
  <button class="sec wide" onclick="openSh({t:'conf'})">⚔ Конфлікт інтересів${S.conf.length?` · ${S.conf.length} ${pl(S.conf.length,'пара','пари','пар')}`:''}<div class="hint" style="margin:2px 0 0">Хто не може заступати в один день (родичі, подружжя тощо)</div></button>
  <button class="sec wide" onclick="openSh({t:'types'})">🗂 Хто в які наряди — швидко для цілої групи<div class="hint" style="margin:2px 0 0">У «Види нарядів» натисніть на номер групи</div></button>`;
  const cm=confMap();
- if(!active().length)h+=`<div class="hint">Поки нікого.</div>`;
+ const A=active(),af=A.filter(p=>p.k==='f').length;
+ h+=A.length?`<div class="total">Усього: <b>${A.length}</b> ${pl(A.length,'людина','людини','людей')}<span class="mu"> · ${A.length-af} ${pl(A.length-af,'хлопець','хлопці','хлопців')}, ${af} ${pl(af,'дівчина','дівчини','дівчат')}</span></div>`:`<div class="hint">Поки нікого.</div>`;
  for(const[gi,g]of groups().entries()){const L=active().filter(p=>p.g===g).sort(byName),nf=L.filter(p=>p.k==='f').length;
   const op=OPEN.has(g),na=L.filter(p=>offOn(p,T)).length;
   h+=`<div class="pr gh" onclick="tgG(groups()[${gi}])" role="button" aria-expanded="${op}"><div class="nm"><b>${esc(gName(g))}</b><span class="rk">${L.length}</span><div class="cnt">${L.length-nf} ${pl(L.length-nf,'хлопець','хлопці','хлопців')}, ${nf} ${pl(nf,'дівчина','дівчини','дівчат')}${na?` · <span class="dng">⛔ ${na} недоступн${na===1?'ий':'і'}</span>`:''}</div></div><span class="chev">${op?'▾':'▸'}</span></div>`;
