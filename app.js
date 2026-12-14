@@ -288,7 +288,7 @@ let X={n:'',c:1,nc:false,kd:SEX.slice()};
 const ADD={tx:'',k:'m',r:'sol',g:'',t:null};
 let ME=localStorage.getItem(LS_ME)||'',THEME=localStorage.getItem(LS_THEME)||'auto';
 /* ---------- назад / вперед ---------- */
-let UST=[],RST=[];
+let UST=[],RST=[],UNDON=-1;
 function diffL(a,b){try{a=JSON.parse(a);b=JSON.parse(b)}catch(e){return 'Зміна'}
  const out=[],A={},B={};(a.people||[]).forEach(p=>A[p.id]=p);(b.people||[]).forEach(p=>B[p.id]=p);
  const add=[],del=[],ch={};
@@ -326,7 +326,7 @@ function navU(){const u=$('undob'),d=$('redob');if(!u||!d)return;const on=CST===
  u.title=UST.length?'Назад: '+UST[UST.length-1].l:'Назад';d.title=RST.length?'Вперед: '+RST[RST.length-1].l:'Вперед'}
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
  const k=e.key.toLowerCase();if((k==='z'||k==='я')&&!e.shiftKey){e.preventDefault();undoS()}else if(k==='y'||k==='н'||((k==='z'||k==='я')&&e.shiftKey)){e.preventDefault();redoS()}});
-function snap(r){UNDO=JSON.stringify(S);backup(UNDO,r||'перед зміною')}
+function snap(r){UNDO=JSON.stringify(S);UNDON=UST.length;backup(UNDO,r||'перед зміною')}
 /* ---------- попередні стани ---------- */
 const HMAX=40,HLOC=LS+'_hist';let LASTJ='',LASTB=0,LASTBJ='',HL=null,HERR='';
 const sumJ=j=>{try{const x=JSON.parse(j);return{n:(x.people||[]).filter(p=>!p.gone).length,d:Object.keys(x.days||{}).length}}catch(e){return{n:0,d:0}}};
@@ -360,7 +360,9 @@ function restoreH(t){const b=(HL||[]).find(x=>x.t===t);if(!b)return;if(!ask('hr'
  let o;try{o=JSON.parse(b.j)}catch(e){return toast('Цей стан пошкоджено')}
  backup(JSON.stringify(S),'перед поверненням до '+ftime(t),true);S=migrate(o);CEMPTY=false;save();HL=null;closeSh();
  toast('Повернуто стан від '+ftime(t),{l:'Скасувати',f:doUndo})}
-function doUndo(){if(!UNDO)return;S=migrate(JSON.parse(UNDO));UNDO=null;save();R();toast('Скасовано')}
+/* «Скасувати» у повідомленні: скасовує лише ту дію, після якої зʼявилось повідомлення.
+   Якщо після неї вже були інші зміни — нічого не чіпає (раніше повертався застарілий стан і губились правки). */
+function doUndo(){if(!UNDO)return;const ok=UST.length===UNDON+1;UNDO=null;UNDON=-1;if(!ok)return toast('Після цього вже були інші зміни — скористайтеся кнопкою ↶ Назад угорі');undoS()}
 function toast(msg,act){const el=$('toast');TA=act?act.f:null;
  el.innerHTML=`<span>${esc(msg)}</span>${act?`<button onclick="const f=TA;hideToast();f&&f()">${esc(act.l)}</button>`:''}`;
  el.classList.add('show');clearTimeout(TT);TT=setTimeout(hideToast,act?8000:3800)}
