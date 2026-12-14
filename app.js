@@ -646,7 +646,7 @@ function sheetTypes(){if(!canEdit())return null;
   ${cb.length?`<label class="fld"><span>Склад за замовч.</span><select onchange="setT('${T.id}','comp',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${T.comp===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`:''}
   ${T.slots>1&&!isCP(T)&&!isRI(T)?`<label class="chk"><input type="checkbox"${T.same?' checked':''} onchange="setT('${T.id}','same',this.checked)"> Один рівень у зміні (солдати з солдатами, сержанти з сержантами)</label>`:''}
   <label class="chk"><input type="checkbox"${T.cnt?' checked':''} onchange="setT('${T.id}','cnt',this.checked)"> Рахувати в обліку й ліміті</label>
-  <button class="sec wide" onclick="copyT('${T.id}')">⧉ Ще один такий наряд (з тими самими допусками людей)</button>
+  ${isCP(T)||isRI(T)?'':`<button class="sec wide" onclick="copyT('${T.id}')">⧉ Ще один такий наряд (з тими самими допусками людей)</button>`}
   <button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button></div>`});
  h+=`<button class="pri" onclick="addT()">＋ Додати вид наряду</button>
  <div class="hint">Зміни застосуються, коли ви натиснете «Перескласти графік» (або «Підібрати» в окремому дні). Для одного конкретного дня наряд можна додати чи прибрати у вікні цього дня.</div>`;
