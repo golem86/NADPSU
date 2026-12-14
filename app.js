@@ -309,10 +309,10 @@ function gn(){
 function refillDays(days){days.forEach(d=>{const x=S.days[d];if(!x)return;clearAuto(x,d);fillDay(x,d,stats(d.slice(0,7)));tidy(d)})}
 let ODAY='';
 /* розставити лише один наряд цього дня: ручні (📌) лишаються, інші наряди дня не змінюються */
-function fillOne(d,tid){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;snap();const sl=slotOf(x,T),st=stats(d.slice(0,7));
+function fillOne(d,tid){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;snap();const sl=slotOf(x,T),st=stats(d.slice(0,7)),had=sl.ids.some(Boolean);
  sl.ids.forEach((v,j)=>{if(v&&!sl.pin[j]){unbump(st,v,d,T.cnt);sl.ids[j]=''}});
  CMAP=confMap();fillType(x,d,st,T,new Set(allIds(x)));tidy(d);save();R();
- const e=sl.ids.filter(v=>!v).length;toast(e?`«${T.short}»: ${e} ${pl(e,'місце','місця','місць')} не заповнено — немає вільних людей`:`«${T.short}» розставлено ✓`,{l:'Скасувати',f:doUndo})}
+ const e=sl.ids.filter(v=>!v).length;toast(e?`«${T.short}»: ${e} ${pl(e,'місце','місця','місць')} не заповнено — немає вільних людей`:`«${T.short}» ${had?'змінено':'розставлено'} ✓`,{l:'Скасувати',f:doUndo})}
 function oneDay(){const e=$('od'),d=e&&e.value;if(!d||!isDate(d))return toast('Оберіть день');ODAY=d;autoDay(d);openDay(d)}
 function autoDay(d,quiet){if(!quiet)snap();const x=mk(d);clearAuto(x,d);fillDay(x,d,stats(d.slice(0,7)));const e=emptyCount(d,x);tidy(d);save();R();
  toast(e?`Підібрано, але ${e} ${pl(e,'місце','місця','місць')} не заповнено — немає вільних людей.`:'Підібрано ✓',quiet?null:{l:'Скасувати',f:doUndo})}
@@ -564,7 +564,7 @@ function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days
   if(!isOn(Ty,d,x)&&!(x.s[Ty.id]&&x.s[Ty.id].ids.some(Boolean))){const an=ADDN[d+'|'+Ty.id]||Ty.slots;h+=`<div class="inact"><span>${esc(Ty.name)} — цього дня немає</span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span style="display:flex;gap:4px;align-items:center" title="Скільки людей"><button class="sec sm" style="width:36px;padding-left:0;padding-right:0" onclick="addN('${d}','${Ty.id}',-1)"${an<=1?' disabled':''} aria-label="Менше людей">−</button><b style="min-width:52px;text-align:center">${an} ${pl(an,'люд.','люд.','люд.')}</b><button class="sec sm" style="width:36px;padding-left:0;padding-right:0" onclick="addN('${d}','${Ty.id}',1)"${an>=20?' disabled':''} aria-label="Більше людей">＋</button></span><button class="sec sm" style="width:auto" onclick="addOn('${d}','${Ty.id}')">Додати</button></span></div>`;return}
   const sl=x.s[Ty.id]?slotOf(x,Ty):{ids:Array(Ty.slots).fill(''),pin:Array(Ty.slots).fill(false)},cands=active().filter(p=>can(p,Ty)),cb=combos(Ty);
   h+=`<div class="st" style="display:flex;justify-content:space-between;align-items:center">${esc(Ty.name)}<button class="sec sm" style="text-transform:none;letter-spacing:0;font-weight:500" onclick="setOn('${d}','${Ty.id}',false)">Прибрати з дня</button></div>`;
-  if(!past)h+=`<button class="sec sm" style="width:100%;margin:2px 0 8px" onclick="fillOne('${d}','${Ty.id}')">⚡ Розставити ${esc(Ty.short)} на цей день</button>`;
+  if(!past)h+=`<button class="sec sm" style="width:100%;margin:2px 0 8px" onclick="fillOne('${d}','${Ty.id}')">${sl.ids.some(Boolean)?'🔄 Змінити':'⚡ Розставити'} ${esc(Ty.short)} на цей день</button>`;
   const can0=cands.length,nn=sl.ids.length;
   h+=`<div class="hint" style="margin:0 0 6px">Можуть: <b>${can0}</b>${Ty.sex?' · '+SEXL[Ty.sex]:''}${Ty.lead?' · старший — з позначкою «старший»':''} · <a href="#" onclick="event.preventDefault();openSh({t:'types'})">змінити, хто може</a></div>`;
   const stp=(lab,on,val,lo,hi)=>`<div class="fld"><span>${lab}</span><div style="display:flex;gap:8px;align-items:center"><button class="sec sm" style="width:44px" onclick="${on}(-1)"${val<=lo?' disabled':''}>−</button><b style="min-width:24px;text-align:center">${val}</b><button class="sec sm" style="width:44px" onclick="${on}(1)"${val>=hi?' disabled':''}>＋</button></div></div>`;
