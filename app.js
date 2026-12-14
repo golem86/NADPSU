@@ -35,6 +35,20 @@ const isCP=T=>!!T&&(T.short==='ЧП'||/підрозділ/i.test(T.name)),isRI=T
 /* хто може бути старшим: позначка в картці; поки не позначали — сержантський склад */
 const canLead=(p,T)=>can(p,T)&&(Array.isArray(p.ld)?p.ld.includes(T.id):isLead(p));
 const RORD=['sol','msg','sgt','ssg','gsg'],rnk=p=>p?RORD.indexOf(p.r):-1;
+/* ЧК і ДК: ієрархія звань. ЧК солдат → ДК лише солдати; ЧК сержант → ДК або всі солдати, або всі сержанти не вищі за ЧК */
+const isCH=T=>!!T&&(T.short==='ЧК'||/черговий курс/i.test(T.name)),isDK=T=>!!T&&(T.short==='ДК'||/днювальн/i.test(T.name));
+function chiefOf(x){const C=S.types.find(isCH);const id=C&&x.s[C.id]&&x.s[C.id].ids[0];return id?PP(id):null}
+function dkOpts(x,d,fixed){const c=chiefOf(x),A=p=>!isLead(p),B=p=>isLead(p)&&(!c||rnk(p)<=rnk(c));
+ if(!c||!isLead(c))return[A];
+ if(fixed.some(isLead))return[B];if(fixed.length)return[A];
+ /* щоб сержантські зміни ДК справді бували: чергуємо, рахуючи вже складені дні місяця з ЧК-сержантом */
+ let a=0,b=0;const D=S.types.find(isDK);for(const k in S.days){if(k===d||k.slice(0,7)!==d.slice(0,7))continue;const y=S.days[k],cc=chiefOf(y);if(!cc||!isLead(cc)||!D||!y.s[D.id])continue;
+  const P=y.s[D.id].ids.map(PP).filter(Boolean);if(!P.length)continue;if(P.every(isLead))b++;else if(P.every(A))a++}
+ return b<=a?[B,A]:[A,B]}
+function dkBad(x){const D=S.types.find(isDK),c=chiefOf(x);if(!D||!x.s[D.id]||!c)return'';const P=x.s[D.id].ids.map(PP).filter(Boolean);if(!P.length)return'';
+ if(!isLead(c)&&P.some(isLead))return`ЧК — солдат (${c.name}), а в ДК є сержант: з солдатом мають бути лише солдати`;
+ if(P.some(isLead)&&P.some(p=>!isLead(p)))return'У ДК і солдати, і сержанти — мають бути або всі солдати, або всі сержанти';
+ const h=P.find(p=>rnk(p)>rnk(c));if(h)return`У ДК ${h.name} (${RS[h.r]}) старший за званням за ЧК ${c.name} (${RS[c.r]})`;return''}
 const slN=(sl,T)=>sl&&sl.n>0?sl.n:T.slots;
 const slLbl=(T,sl,j)=>T.lead&&j===0?T.short+' · старший':(sl.ids.length>1?T.short+' '+(j+1):T.short);
 const gName=g=>g?'Група '+g:'Без групи';
@@ -222,7 +236,7 @@ function clearAuto(x,d){
  x.ex.forEach(e=>{e.ids=e.ids.map((v,j)=>e.pin[j]?v:'')});
 }
 function fillType(x,d,st,T,u){
- const sl=slotOf(x,T),pool=active().filter(p=>can(p,T));
+ const sl=slotOf(x,T),pool0=active().filter(p=>can(p,T));let pool=pool0;
  /* старший: перше місце — лише сержантський склад */
  if(T.lead&&!sl.ids[0]){let r=null;for(const adj of[false,true]){r=pick(pool.filter(p=>canLead(p,T)),st,d,1,u,{cap:T.cnt,adj})[0];if(r)break}
   if(r){sl.ids[0]=r[0].id;sl.pin[0]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt)}}
@@ -249,11 +263,15 @@ function fillType(x,d,st,T,u){
  const steps=[[G,true],[G,false]];if(T.same)steps.push([[null],true],[[null],false]);
  /* порядок послаблень: склад → рівень → день у день */
  let best=null,part=null;
- outer:for(const adj of[false,true])for(const[gs,exact]of steps){
+ const search=(stp)=>{outer:for(const adj of[false,true])for(const[gs,exact]of stp){
   for(const g of gs){const r=tryPick(g,exact,adj);
    if(r.res.length===free.length){if(!best||r.c<best.c)best=r}
    else if(!part||r.res.length>part.res.length)part=r}
-  if(best)break outer}
+  if(best)break outer}};
+ if(isDK(T)){for(const f of dkOpts(x,d,fixed)){pool=pool0.filter(f);search([[[null],true],[[null],false]]);if(best)break}
+  /* не вийшло дотримати ієрархію — ставить як може (день позначиться ⚠) */
+  if(!best){pool=pool0;search(steps)}}
+ else search(steps);
  const ord=k=>CATS.indexOf(k)===-1?9:['ch','f','m'].indexOf(k);
  const sel=(best||part||{res:[]}).res.slice().sort((a,b)=>ord(a.k)-ord(b.k));
  free.forEach((i,j)=>{const p=sel[j];if(p){sl.ids[i]=p.id;sl.pin[i]=false;u.add(p.id);bump(st,p.id,d,T.cnt)}});
@@ -307,6 +325,7 @@ function issues(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set();
   const st=ix.days[i];if(st&&(st.has(dn-1)||st.has(dn+1)))out.push(`${p.name} — наряд день у день`);
   const n=ix.ord[i+'|'+d];if(n>S.set.max)out.push(`${p.name} — ${n}-й наряд за місяць (ліміт ${S.set.max})`);
   if(p.gone)out.push(`${p.name} — вибув зі списку`)});
+ {const b=dkBad(x);if(b)out.push(b)}
  S.types.forEach(T=>{if(!T.same)return;const sl=x.s[T.id];if(!sl)return;const K=sl.ids.map(PP).filter(Boolean);
   if(K.length>1&&new Set(K.map(grp)).size>1)out.push(`${T.short}: різного рівня (сержанти разом із солдатами)`)});
  S.types.forEach(T=>{const sl=x.s[T.id];if(sl&&sl.ids.some(Boolean)&&!isOn(T,d,x))out.push(`«${T.short}» цього дня не передбачено, але там стоять люди`)});
