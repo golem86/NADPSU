@@ -340,7 +340,7 @@ let ODAY='';
 const rangeTypes=()=>S.types.filter(T=>!T.wd.length);
 let RNG={t:'',a:'',b:''};
 function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!L.some(t=>t.id===RNG.t))RNG.t=L[0].id;if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
- return`<div class="st" style="margin-top:12px">Наряд на кілька днів</div>
+ return`<div class="st" style="margin-top:0">Наряд на кілька днів</div>
  <div class="frow"><label>Наряд</label><select onchange="RNG.t=this.value">${L.map(t=>`<option value="${t.id}"${t.id===RNG.t?' selected':''}>${esc(t.name)} (${esc(t.short)})</option>`).join('')}</select></div>
  <div class="row2"><input type="date" value="${RNG.a}" onchange="RNG.a=this.value;if(RNG.b<RNG.a){RNG.b=RNG.a;R()}" aria-label="З якого числа"><input type="date" value="${RNG.b}" min="${RNG.a}" onchange="RNG.b=this.value" aria-label="По яке число"></div>
  <div class="row2"><button class="sec sm" onclick="rangeSet(true)">＋ Поставити</button><button class="sec sm" onclick="rangeSet(false)">Прибрати</button></div>
@@ -572,8 +572,8 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   +(emp&&!sw.length?`<div class="warnbox">${emp} ${pl(emp,'місце','місця','місць')} не заповнено (позначено «—»): вільних людей не вистачає — усі або вже мають ${S.set.max} ${pl(S.set.max,'наряд','наряди','нарядів')} цього місяця, або недоступні, або стояли напередодні, або мають конфлікт інтересів. Можна поставити когось вручну, додати людей або збільшити ліміт у ⚙.</div>`:'')
   +(canGen?`<button class="pri" onclick="gn()">${gen0?'Перескласти графік':'Скласти графік'}</button><div class="hint">Заповнить дні з ${fdl(gd[0])} по ${fdl(M+'-'+pad(n))}. Те, що ви поставили вручну (📌), не зміниться. Минулі дні${M===curMonth()?' й сьогоднішній наряд':''} не чіпає.</div>`
    :`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
-  +rangeBox()
   +`<div class="row2"><button class="sec sm" onclick="openSh({t:'types'})">🗂 Види нарядів</button><button class="sec sm" onclick="openSh({t:'gm'})">⋯ Ще</button></div></div>`
+  +(()=>{const b=rangeBox();return b?`<div class="card">${b}</div>`:''})()
   +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
  else h+=`<div class="row2" style="margin-bottom:6px"><button class="sec sm" onclick="copyM()">📋 Копіювати</button><button class="sec sm" onclick="printM()">🖨 Друк</button></div>`;
  return h+cards.join('')}
