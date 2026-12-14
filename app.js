@@ -543,8 +543,7 @@ const addTs=()=>ADD.t||S.types.map(T=>T.id);
 function addTt(id,on){const c=addTs().filter(i=>i!==id);if(on)c.push(id);ADD.t=c}
 function gList(){return `<datalist id="glist">${groups().filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}
 function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
- let h=`<button class="pri" onclick="openSh({t:'set'})">＋ Додати людей</button>
- <button class="sec wide" onclick="openSh({t:'conf'})">⚔ Конфлікт інтересів${S.conf.length?` · ${S.conf.length} ${pl(S.conf.length,'пара','пари','пар')}`:''}<div class="hint" style="margin:2px 0 0">Хто не може заступати в один день (родичі, подружжя тощо)</div></button>
+ let h=`<button class="sec wide" onclick="openSh({t:'conf'})">⚔ Конфлікт інтересів${S.conf.length?` · ${S.conf.length} ${pl(S.conf.length,'пара','пари','пар')}`:''}<div class="hint" style="margin:2px 0 0">Хто не може заступати в один день (родичі, подружжя тощо)</div></button>
  <button class="sec wide" onclick="openSh({t:'types'})">🗂 Хто в які наряди — швидко для цілої групи<div class="hint" style="margin:2px 0 0">У «Види нарядів» натисніть на номер групи</div></button>`;
  const cm=confMap();
  const A=active(),af=A.filter(p=>p.k==='f').length;
@@ -587,6 +586,8 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  <label class="fld"><span>Звання</span><select onchange="rk('${id}',this.value)">${rkOpts(p.r)}</select></label>
  <div class="st">Може заступати</div>
  ${S.types.length?S.types.map(Ty=>`<label class="chk"><input type="checkbox"${can(p,Ty)?' checked':''} onchange="pPerm('${id}','${Ty.id}',this.checked)"> ${esc(Ty.name)} (${esc(Ty.short)})</label>`).join('<br>'):'<div class="hint">Видів нарядів ще немає.</div>'}
+ <div class="row2" style="margin-top:8px;align-items:center"><input type="text" id="nt" list="tlist" placeholder="Свій наряд, напр. черговий факультету" onkeydown="if(event.key==='Enter')pNewT('${id}',this.value)"><button class="sec" style="width:auto" onclick="pNewT('${id}',$('nt').value)">＋ Додати</button></div><datalist id="tlist">${S.types.map(Ty=>`<option value="${esc(Ty.name)}">`).join('')}</datalist>
+ <div class="hint">Впишіть назву наряду: якщо такого ще немає, його буде створено. Щоб людина заступала туди замість іншого наряду, зніміть галочку з того наряду.</div>
  <div class="st">Конфлікт інтересів</div>
  ${cf.length?cf.map(c=>`<div class="cf"><span>Не ставити разом з <b>${esc(nm(c.a===id?c.b:c.a))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Немає.</div>'}
  <button class="sec wide" onclick="CA='${id}';openSh({t:'conf'})">＋ Додати конфлікт</button>
@@ -605,6 +606,13 @@ function ren(id,v){v=v.replace(/\s+/g,' ').trim();if(!v){toast('Прізвище
 function mvK(id,k){PP(id).k=k;save();R()}
 function setG(id,v){PP(id).g=v.replace(/\s+/g,' ').trim();save();R()}
 function pPerm(id,tid,on){setPerm(PP(id),tid,on);save();R()}
+const abbr=n=>{const w=n.split(/[\s-]+/).filter(Boolean);return(w.length>1?w.map(x=>x[0]).join(''):n.slice(0,3)).toUpperCase().slice(0,6)};
+/* «свій наряд» з картки людини: знайти за назвою/скороченням або створити новий вид */
+function pNewT(id,v){v=String(v||'').replace(/\s+/g,' ').trim();const p=PP(id);if(!p)return;if(!v){toast('Впишіть назву наряду');return}
+ const lv=v.toLowerCase();let T=S.types.find(t=>t.name.toLowerCase()===lv||t.short.toLowerCase()===lv),nw=false;
+ if(!T){T=normType({id:uid('t'),name:v[0].toUpperCase()+v.slice(1),short:abbr(v),slots:1,cats:['f','m'],comp:'',same:false,cnt:true,wd:[],o:S.types.length},S.types.length);S.types.push(T);nw=true}
+ setPerm(p,T.id,true);save();R();
+ toast(nw?`Створено наряд «${T.name}» (${T.short}). Задайте, у які дні він буває, — у «Види нарядів».`:`${p.name} може заступати в «${T.name}»`,nw?{l:'Відкрити',f:()=>openSh({t:'types'})}:null)}
 function rk(id,v){PP(id).r=v;save();R()}
 function futureDaysWith(id,from,to){return Object.keys(S.days).filter(d=>d>=today()&&(!from||d>=from)&&(!to||d<=to)&&allIds(S.days[d]).includes(id))}
 function addOff(id){const f=$('of_f').value;let t=$('of_t').value||f;const note=$('of_n').value.trim();
