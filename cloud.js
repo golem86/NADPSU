@@ -8,7 +8,7 @@ if (cfg) {
     const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
     const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
     const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField } = fs;
+    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDocs, deleteDoc, query, orderBy } = fs;
 
     const app = initializeApp(cfg);
     const auth = getAuth(app);
@@ -22,6 +22,7 @@ if (cfg) {
     const EMAIL = { ed: 'editor@naryad.local', vw: 'viewer@naryad.local' };
     const mainRef = doc(db, 'naryad', 'main');
     const monthsRef = collection(db, 'naryad', 'main', 'months');
+    const backRef = collection(db, 'naryad', 'main', 'backups');
     let unsub = [];
 
     window.CLOUD = {
@@ -40,6 +41,10 @@ if (cfg) {
         return null;
       },
       logout() { return signOut(auth); },
+      /* попередні стани: окремі документи naryad/main/backups/{час} */
+      backup(o) { return setDoc(doc(backRef, String(o.t)), o); },
+      async listBackups() { const q = await getDocs(query(backRef, orderBy('t', 'desc'))); const r = []; q.forEach((d) => r.push(d.data())); return r; },
+      delBackup(t) { return deleteDoc(doc(backRef, String(t))); },
       /* ops: [{k:'people'|'types'|'conf'|'set'|'d', id, val}] ; val === null — видалити */
       write(ops) {
         const b = writeBatch(db);

@@ -129,6 +129,7 @@ function ents(s){const m={};
  for(const d in s.days)m['d|'+d]=JSON.stringify(s.days[d]);
  return m}
 function save(){
+ if(LASTJ&&Date.now()-LASTB>6e5)backup(LASTJ,'автоматично');LASTJ=JSON.stringify(S);
  if(MODE==='local'){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Не вдалося зберегти дані на пристрої!')}return}
  if(!canEdit()||!window.CLOUD)return;
  const cur=ents(S),ops=[];
@@ -144,7 +145,7 @@ function cloudData(M,MO){
  const days={};for(const m in MO){const dd=(MO[m]&&MO[m].d)||{};for(const k in dd)days[m+'-'+k]=dd[k]}
  CEMPTY=!M||!(M.people||M.types);
  S=migrate({people:Object.values((M&&M.people)||{}),types:Object.values((M&&M.types)||{}),conf:Object.values((M&&M.conf)||{}),set:(M&&M.set)||{},days});
- PREV=CEMPTY?{}:ents(S);const first=CST!=='ready';CST='ready';safeR();if(first&&tab==='g')scrollToday()}
+ PREV=CEMPTY?{}:ents(S);LASTJ=CEMPTY?'':JSON.stringify(S);const first=CST!=='ready';CST='ready';safeR();if(first&&tab==='g')scrollToday()}
 window.onCloudErr=e=>{console.error(e);const c=(e&&e.code)||'';
  CERR=c==='permission-denied'?'Немає доступу до бази. Перевірте правила (Rules) у Firebase.':'Помилка зʼєднання зі спільною базою: '+(c||e.message||e);
  if(CST!=='ready'){CST='error';R()}else toast(CERR)};
@@ -285,7 +286,33 @@ let tab='g',SH=null,SHF=false,CF='',XO=0,UNDO=null,TT=0,TA=null;
 let X={n:'',c:1,nc:false,kd:SEX.slice()};
 const ADD={tx:'',k:'m',r:'sol',g:'',t:null};
 let ME=localStorage.getItem(LS_ME)||'',THEME=localStorage.getItem(LS_THEME)||'auto';
-function snap(){UNDO=JSON.stringify(S)}
+function snap(r){UNDO=JSON.stringify(S);backup(UNDO,r||'перед зміною')}
+/* ---------- попередні стани ---------- */
+const HMAX=40,HLOC=LS+'_hist';let LASTJ='',LASTB=0,LASTBJ='',HL=null,HERR='';
+const sumJ=j=>{try{const x=JSON.parse(j);return{n:(x.people||[]).filter(p=>!p.gone).length,d:Object.keys(x.days||{}).length}}catch(e){return{n:0,d:0}}};
+const histLocal=()=>{try{return JSON.parse(localStorage.getItem(HLOC))||[]}catch(e){return[]}};
+function backup(j,r,force){if(!j||(!force&&j===LASTBJ))return;LASTBJ=j;LASTB=Date.now();const o={t:Date.now(),r:r||'',j,...sumJ(j)};
+ if(MODE==='local'){const L=histLocal();L.unshift(o);try{localStorage.setItem(HLOC,JSON.stringify(L.slice(0,20)))}catch(e){}}
+ else if(window.CLOUD&&canEdit())window.CLOUD.backup(o).catch(e=>console.error('backup',e))}
+async function loadHist(){HERR='';
+ if(MODE==='local'){HL=histLocal();return R()}
+ try{const L=await window.CLOUD.listBackups();HL=L.slice(0,HMAX);L.slice(HMAX).forEach(b=>window.CLOUD.delBackup(b.t).catch(()=>{}))}
+ catch(e){console.error(e);HL=[];HERR='Не вдалося завантажити: '+(e.code||e.message)}
+ if(SH&&SH.t==='hist')R()}
+const ftime=t=>{const d=new Date(t);return pad(d.getDate())+'.'+pad(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+function sheetHist(){if(!canEdit())return null;
+ let h=`<div class="shh"><div><div class="sht">Попередні стани</div><div class="mu">Якщо щось випадково змінили чи видалили — поверніть, як було раніше</div></div>${xBtn}</div>`;
+ if(HL==null){setTimeout(loadHist,0);return h+'<div class="hint">Завантаження…</div>'}
+ if(HERR)h+=`<div class="warnbox">${esc(HERR)}</div>`;
+ if(!HL.length)h+='<div class="hint">Поки немає збережених станів. Вони зʼявляться автоматично після змін.</div>';
+ const cur=sumJ(JSON.stringify(S));
+ h+=`<div class="hint">Зараз: ${cur.n} ${pl(cur.n,'людина','людини','людей')}, ${cur.d} ${pl(cur.d,'день','дні','днів')} у графіку.</div>`;
+ h+=HL.map(b=>`<div class="of"><span><b>${ftime(b.t)}</b> · ${esc(b.r||'')}<br><span class="mu">${b.n} ${pl(b.n,'людина','людини','людей')}, ${b.d} ${pl(b.d,'день','дні','днів')} у графіку</span></span><button class="sec sm${CF==='hr'+b.t?' dng':''}" onclick="restoreH(${b.t})">${CF==='hr'+b.t?'Точно?':'Повернути'}</button></div>`).join('');
+ return h+`<div class="hint">Стан зберігається автоматично перед кожною великою зміною (складання графіка, видалення, зміна допуску групою тощо) і не рідше ніж раз на 10 хвилин роботи. Зберігаються останні ${MODE==='local'?20:HMAX}. Повернення теж можна скасувати.</div>`}
+function restoreH(t){const b=(HL||[]).find(x=>x.t===t);if(!b)return;if(!ask('hr'+t))return;
+ let o;try{o=JSON.parse(b.j)}catch(e){return toast('Цей стан пошкоджено')}
+ UNDO=JSON.stringify(S);backup(UNDO,'перед поверненням до '+ftime(t),true);S=migrate(o);CEMPTY=false;save();HL=null;closeSh();
+ toast('Повернуто стан від '+ftime(t),{l:'Скасувати',f:doUndo})}
 function doUndo(){if(!UNDO)return;S=migrate(JSON.parse(UNDO));UNDO=null;save();R();toast('Скасовано')}
 function toast(msg,act){const el=$('toast');TA=act?act.f:null;
  el.innerHTML=`<span>${esc(msg)}</span>${act?`<button onclick="const f=TA;hideToast();f&&f()">${esc(act.l)}</button>`:''}`;
@@ -319,7 +346,7 @@ function R(){
  ['g','p','s'].forEach(k=>$('t_'+k).classList.toggle('on',tab===k));
  const sh=$('sh');
  if(SH){const old=$('sb'),st=old&&!SHF?old.scrollTop:0;
-  const f={d:()=>sheetDay(SH.d),p:()=>sheetP(SH.id),set:sheetSet,gm:sheetGM,types:sheetTypes,conf:sheetConf}[SH.t];
+  const f={d:()=>sheetDay(SH.d),p:()=>sheetP(SH.id),set:sheetSet,gm:sheetGM,types:sheetTypes,conf:sheetConf,hist:sheetHist}[SH.t];
   const body=f?f():null;
   if(body==null){SH=null;return R()}
   sh.innerHTML=`<div class="ov" onclick="closeSh()"></div><div class="sh${SHF?' in':''}" role="dialog" aria-modal="true"><div class="sb" id="sb">${body}</div></div>`;
@@ -720,6 +747,7 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  <button class="sec wide" onclick="openSh({t:'conf'})">⚔ Конфлікт інтересів</button>
  <div class="st">Резервна копія</div>
  <div class="hint">${MODE==='cloud'?'Дані зберігаються в спільній базі. Файл-копія — на випадок, якщо щось зіпсують.':'Усі дані зберігаються лише на цьому пристрої. Регулярно робіть копію, щоб не втратити їх або щоб перенести на інший телефон.'}</div>
+ <button class="sec wide" onclick="HL=null;openSh({t:'hist'})">🕘 Попередні стани<div class="hint" style="margin:2px 0 0">Повернути, як було раніше, якщо щось випадково змінили</div></button>
  <div class="row2"><button class="sec" onclick="exp()">⬇ Зберегти файл</button><button class="sec" onclick="$('imf').click()">⬆ Відновити з файлу</button></div>
  <input type="file" id="imf" accept=".json,application/json" hidden onchange="imp(this)">`}
  if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;
