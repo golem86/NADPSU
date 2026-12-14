@@ -381,7 +381,7 @@ function R(){
  const r=document.documentElement;if(THEME==='auto')r.removeAttribute('data-theme');else r.dataset.theme=THEME;
  const ready=CST==='ready',ed=ROLE==='ed';
  if((ready&&!ed&&!['g','s'].includes(tab))||!['g','p','s'].includes(tab))tab='g';
- const rc=$('role'),hb=$('histb');if(hb)hb.hidden=!(ready&&canEdit());navU();
+ const rc=$('role');navU();
  rc.textContent=MODE==='cloud'&&ready?(navigator.onLine?(ed?'редактор':'перегляд'):'офлайн'):'';
  rc.className='rolec'+(navigator.onLine?'':' off');
  document.querySelector('.tabs').hidden=!ready;
@@ -783,7 +783,7 @@ function Ss(){const t=stats(MONTH),m=+MONTH.slice(5),max=S.set.max,ed=canEdit();
 /* ---------- налаштування ---------- */
 function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  let h=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`
- +(ed?`<button class="sec wide" onclick="HL=null;openSh({t:'hist'})">🕘 Зміни й попередні стани<div class="hint" style="margin:2px 0 0">Назад / вперед і повернення до будь-якого стану</div></button>`+addForm():'')+`
+ +(ed?`<button class="sec wide" onclick="HL=null;openSh({t:'hist'})">↶ Зміни й попередні стани<div class="hint" style="margin:2px 0 0">Назад / вперед і повернення до будь-якого стану</div></button>`+addForm():'')+`
  <div class="st">Тема</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
  if(ready&&active().length)h+=`<div class="st">Хто я</div><select style="width:100%" onchange="setMe(this.value)"><option value="">— не вибрано —</option>${active().sort(byName).map(p=>`<option value="${p.id}"${p.id===ME?' selected':''}>${esc(p.name)}</option>`).join('')}</select><div class="hint">Ваші наряди підсвічуватимуться в графіку. Зберігається лише на цьому пристрої.</div>`;
  if(ed){h+=`<div class="st">Правила складання</div>
