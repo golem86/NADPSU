@@ -380,7 +380,7 @@ function meCard(){const p=ME&&PP(ME);
 function setMe(v){ME=v;localStorage.setItem(LS_ME,v);R()}
 function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
  let h=monthNav()+meCard();
- if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="T_('p')" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
+ if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="openSh({t:'set'})" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
  const gd=genDays(M),gen0=gd.some(d=>S.days[d]&&allIds(S.days[d]).length)||monthDaysFrom(M).some(d=>S.days[d]&&allIds(S.days[d]).length);
  let full=0,prob=0,emp=0;const cards=[];
  for(let k=1;k<=n;k++){const d=M+'-'+pad(k),x=S.days[d],iss=x?issues(d,x,ix):[];
@@ -543,14 +543,7 @@ const addTs=()=>ADD.t||S.types.map(T=>T.id);
 function addTt(id,on){const c=addTs().filter(i=>i!==id);if(on)c.push(id);ADD.t=c}
 function gList(){return `<datalist id="glist">${groups().filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}
 function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
- let h=`<div class="card"><div class="st" style="margin-top:0">Додати людей</div>
- <textarea id="nm" placeholder="Прізвища — кожне з нового рядка.&#10;Можна вставити список з іншого місця." oninput="ADD.tx=this.value;$('addb').textContent=addLbl()">${esc(ADD.tx)}</textarea>
- <div class="seg">${SEX.map(k=>`<button class="${ADD.k===k?'on':''}" onclick="ADD.k='${k}';R()">${K1[k]}</button>`).join('')}</div>
- <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(ADD.g)}" placeholder="напр., 431" oninput="ADD.g=this.value"></label>${gList()}
- <label class="fld"><span>Звання</span><select onchange="ADD.r=this.value">${rkOpts(ADD.r)}</select></label>
- ${S.types.length?`<div class="hint">Може заступати:</div><div>${S.types.map(Ty=>`<label class="chk"><input type="checkbox"${addTs().includes(Ty.id)?' checked':''} onchange="addTt('${Ty.id}',this.checked)"> ${esc(Ty.name)}</label>`).join('')}</div>`:''}
- <button class="pri" id="addb" onclick="addP()">${addLbl()}</button>
- <div class="hint">Усім доданим за раз будуть однакові стать, група, звання й наряди — потім можна змінити, натиснувши на людину.</div></div>
+ let h=`<button class="pri" onclick="openSh({t:'set'})">＋ Додати людей</button>
  <button class="sec wide" onclick="openSh({t:'conf'})">⚔ Конфлікт інтересів${S.conf.length?` · ${S.conf.length} ${pl(S.conf.length,'пара','пари','пар')}`:''}<div class="hint" style="margin:2px 0 0">Хто не може заступати в один день (родичі, подружжя тощо)</div></button>
  <button class="sec wide" onclick="openSh({t:'types'})">🗂 Хто в які наряди — швидко для цілої групи<div class="hint" style="margin:2px 0 0">У «Види нарядів» натисніть на номер групи</div></button>`;
  const cm=confMap();
@@ -562,6 +555,14 @@ function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
  const G=S.people.filter(p=>p.gone).sort(byName);
  if(G.length)h+=`<h3>Вибули · ${G.length}</h3>`+G.map(p=>`<div class="pr" style="opacity:.6" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm">${esc(p.name)} <span class="rk">${esc(gName(p.g))}</span></div><span class="chev">›</span></div>`).join('');
  return h}
+function addForm(){return `<div class="card"><div class="st" style="margin-top:0">Додати людей</div>
+ <textarea id="nm" placeholder="Прізвища — кожне з нового рядка.&#10;Можна вставити список з іншого місця." oninput="ADD.tx=this.value;$('addb').textContent=addLbl()">${esc(ADD.tx)}</textarea>
+ <div class="seg">${SEX.map(k=>`<button class="${ADD.k===k?'on':''}" onclick="ADD.k='${k}';R()">${K1[k]}</button>`).join('')}</div>
+ <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(ADD.g)}" placeholder="напр., 431" oninput="ADD.g=this.value"></label>${gList()}
+ <label class="fld"><span>Звання</span><select onchange="ADD.r=this.value">${rkOpts(ADD.r)}</select></label>
+ ${S.types.length?`<div class="hint">Може заступати:</div><div>${S.types.map(Ty=>`<label class="chk"><input type="checkbox"${addTs().includes(Ty.id)?' checked':''} onchange="addTt('${Ty.id}',this.checked)"> ${esc(Ty.name)}</label>`).join('')}</div>`:''}
+ <button class="pri" id="addb" onclick="addP()">${addLbl()}</button>
+ <div class="hint">Усім доданим за раз будуть однакові стать, група, звання й наряди — потім можна змінити, натиснувши на людину.</div></div>`}
 function addLbl(){const n=ADD.tx.split('\n').filter(s=>s.trim()).length;return n>1?`Додати ${n} ${pl(n,'людину','людини','людей')}`:'Додати'}
 function addP(){const ex=new Set(S.people.map(p=>p.name.toLowerCase()));let skip=[],add=0;
  const L=ADD.tx.split('\n').map(s=>s.replace(/^\s*\d+[.)]\s*/,'').replace(/\s+/g,' ').trim()).filter(Boolean);
@@ -660,7 +661,8 @@ function Ss(){const t=stats(MONTH),m=+MONTH.slice(5),max=S.set.max,ed=canEdit();
 
 /* ---------- налаштування ---------- */
 function sheetSet(){const ed=canEdit(),ready=CST==='ready';
- let h=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>
+ let h=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`
+ +(ed?addForm():'')+`
  <div class="st">Тема</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
  if(ready&&active().length)h+=`<div class="st">Хто я</div><select style="width:100%" onchange="setMe(this.value)"><option value="">— не вибрано —</option>${active().sort(byName).map(p=>`<option value="${p.id}"${p.id===ME?' selected':''}>${esc(p.name)}</option>`).join('')}</select><div class="hint">Ваші наряди підсвічуватимуться в графіку. Зберігається лише на цьому пристрої.</div>`;
  if(ed){h+=`<div class="st">Правила складання</div>
