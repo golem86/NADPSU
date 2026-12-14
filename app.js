@@ -668,13 +668,16 @@ function purge(id){if(!ask('pg'+id))return;snap();S.people=S.people.filter(p=>p.
 let CA='',CB='',CN='',CBK='';
 /* вибір людини з пошуком: поле фільтрує список, не перемальовуючи вікно */
 const cfOpts=(v,q)=>{q=(q||'').trim().toLowerCase();const L=active().sort(byName).filter(p=>!q||p.name.toLowerCase().includes(q)||p.id===v);
- return `<option value="">${q?(L.filter(p=>p.id!==v).length?'— оберіть із знайдених ('+L.length+') —':'— нікого не знайдено —'):'— оберіть —'}</option>`+L.map(p=>`<option value="${p.id}"${p.id===v?' selected':''}>${esc(p.name)}${p.g?' ('+esc(p.g)+')':''}</option>`).join('')};
+ return `<option value="">— оберіть —</option>`+L.map(p=>`<option value="${p.id}"${p.id===v?' selected':''}>${esc(p.name)}${p.g?' ('+esc(p.g)+')':''}</option>`).join('')};
 function cfSet(f,v){if(f==='CA')CA=v;else CB=v}
-function cfF(f,q){const el=$('cs_'+f);if(!el)return;const cur=f==='CA'?CA:CB,ql=q.trim().toLowerCase();
- const M=active().filter(p=>ql&&p.name.toLowerCase().includes(ql));
- if(M.length===1){cfSet(f,M[0].id);el.innerHTML=cfOpts(M[0].id,q)}else el.innerHTML=cfOpts(cur,q)}
+/* поки в полі пошуку є текст — замість списку видно знайдених людей, натискання обирає */
+function cfF(f,q){const el=$('cs_'+f),res=$('cr_'+f);if(!el||!res)return;const ql=q.trim().toLowerCase();
+ if(!ql){res.innerHTML='';el.hidden=false;return}
+ const M=active().filter(p=>p.name.toLowerCase().includes(ql)).sort(byName);el.hidden=true;
+ res.innerHTML=M.length?M.map(p=>`<div class="pr" onclick="cfPick('${f}','${p.id}')" role="button"><div class="nm"><b>${esc(p.name)}</b><span class="rk">${esc(p.g||'без гр.')}</span><span class="rk">${RS[p.r]}</span></div><span class="chev">›</span></div>`).join(''):'<div class="hint">Нікого не знайдено</div>'}
+function cfPick(f,id){cfSet(f,id);const i=$('ci_'+f),el=$('cs_'+f),res=$('cr_'+f);if(i)i.value='';if(res)res.innerHTML='';if(el){el.innerHTML=cfOpts(id,'');el.hidden=false}}
 function sheetConf(){if(!canEdit())return null;
- const sel=(v,f)=>`<input type="search" placeholder="🔍 Пошук за прізвищем" oninput="cfF('${f}',this.value)" autocomplete="off" style="width:100%;margin-bottom:6px"><select id="cs_${f}" style="width:100%" onchange="cfSet('${f}',this.value)">${cfOpts(v,'')}</select>`;
+ const sel=(v,f)=>`<input type="search" id="ci_${f}" placeholder="🔍 Пошук за прізвищем" oninput="cfF('${f}',this.value)" autocomplete="off" style="width:100%;margin-bottom:6px"><div id="cr_${f}"></div><select id="cs_${f}" style="width:100%" onchange="cfSet('${f}',this.value)">${cfOpts(v,'')}</select>`;
  let h=`<div class="shh"><div><div class="sht">Конфлікт інтересів</div><div class="mu">Ці люди ніколи не стоятимуть у наряді в один день</div></div>${xBtn}</div>`;
  h+=S.conf.length?S.conf.map(c=>`<div class="cf"><span><b>${esc(nm(c.a))}</b> ✕ <b>${esc(nm(c.b))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Поки немає жодної пари.</div>';
  h+=`<div class="xf"><div class="st" style="margin-top:4px">Додати пару</div>${sel(CA,'CA')}<div style="text-align:center;margin:4px 0" class="mu">не може заступати разом з</div>${sel(CB,'CB')}
