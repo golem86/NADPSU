@@ -927,7 +927,7 @@ function pSearch(){const r=$('pres'),g=$('pgr');if(!r||!g)return R();r.innerHTML
 /* розгорнуті групи — лише до перезавантаження сторінки: при вході всі згорнуті */
 const OPEN=new Set(),GONE='\u0000вибули';
 function tgG(g){OPEN.has(g)?OPEN.delete(g):OPEN.add(g);R()}
-function addForm(){return `<div class="card"><div class="st" style="margin-top:0">Додати людей</div>
+function addForm(){if(FOLD.add)return `<div class="card">${foldH('add','Додати людей','показати')}</div>`;return `<div class="card">${foldH('add','Додати людей','сховати')}
  <textarea id="nm" placeholder="Прізвища — кожне з нового рядка.&#10;Можна вставити список з іншого місця." oninput="ADD.tx=this.value;$('addb').textContent=addLbl()">${esc(ADD.tx)}</textarea>
  <div class="seg">${SEX.map(k=>`<button class="${ADD.k===k?'on':''}" onclick="ADD.k='${k}';R()">${K1[k]}</button>`).join('')}</div>
  <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(ADD.g)}" placeholder="напр., 431" oninput="ADD.g=this.value"></label>${gList()}
