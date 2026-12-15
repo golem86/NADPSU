@@ -408,7 +408,8 @@ const rangeTypes=()=>S.types.filter(T=>!T.wd.length&&!(isVS(T)&&T!==S.types.find
 /* наряд(и) для обраного пункту: для ЧК з парою — ЧК і його ДК разом */
 const rangeSet0=T=>{if(isVS(T))return S.types.filter(isVS);const D=isCH(T)&&dkOf(T);return D&&!D.wd.length?[T,D]:[T]};
 const rangeName=T=>{if(isVS(T))return'Вартова служба (вручну)';const L=rangeSet0(T);return L.length>1?csN(T):T.name+' ('+T.short+')'};
-let RNG={t:'',a:'',b:''};
+let RNG={ts:null,a:'',b:''};
+function rngTg(id){RNG.ts=RNG.ts.includes(id)?RNG.ts.filter(x=>x!==id):[...RNG.ts,id];R()}
 /* групи, що не заступають: яка група, в який наряд, з якого по яке число */
 let GNF={g:[],t:'',a:'',b:''};
 /* згортання карток «Наряд на кілька днів» і «Групи, що не заступають» (запам'ятовується на пристрої) */
@@ -433,15 +434,15 @@ function goffAdd(){if(!canEdit())return;const{g,t,a,b}=GNF;if(!g.length)return t
  snap();S.set.goff=(S.set.goff||[]).concat(g.map(x=>({id:uid('g'),g:x,t,a,b})));GNF.g=[];save();R();const T=t?TY(t):null;
  toast(`${g.length>1?'Групи':'Група'} ${g.join(', ')} не ${g.length>1?'заступають':'заступає'} ${T?'в '+T.short:'в усі наряди'} з ${fdl(a)} по ${fdl(b)}`,{l:'Скасувати',f:doUndo})}
 function goffDel(id){if(!canEdit())return;snap();S.set.goff=(S.set.goff||[]).filter(r=>r.id!==id);save();R()}
-function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!L.some(t=>t.id===RNG.t))RNG.t=L[0].id;if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
+function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!RNG.ts)RNG.ts=[L[0].id];RNG.ts=RNG.ts.filter(id=>L.some(t=>t.id===id));if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
  if(FOLD.rng)return foldH('rng','Наряд на кілька днів','показати');
  return foldH('rng','Наряд на кілька днів','сховати')+`
- <div class="frow"><label>Наряд</label><select onchange="RNG.t=this.value">${L.map(t=>`<option value="${t.id}"${t.id===RNG.t?' selected':''}>${esc(rangeName(t))}</option>`).join('')}</select></div>
+ <div class="hint" style="margin:4px 0 0">Наряди (можна кілька):</div><div class="wd" style="margin-top:6px">${L.map(t=>`<button class="${RNG.ts.includes(t.id)?'on':''}" onclick="rngTg('${t.id}')">${esc(rangeName(t))}</button>`).join('')}</div>
  <div class="row2"><input type="date" value="${RNG.a}" onchange="RNG.a=this.value;if(RNG.b<RNG.a){RNG.b=RNG.a;R()}" aria-label="З якого числа"><input type="date" value="${RNG.b}" min="${RNG.a}" onchange="RNG.b=this.value" aria-label="По яке число"></div>
  <div class="row2"><button class="sec sm" onclick="rangeSet(true)">Поставити</button><button class="sec sm" onclick="rangeSet(false)">Прибрати</button></div>
  <div class="hint">Наряд з’явиться в кожен день із першої дати по другу включно, і в нього одразу підберуться люди. «Прибрати» — забирає його з цих днів (поставлені вручну 📌 теж).</div>`}
-function rangeSet(on){if(!canEdit())return;const T0=TY(RNG.t),a=RNG.a,b=RNG.b;if(!T0)return;if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
- const n=dnum(b)-dnum(a)+1;if(n>366)return toast('Не більше року за раз');snap();CMAP=confMap();let e=0;const L=rangeSet0(T0),nm0=isVS(T0)?'Вартова служба':L.length>1?csN(T0):T0.short;
+function rangeSet(on){if(!canEdit())return;const T0s=(RNG.ts||[]).map(TY).filter(Boolean),a=RNG.a,b=RNG.b;if(!T0s.length)return toast('Оберіть хоча б один наряд');if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
+ const n=dnum(b)-dnum(a)+1;if(n>366)return toast('Не більше року за раз');snap();CMAP=confMap();let e=0;const L=[...new Set(T0s.flatMap(rangeSet0))],nm0=T0s.map(T0=>isVS(T0)?'Вартова служба':rangeSet0(T0).length>1?csN(T0):T0.short).join(', ');
  for(let d=a;d<=b;d=addD(d,1)){const x=mk(d);
   for(const T of L){const sl=slotOf(x,T);
    if(on){if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;if(d>=today()){const st=stats(d.slice(0,7));sl.ids.forEach((v,j)=>{if(v&&!sl.pin[j]){unbump(st,v,d,T.cnt);sl.ids[j]=''}});fillType(x,d,st,T,new Set(allIds(x)));if(!T.man)e+=sl.ids.filter(v=>!v).length}}
