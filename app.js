@@ -350,7 +350,7 @@ let ODAY='';
 let REG={a:'',b:''};
 function regBox(){const T=today();if(!REG.a||REG.a<T)REG.a=addD(T,1);if(!REG.b||REG.b<REG.a)REG.b=addD(REG.a,6);
  if(!FOLD.reg)return`<button class="sec" style="width:100%;margin-top:8px;border:1.5px solid var(--ac);color:var(--ac);font-weight:700" onclick="foldTg('reg')">📅 Перескласти за інший період</button>`;
- return`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)"><button class="foldh" onclick="foldTg('reg')" aria-expanded="true"><span class="st" style="margin:0">Перескласти за період</span><span class="mu" style="font-size:13px">сховати ▾</span></button>
+ return`<div><button class="foldh" onclick="foldTg('reg')" aria-expanded="true"><span class="st" style="margin:0">Перескласти за період</span><span class="mu" style="font-size:13px">сховати ▾</span></button>
  <div class="row2"><input type="date" value="${REG.a}" min="${T}" onchange="REG.a=this.value;if(REG.b<REG.a){REG.b=REG.a;R()}" aria-label="З якого числа"><input type="date" value="${REG.b}" min="${REG.a}" onchange="REG.b=this.value" aria-label="По яке число"></div>
  <button class="pri" style="width:100%" onclick="genRange()">Перескласти з ${fdl(REG.a)} по ${fdl(REG.b)}</button>
  <div class="hint">Поставлене вручну (📌) не зміниться. Минулі дні й сьогоднішній наряд не чіпає.</div></div>`}
@@ -652,7 +652,7 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   h+=`<div class="card"><div class="sumr"><div><div class="big">${full}<small> / ${n}</small></div><div class="hint" style="margin:2px 0 0">днів повністю заповнено</div></div>${prob?`<div class="pill w">⚠ ${prob} ${pl(prob,'день','дні','днів')} із зауваженнями</div>`:emp?`<div class="pill w">${emp} ${pl(emp,'порожнє місце','порожні місця','порожніх місць')}</div>`:full?'<div class="pill o">✓ без зауважень</div>':''}</div>`
   +(sw.length?`<div class="warnbox">${sw.map(esc).join('<br>')}</div>`:'')
   +(emp&&!sw.length?`<div class="warnbox">${emp} ${pl(emp,'місце','місця','місць')} не заповнено (позначено «—»): вільних людей не вистачає — усі або вже мають ${S.set.max} ${pl(S.set.max,'наряд','наряди','нарядів')} цього місяця, або недоступні, або стояли напередодні, або мають конфлікт інтересів. Можна поставити когось вручну, додати людей або збільшити ліміт у ⚙.</div>`:'')
-  +(canGen?`<button class="pri" onclick="gn()">${gen0?'Перескласти графік':'Скласти графік'} · ${gd[0]===M+'-'+pad(n)?fdl(gd[0]):(+gd[0].slice(8))+'–'+fdl(M+'-'+pad(n))}</button><div class="hint">Те, що ви поставили вручну (📌), не зміниться. Минулі дні${M===curMonth()?' й сьогоднішній наряд':''} не чіпає.</div>`
+  +(canGen?FOLD.reg?'':`<button class="pri" onclick="gn()">${gen0?'Перескласти графік':'Скласти графік'} · ${gd[0]===M+'-'+pad(n)?fdl(gd[0]):(+gd[0].slice(8))+'–'+fdl(M+'-'+pad(n))}</button><div class="hint">Те, що ви поставили вручну (📌), не зміниться. Минулі дні${M===curMonth()?' й сьогоднішній наряд':''} не чіпає.</div>`
    :`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
   +regBox()
   +`<div class="row2"><button class="sec sm" onclick="openSh({t:'types'})">🗂 Види нарядів</button><button class="sec sm" onclick="openSh({t:'gm'})">⋯ Ще</button></div></div>`
