@@ -680,7 +680,7 @@ function meCard(){const p=ME&&PP(ME);
  return `<div class="card me"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(p.name)}</b><button class="sec sm" onclick="setMe('')">Змінити</button></div>
  <div class="hint">${L.length?'Найближчі наряди: '+L.map(d=>`<b>${fd(d)}</b> ${WD[dow(d)]} (${esc(lab(d))})`).join(', '):'Найближчих нарядів немає.'}</div>
  <div class="seg" style="margin-top:8px"><button class="${MINE?'':'on'}" onclick="setMine(0)">Увесь графік</button><button class="${MINE?'on':''}" onclick="setMine(1)">Лише мої наряди</button></div>
- ${L.length?`<button class="sec wide" style="margin-top:8px" onclick="icsMe()">📅 Додати мої наряди в календар телефона</button><div class="hint" style="margin:4px 0 0">Календар нагадає напередодні о 18:00.</div>`:''}</div>`}
+</div>`}
 let MINE=localStorage.getItem(LS+'_mine')==='1';function setMine(v){MINE=!!v;localStorage.setItem(LS+'_mine',v?'1':'0');R()}
 /* нагадування: файл календаря з подіями на дні нарядів і нагадуванням напередодні о 18:00 */
 function icsFor(pid){const T=today(),L=Object.keys(S.days).filter(d=>d>=T&&allIds(S.days[d]).includes(pid)).sort();
@@ -699,7 +699,7 @@ function todayBox(){const T=today(),N=addD(T,1),ix=index();
  const one=(d,l)=>`<div class="tdl">${l} · ${fdl(d)}, ${WD[dow(d)]}</div>`+dayCard(d,S.days[d],S.days[d]?issues(d,S.days[d],ix):[],T,{noid:1,nodim:1});
  return `<div class="card tdb">${one(T,'Сьогодні')}${one(N,'Завтра')}</div>`}
 function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
- let h=monthNav()+meCard()+(ed&&active().length?todayBox():'');
+ let h=monthNav()+meCard();
  if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="openSh({t:'set'})" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
  const gd=genDays(M),gen0=gd.some(d=>S.days[d]&&allIds(S.days[d]).length)||monthDaysFrom(M).some(d=>S.days[d]&&allIds(S.days[d]).length);
  let full=0,prob=0,emp=0;const cards=[];
