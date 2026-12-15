@@ -119,7 +119,8 @@ function migrate(s){
  if(!s.days||typeof s.days!=='object')s.days={};
  const old=s.set||{};s.set={max:Math.max(1,Math.min(15,old.max|0||3)),
   goff:(Array.isArray(old.goff)?old.goff:[]).filter(g=>g&&typeof g.g==='string').map(g=>({id:String(g.id||uid('g')),g:g.g,t:String(g.t||''),a:isDate(g.a)?g.a:'',b:isDate(g.b)?g.b:''})),
-  hol:(Array.isArray(old.hol)?old.hol:[]).filter(h=>h&&isDate(h.d)).map(h=>({id:String(h.id||uid('h')),d:h.d,n:String(h.n||'').slice(0,60)})).sort((a,b)=>a.d<b.d?-1:1)};
+  hol:(Array.isArray(old.hol)?old.hol:[]).filter(h=>h&&isDate(h.d)).map(h=>({id:String(h.id||uid('h')),d:h.d,n:String(h.n||'').slice(0,60)})).sort((a,b)=>a.d<b.d?-1:1),
+  vd:Math.max(0,Math.min(366,old.vd|0))};
  if(!Array.isArray(s.types)||!s.types.length){s.types=DEF_TYPES();if(old.comp&&combos(s.types[1]).includes(old.comp))s.types[1].comp=old.comp}
  s.types=s.types.filter(t=>t&&typeof t==='object').map(normType).sort((a,b)=>a.o-b.o);s.types.forEach((t,i)=>t.o=i);
  s.conf=(Array.isArray(s.conf)?s.conf:[]).filter(c=>c&&c.a&&c.b&&c.a!==c.b).map(c=>({id:c.id||uid('c'),a:c.a,b:c.b,note:String(c.note||'')}));
@@ -675,7 +676,7 @@ function setupWarn(){const w=[],a=active();
  return w}
 function meCard(){const p=ME&&PP(ME);
  if(!p)return canEdit()?'':`<div class="card mehi"><b>👋 Виберіть, хто ви</b><div class="hint" style="margin:2px 0 8px">Тоді ваші наряди підсвітяться, і можна буде дивитися лише свої.</div><input id="mes" type="search" placeholder="🔍 Введіть прізвище" autocomplete="off" oninput="meList()" style="width:100%"><div class="menu" id="mel" style="margin-top:6px">${meItems('')}</div></div>`;
- const T=today(),L=Object.keys(S.days).filter(d=>d>=T&&allIds(S.days[d]).includes(ME)).sort().slice(0,6);
+ const T=today(),L=Object.keys(S.days).filter(d=>d>=T&&vis(d)&&allIds(S.days[d]).includes(ME)).sort().slice(0,6);
  const lab=d=>{const x=S.days[d],s=allSlots(x).find(z=>z[2]===ME);return s?s[4]:''};
  return `<div class="card me"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(p.name)}</b><button class="sec sm" onclick="setMe('')">Змінити</button></div>
  <div class="hint">${L.length?'Найближчі наряди: '+L.map(d=>`<b>${fd(d)}</b> ${WD[dow(d)]} (${esc(lab(d))})`).join(', '):'Найближчих нарядів немає.'}</div>
@@ -694,6 +695,10 @@ function setMe(v){ME=v;localStorage.setItem(LS_ME,v);R();if(!v)setTimeout(()=>{c
 function meItems(q){q=q.trim().toLowerCase();const L=active().filter(p=>!q||p.name.toLowerCase().includes(q)).sort(byName);
  if(!q)return `<div class="hint" style="margin:0">Почніть вводити прізвище — з'явиться список.</div>`;
  return L.length?L.slice(0,12).map(p=>`<button class="sec" style="text-align:left" onclick="setMe('${p.id}')">${esc(p.name)} <span class="mu">${esc(p.g||'')}</span></button>`).join(''):`<div class="hint" style="margin:0">Нікого не знайдено.</div>`}
+/* скільки днів наперед бачать глядачі (0 — усі) */
+const visTo=()=>S.set.vd>0?addD(today(),S.set.vd-1):'';
+const vis=d=>canEdit()||!S.set.vd||d<=visTo();
+function setVd(v){if(!canEdit())return;snap();S.set.vd=Math.max(0,Math.min(366,v|0));save();R();toast(S.set.vd?`Глядачі бачать графік до ${fdl(visTo())}`:'Глядачі бачать увесь графік')}
 function meList(){$('mel').innerHTML=meItems($('mes').value)}
 function todayBox(){const T=today(),N=addD(T,1),ix=index();
  const one=(d,l)=>`<div class="tdl">${l} · ${fdl(d)}, ${WD[dow(d)]}</div>`+dayCard(d,S.days[d],S.days[d]?issues(d,S.days[d],ix):[],T,{noid:1,nodim:1});
@@ -702,11 +707,13 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
  let h=monthNav()+meCard();
  if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="openSh({t:'set'})" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
  const gd=genDays(M),gen0=gd.some(d=>S.days[d]&&allIds(S.days[d]).length)||monthDaysFrom(M).some(d=>S.days[d]&&allIds(S.days[d]).length);
- let full=0,prob=0,emp=0;const cards=[];
+ let full=0,prob=0,emp=0,hid=0;const cards=[];
  for(let k=1;k<=n;k++){const d=M+'-'+pad(k),x=S.days[d],iss=x?issues(d,x,ix):[];
   if(iss.length)prob++;const e=emptyCount(d,x||ND());if(!e&&activeTypes(d,x||ND()).length)full++;if(d>=T&&gen0)emp+=e;
+  if(!vis(d)){hid++;continue}
   if(MINE&&!ed&&ME&&!(x&&allIds(x).includes(ME)))continue;
   cards.push(dayCard(d,x,iss,T))}
+ if(hid)cards.push(`<div class="card empty"><div class="hint" style="margin:0">Графік ${visTo()<M+'-01'?'на цей місяць':'далі'} ще не опубліковано${visTo()>=M+'-01'?` — видно до ${fdl(visTo())}`:''}.</div></div>`);
  if(MINE&&!ed&&ME&&!cards.length)cards.push(`<div class="card empty"><div class="hint">Цього місяця у вас нарядів немає.</div></div>`);
  if(ed){const canGen=gd.length>0,sw=setupWarn();
   h+=`<div class="card"><div class="sumr"><div><div class="big">${full}<small> / ${n}</small></div><div class="hint" style="margin:2px 0 0">днів повністю заповнено</div></div>${prob?`<div class="pill w">⚠ ${prob} ${pl(prob,'день','дні','днів')} із зауваженнями</div>`:emp?`<div class="pill w">${emp} ${pl(emp,'порожнє місце','порожні місця','порожніх місць')}</div>`:full?'<div class="pill o">✓ без зауважень</div>':''}</div>`
@@ -1188,6 +1195,9 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  if(ed){h+=`<div class="st">Правила складання</div>
  <label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
  <div class="hint">Автоматично більше не поставить; більше можна лише вручну.</div>
+ <div class="st">Що бачать глядачі</div>
+ <label class="fld"><span>Графік наперед</span><select onchange="setVd(this.value)" style="width:auto">${[0,1,2,3,4,5,6,7,10,14,21,30].map(n=>`<option value="${n}"${(S.set.vd||0)===n?' selected':''}>${n?n+' '+pl(n,'день','дні','днів'):'усі дні'}</option>`).join('')}</select></label>
+ <div class="hint">${S.set.vd?`Зараз глядачі бачать дні до <b>${fdl(visTo())}</b> включно (рахуючи від сьогодні). Минулі дні видно завжди.`:'Глядачі бачать увесь складений графік.'} Редактор завжди бачить усе.</div>
  <div class="card" style="margin-top:8px">${confBox()}</div>
  <div class="st">Резервна копія</div>
  <div class="hint">${MODE==='cloud'?'Дані зберігаються в спільній базі. Файл-копія — на випадок, якщо щось зіпсують.':'Усі дані зберігаються лише на цьому пристрої. Регулярно робіть копію, щоб не втратити їх або щоб перенести на інший телефон.'}</div>
