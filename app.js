@@ -1172,7 +1172,7 @@ function stLists(){const A=active(),CH=S.types.find(isCH),DK=S.types.find(isDK),
  if(DK)L.push(['dm','Хлопці',A.filter(p=>p.k==='m'&&can(p,DK))],['df','Дівчата',A.filter(p=>p.k==='f'&&can(p,DK))]);
  G0.forEach(g=>L.push(['g:'+g,g||'Без групи',A.filter(p=>p.g===g)]));return L}
 function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===STV))STV=L[0][0];
- const seg=`<div class="seg" style="margin-bottom:8px"><button class="${STM==='sum'?'':'on'}" onclick="STM='grid';R()">По днях</button><button class="${STM==='sum'?'on':''}" onclick="STM='sum';R()">Підсумки</button></div>`;
+ const seg=`<div class="stseg"><button class="${STM==='sum'?'':'on'}" onclick="STM='grid';R()">📅 По днях</button><button class="${STM==='sum'?'on':''}" onclick="STM='sum';R()">📊 Підсумки</button></div>`;
  if(STM==='sum')return monthNav()+seg+Ss(1);
  const [k,title,P0]=L.find(l=>l[0]===STV);
  const P=P0.slice().sort((a,b)=>(a.g||'').localeCompare(b.g||'')||byName(a,b));
