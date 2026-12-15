@@ -356,7 +356,7 @@ function vsCreate(){if(!canEdit()||S.types.some(isVS))return;snap();
  const L=[['Варта','Помічник начальника варти','ПНВ',1,'m'],['Варта','Вартовий','Варта',3,'m'],['КПП','Черговий КПП','ЧКПП',1,''],['КПП','Помічник чергового КПП','ПЧКПП',2,''],['КТП','Днювальний парку','ДП',3,'m'],['Тех. територія','Черговий тех. території','ЧТТ',1,'m'],['Тех. територія','Днювальний тех. території','ДТТ',2,'m']];
  L.forEach(([sub,name,short,slots,sex])=>S.types.push(normType({id:uid('t'),grp:'vs',man:true,sub,name,short,slots,sex,cats:['m','f'],comp:'',same:false,cnt:true,wd:[],o:S.types.length},S.types.length)));
  save();R();toast('Вартову службу додано',{l:'Скасувати',f:doUndo})}
-function delVS(){if(!ask('dtvs'))return;snap();S.types.filter(isVS).map(t=>t.id).forEach(delT0);save();R();toast('Вартову службу видалено',{l:'Скасувати',f:doUndo})}
+function delVS(){if(S.types.some(t=>isVS(t)&&t.fix)||!ask('dtvs'))return;snap();S.types.filter(isVS).map(t=>t.id).forEach(delT0);save();R();toast('Вартову службу видалено',{l:'Скасувати',f:doUndo})}
 /* перескласти графік за довільний період (можна через кілька місяців) */
 let REG={a:'',b:''};
 function regBox(){const T=today();if(!REG.a||REG.a<T)REG.a=addD(T,1);if(!REG.b||REG.b<REG.a)REG.b=addD(REG.a,6);
@@ -818,17 +818,17 @@ function sheetTypes(){if(!canEdit())return null;
     <label class="fld"><span>Скорочення</span><input type="text" maxlength="6" value="${esc(V.short)}" onchange="setT('${V.id}','short',this.value)"></label>
     <label class="fld"><span>Скільки людей</span><input type="number" min="1" max="10" value="${V.slots}" onchange="setT('${V.id}','slots',this.value)"></label>
     <div class="hint" style="margin-top:-2px">${V.sex==='m'?'Лише хлопці':'Хлопці й дівчата'}</div>`});
-   h+=`<button class="sec wide dng" onclick="delVS()">${CF==='dtvs'?'Точно видалити? Вартова служба зникне з майбутніх днів':'Видалити вартову службу'}</button></div>`;return}
+   if(!S.types.some(t=>isVS(t)&&t.fix))h+=`<button class="sec wide dng" onclick="delVS()">${CF==='dtvs'?'Точно видалити? Вартова служба зникне з майбутніх днів':'Видалити вартову службу'}</button>`;h+=`</div>`;return}
   if(inPair(T))return;const D=isCH(T)?pairDK(T):null;
   if(D){const nm2=csN(T);
    h+=`<div class="tcard"><div class="tt"><b>${nm2}</b><button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>
 
    <div class="st" style="margin-top:4px">Черговий курсу (${esc(T.short)})</div>${tBody(T)}
    <div class="st" style="margin-top:14px">Днювальні (${esc(D.short)})</div>${tBody(D)}
-   <button class="sec wide dng" onclick="delCS('${T.id}','${D.id}')">${CF==='dt'+T.id?'Точно видалити? ЧК і ДК зникнуть з майбутніх днів':'Видалити чергову службу'}</button></div>`;return}
+   ${T.fix||D.fix?'':`<button class="sec wide dng" onclick="delCS('${T.id}','${D.id}')">${CF==='dt'+T.id?'Точно видалити? ЧК і ДК зникнуть з майбутніх днів':'Видалити чергову службу'}</button>`}</div>`;return}
   h+=`<div class="tcard"><div class="tt"><b>${esc(T.name)}</b><button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>
 ${tBody(T)}
-  <button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button></div>`;});
+  ${T.fix?'':`<button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button>`}</div>`;});
  if(!VS0)h+=`<button class="sec wide" onclick="vsCreate()">＋ Додати вартову службу</button>`;
  h+=`<button class="pri" onclick="addT()">＋ Додати вид наряду</button>
  <div class="hint">Зміни застосуються, коли ви натиснете «Перескласти графік» (або «Підібрати» в окремому дні). Для одного конкретного дня наряд можна додати чи прибрати у вікні цього дня.</div>`;
@@ -865,10 +865,10 @@ function copyT(id){const T=TY(id);if(!T)return;snap();let k=2;while(S.types.some
  const N=normType({...JSON.parse(JSON.stringify(T)),pair:undefined,id:uid('t'),name:T.name+' '+k,short:(T.short+k).slice(0,6),wd:[],o:S.types.length},S.types.length);S.types.push(N);
  let n=0;S.people.forEach(p=>{if((p.t||[]).includes(T.id)){p.t.push(N.id);n++}if(Array.isArray(p.ld)&&p.ld.includes(T.id))p.ld.push(N.id)});
  save();R();toast(`Створено «${N.name}» (${N.short}): допущено ${n} ${pl(n,'людину','людини','людей')}. Додайте його в потрібний день кнопкою «＋ Додати»`,{l:'Скасувати',f:doUndo})}
-function delCS(a,b){if(!ask('dt'+a))return;snap();delT0(a);delT0(b);save();R();toast('Чергову службу видалено',{l:'Скасувати',f:doUndo})}
+function delCS(a,b){if([a,b].some(i=>(TY(i)||{}).fix)||!ask('dt'+a))return;snap();delT0(a);delT0(b);save();R();toast('Чергову службу видалено',{l:'Скасувати',f:doUndo})}
 function delT0(id){S.types=S.types.filter(t=>t.id!==id);S.people.forEach(p=>{p.t=p.t.filter(i=>i!==id&&i!==id+'~p');if(Array.isArray(p.ld))p.ld=p.ld.filter(i=>i!==id)});S.types.forEach((t,k)=>t.o=k);
  const T=today();for(const d in S.days){if(d>=T&&S.days[d].s[id]){delete S.days[d].s[id];tidy(d)}}}
-function delT(id){if(!ask('dt'+id))return;snap();delT0(id);save();R();toast('Вид наряду видалено',{l:'Скасувати',f:doUndo})}
+function delT(id){if((TY(id)||{}).fix||!ask('dt'+id))return;snap();delT0(id);save();R();toast('Вид наряду видалено',{l:'Скасувати',f:doUndo})}
 
 /* --- меню «Ще» --- */
 function sheetGM(){const[y,m]=MONTH.split('-').map(Number),fut=monthDaysFrom(MONTH).length>0;
