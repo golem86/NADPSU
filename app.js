@@ -122,7 +122,8 @@ function migrate(s){
   hol:(Array.isArray(old.hol)?old.hol:[]).filter(h=>h&&isDate(h.d)).map(h=>({id:String(h.id||uid('h')),d:h.d,n:String(h.n||'').slice(0,60)})).sort((a,b)=>a.d<b.d?-1:1),
   vd:Math.max(0,Math.min(366,old.vd|0))};
  if(!Array.isArray(s.types)||!s.types.length){s.types=DEF_TYPES();if(old.comp&&combos(s.types[1]).includes(old.comp))s.types[1].comp=old.comp}
- s.types=s.types.filter(t=>t&&typeof t==='object').map(normType).sort((a,b)=>a.o-b.o);s.types.forEach((t,i)=>t.o=i);
+ s.types=s.types.filter(t=>t&&typeof t==='object').map(normType).sort((a,b)=>a.o-b.o);
+ s.types.forEach((t,i)=>t.o=i);
  s.conf=(Array.isArray(s.conf)?s.conf:[]).filter(c=>c&&c.a&&c.b&&c.a!==c.b).map(c=>({id:c.id||uid('c'),a:c.a,b:c.b,note:String(c.note||'')}));
  s.people=s.people.filter(p=>p&&typeof p==='object');
  s.people.forEach(p=>{
@@ -164,6 +165,9 @@ function migrate(s){
  }
  /* пари ДК↔ЧК: кожен ДК прив'язаний до свого ЧК за id (назви можна змінювати як завгодно) */
  {const CH=s.types.filter(isCH),DK=s.types.filter(isDK);const used=new Set();DK.forEach(D=>{if(!CH.some(c=>c.id===D.pair)||used.has(D.pair))delete D.pair;else used.add(D.pair)});const free=CH.filter(c=>!DK.some(D=>D.pair===c.id));DK.filter(D=>!D.pair).forEach(D=>{const c=free.shift();if(c)D.pair=c.id})}
+ /* днювальні завжди одразу після свого чергового курсу */
+ {const dks=new Set(s.types.filter(d=>isDK(d)&&d.pair&&s.types.some(c=>isCH(c)&&c.id===d.pair)).map(d=>d.id));
+  const out=[];s.types.forEach(t=>{if(dks.has(t.id))return;out.push(t);s.types.filter(d=>d.pair===t.id&&dks.has(d.id)).forEach(d=>out.push(d))});s.types=out;s.types.forEach((t,i)=>t.o=i)}
  return s}
 
 /* ---------- режим роботи: локально чи спільна база ---------- */
@@ -885,13 +889,13 @@ function sheetTypes(){if(!canEdit())return null;
    if(!S.types.some(t=>isVS(t)&&t.fix))h+=`<button class="sec wide dng" onclick="delVS()">${CF==='dtvs'?'Точно видалити? Вартова служба зникне з майбутніх днів':'Видалити вартову службу'}</button>`;h+=`</div>`;return}
   if(inPair(T))return;const D=isCH(T)?pairDK(T):null;
   if(D){const nm2=csN(T);
-   h+=`<div class="tcard"><div class="tt">${th(T.id,nm2)}<button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>`;
+   h+=`<div class="tcard"><div class="tt">${th(T.id,nm2)}</div>`;
    if(!TOPEN.has(T.id)){h+='</div>';return}h+=`
 
    <div class="st" style="margin-top:4px">Черговий курсу (${esc(T.short)})</div>${tBody(T)}
    <div class="st" style="margin-top:14px">Днювальні (${esc(D.short)})</div>${tBody(D)}
    ${T.fix||D.fix?'':`<button class="sec wide dng" onclick="delCS('${T.id}','${D.id}')">${CF==='dt'+T.id?'Точно видалити? ЧК і ДК зникнуть з майбутніх днів':'Видалити чергову службу'}</button>`}</div>`;return}
-  h+=`<div class="tcard"><div class="tt">${th(T.id,esc(T.name))}<button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>`;
+  h+=`<div class="tcard"><div class="tt">${th(T.id,esc(T.name))}</div>`;
   if(!TOPEN.has(T.id)){h+='</div>';return}h+=`${tBody(T)}
   ${T.fix?'':`<button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button>`}</div>`;});
  if(!VS0)h+=`<button class="sec wide" onclick="vsCreate()">＋ Додати вартову службу</button>`;
