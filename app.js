@@ -353,7 +353,7 @@ function vsAdd(d){if(!canEdit())return;snap();const x=mk(d);S.types.filter(isVS)
 function vsOff(d){if(!canEdit())return;snap();const x=mk(d);S.types.filter(isVS).forEach(T=>{const sl=slotOf(x,T);if(T.wd.includes(dow(d)))sl.on=false;else delete sl.on;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)});tidy(d);save();R();toast('Вартову службу прибрано з дня',{l:'Скасувати',f:doUndo})}
 /* створити вартову службу (один раз) */
 function vsCreate(){if(!canEdit()||S.types.some(isVS))return;snap();
- const L=[['Варта','Помічник начальника варти','ПНВ',1,'m'],['Варта','Вартовий','ВАР',3,'m'],['КПП','Черговий КПП','ЧКПП',1,''],['КПП','Помічник чергового КПП','ПЧКПП',2,''],['КТП','Днювальний парку','ДП',3,'m'],['Тех. територія','Черговий тех. території','ЧТТ',1,'m'],['Тех. територія','Днювальний тех. території','ДТТ',2,'m']];
+ const L=[['Варта','Помічник начальника варти','ПНВ',1,'m'],['Варта','Вартовий','Варта',3,'m'],['КПП','Черговий КПП','ЧКПП',1,''],['КПП','Помічник чергового КПП','ПЧКПП',2,''],['КТП','Днювальний парку','ДП',3,'m'],['Тех. територія','Черговий тех. території','ЧТТ',1,'m'],['Тех. територія','Днювальний тех. території','ДТТ',2,'m']];
  L.forEach(([sub,name,short,slots,sex])=>S.types.push(normType({id:uid('t'),grp:'vs',man:true,sub,name,short,slots,sex,cats:['m','f'],comp:'',same:false,cnt:true,wd:[],o:S.types.length},S.types.length)));
  save();R();toast('Вартову службу додано',{l:'Скасувати',f:doUndo})}
 function delVS(){if(!ask('dtvs'))return;snap();S.types.filter(isVS).map(t=>t.id).forEach(delT0);save();R();toast('Вартову службу видалено',{l:'Скасувати',f:doUndo})}
