@@ -670,7 +670,8 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   +(canGen?FOLD.reg?'':`<button class="pri" onclick="gn()">${gen0?'Перескласти графік':'Скласти графік'} · ${gd[0]===M+'-'+pad(n)?fdl(gd[0]):(+gd[0].slice(8))+'–'+fdl(M+'-'+pad(n))}</button><div class="hint">Те, що ви поставили вручну (📌), не зміниться. Минулі дні${M===curMonth()?' й сьогоднішній наряд':''} не чіпає.</div>`
    :`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
   +regBox()
-  +`<div class="row2"><button class="sec sm" onclick="openSh({t:'types'})">🗂 Види нарядів</button><button class="sec sm" onclick="openSh({t:'gm'})">⋯ Ще</button></div></div>`
+  +`<div class="row2"><button class="sec sm" onclick="openSh({t:'types'})">🗂 Види нарядів</button><button class="sec sm" onclick="openSh({t:'gm'})">⋯ Ще</button></div>
+  <button class="sec wide" style="margin-top:8px" onclick="openSh({t:'types'})">🗂 Хто в які наряди — швидко для цілої групи<div class="hint" style="margin:2px 0 0">У «Види нарядів» натисніть на номер групи</div></button></div>`
   +(()=>{const b=rangeBox();return b?`<div class="card">${b}</div>`:''})()
   +(()=>{const b=goffBox();return b?`<div class="card">${b}</div>`:''})()
   +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
@@ -907,7 +908,7 @@ const addTs=()=>ADD.t||S.types.map(T=>T.id);
 function addTt(id,on){const c=addTs().filter(i=>i!==id);if(on)c.push(id);ADD.t=c}
 function gList(){return `<datalist id="glist">${groups().filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}
 function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
- let h=`<button class="sec wide" onclick="openSh({t:'types'})">🗂 Хто в які наряди — швидко для цілої групи<div class="hint" style="margin:2px 0 0">У «Види нарядів» натисніть на номер групи</div></button>`;
+ let h='';
  const cm=confMap();
  const A=active(),af=A.filter(p=>p.k==='f').length;
  h+=A.length?`<div class="total">Усього: <b>${A.length}</b> ${pl(A.length,'людина','людини','людей')}<span class="mu"> · ${A.length-af} ${pl(A.length-af,'хлопець','хлопці','хлопців')}, ${af} ${pl(af,'дівчина','дівчини','дівчат')}</span></div>`:`<div class="hint">Поки нікого.</div>`;
