@@ -455,7 +455,7 @@ function goffAdd(){if(!canEdit())return;const{g,t,a,b}=GNF;if(!g.length)return t
  snap();S.set.goff=(S.set.goff||[]).concat(g.map(x=>({id:uid('g'),g:x,t,a,b})));GNF.g=[];save();R();const T=t?TY(t):null;
  toast(`${g.length>1?'Групи':'Група'} ${g.join(', ')} не ${g.length>1?'заступають':'заступає'} ${T?'в '+T.short:'в усі наряди'} з ${fdl(a)} по ${fdl(b)}`,{l:'Скасувати',f:doUndo})}
 function goffDel(id){if(!canEdit())return;snap();S.set.goff=(S.set.goff||[]).filter(r=>r.id!==id);save();R()}
-function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!RNG.ts)RNG.ts=[L[0].id];RNG.ts=RNG.ts.filter(id=>L.some(t=>t.id===id));if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
+function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!RNG.ts)RNG.ts=[];RNG.ts=RNG.ts.filter(id=>L.some(t=>t.id===id));if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
  if(FOLD.rng)return foldH('rng','Наряд на кілька днів','показати');
  return foldH('rng','Наряд на кілька днів','сховати')+`
  <div class="hint" style="margin:4px 0 0">Наряди (можна кілька):</div><div class="chips">${L.map(t=>`<button class="${RNG.ts.includes(t.id)?'on':''}" onclick="rngTg('${t.id}')" aria-pressed="${RNG.ts.includes(t.id)}">${RNG.ts.includes(t.id)?'✓ ':''}${esc(rangeName(t))}</button>`).join('')}</div>
