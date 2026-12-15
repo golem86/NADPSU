@@ -346,6 +346,20 @@ function gn(){
 }
 function refillDays(days){days.forEach(d=>{const x=S.days[d];if(!x)return;clearAuto(x,d);fillDay(x,d,stats(d.slice(0,7)));tidy(d)})}
 let ODAY='';
+/* вибір людини в наряд — вікно з пошуком замість звичайного списку */
+function pkOpen(ev,sid,lab){const sel=$(sid);if(!sel)return;ev.preventDefault();sel.blur();
+ let o=$('pk');if(o)o.remove();o=document.createElement('div');o.id='pk';o.className='pk';
+ const items=[];let grp='';for(const n of sel.children){if(n.tagName==='OPTGROUP'){for(const c of n.children)items.push({g:n.label,v:c.value,t:c.textContent,dis:c.disabled})}else items.push({g:'',v:n.value,t:n.textContent,dis:n.disabled})}
+ o.innerHTML=`<div class="pkb" role="dialog" aria-label="${lab}"><div class="pkh"><b>${lab}</b><button class="sec sm" style="width:auto" onclick="pkClose()" aria-label="Закрити">✕</button></div><input type="search" id="pkq" placeholder="Пошук за прізвищем…" autocomplete="off"><div class="pkl" id="pkl"></div></div>`;
+ document.body.appendChild(o);o.addEventListener('click',e=>{if(e.target===o)pkClose()});
+ const draw=()=>{const q=($('pkq').value||'').trim().toLowerCase();let h='',g=null;
+  items.filter(it=>!q||it.v===''||it.t.toLowerCase().includes(q)).forEach(it=>{if(q&&it.v==='')return;if(it.g!==g){g=it.g;if(g)h+=`<div class="pkg">${esc(g)}</div>`}
+   h+=`<button class="pki${it.v===sel.value?' on':''}"${it.dis?' disabled':''} data-v="${esc(it.v)}">${esc(it.t)}</button>`});
+  $('pkl').innerHTML=h||'<div class="hint" style="padding:10px">Нікого не знайдено</div>'};
+ $('pkl').addEventListener('click',e=>{const b=e.target.closest('.pki');if(!b||b.disabled)return;const v=b.dataset.v;pkClose();if(v!==sel.value){sel.value=v;sel.dispatchEvent(new Event('change'))}});
+ $('pkq').addEventListener('input',draw);$('pkq').addEventListener('keydown',e=>{if(e.key==='Escape')pkClose();if(e.key==='Enter'){const b=$('pkl').querySelector('.pki:not([disabled])'+(($('pkq').value||'').trim()?'':':not(.x)'));if(b&&($('pkq').value||'').trim())b.click()}});
+ draw();setTimeout(()=>$('pkq').focus(),30)}
+function pkClose(){const o=$('pk');if(o)o.remove()}
 /* замінити одну людину в наряді іншою (за тими самими правилами); інші місця не змінюються */
 function reOne(d,tid,i){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;const sl=slotOf(x,T),old=sl.ids[i];if(!old)return;snap();
  const st=stats(d.slice(0,7));unbump(st,old,d,T.cnt);sl.ids[i]='';sl.pin[i]=false;
@@ -654,7 +668,8 @@ function optsFor(d,x,st,key,i,cands,v,T){const dn=dnum(d),w=we(d),max=S.set.max,
  if(no.length)h+=`<optgroup label="Недоступні">${no.map(([p,w,dis])=>`<option value="${p.id}"${dis?' disabled':''}>${lab(p,w)}</option>`).join('')}</optgroup>`;
  return h}
 function slotRow(d,x,st,key,i,l,v,pin,past,cands,T){
- return `<div class="slot"><span class="lb">${esc(l)}</span><select onchange="setSlot('${d}','${key}',${i},this.value)" aria-label="${esc(l)}">${optsFor(d,x,st,key,i,cands,v,T)}</select>${v&&!past?`<button class="pinb${pin?' on':''}" onclick="tp('${d}','${key}',${i})" title="${pin?'Поставлено вручну — не зміниться при складанні. Натисніть, щоб віддати автомату.':'Підібрано автоматично — може змінитися при складанні. Натисніть, щоб закріпити.'}">${pin?'📌 ручн.':'авто'}</button>${key.startsWith('t:')?`<button class="sec sm" style="width:40px;padding-left:0;padding-right:0" onclick="reOne('${d}','${key.slice(2)}',${i})" title="Замінити цю людину іншою" aria-label="Замінити ${esc(l)}">🔄</button>`:''}`:''}</div>`}
+ const sid='so_'+key.replace(/[^a-z0-9]/gi,'_')+'_'+i;
+ return `<div class="slot"><span class="lb">${esc(l)}</span><select id="${sid}" class="slsel" onchange="setSlot('${d}','${key}',${i},this.value)" onmousedown="pkOpen(event,'${sid}','${esc(l)}')" onkeydown="if(event.key==='Enter'||event.key===' ')pkOpen(event,'${sid}','${esc(l)}')" aria-label="${esc(l)}">${optsFor(d,x,st,key,i,cands,v,T)}</select>${v&&!past?`<button class="pinb${pin?' on':''}" onclick="tp('${d}','${key}',${i})" title="${pin?'Поставлено вручну — не зміниться при складанні. Натисніть, щоб віддати автомату.':'Підібрано автоматично — може змінитися при складанні. Натисніть, щоб закріпити.'}">${pin?'📌 ручн.':'авто'}</button>${key.startsWith('t:')?`<button class="sec sm" style="width:40px;padding-left:0;padding-right:0" onclick="reOne('${d}','${key.slice(2)}',${i})" title="Замінити цю людину іншою" aria-label="Замінити ${esc(l)}">🔄</button>`:''}`:''}</div>`}
 function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days[d]||ND(),st=stats(d.slice(0,7)),iss=issues(d,x,index());
  let h=`<div class="shh"><div><div class="sht">${fdl(d)} ${d.slice(0,4)}</div><div class="mu">${WDL[dow(d)]}${we(d)?' · вихідний':''}${d===T?' · сьогодні':past?' · минулий день':''}</div></div>${xBtn}</div>`
   +`<div class="dnav"><button class="sec sm" onclick="openDay('${addD(d,-1)}')">‹ ${fd(addD(d,-1))}</button><button class="sec sm" onclick="openDay('${addD(d,1)}')">${fd(addD(d,1))} ›</button></div>`;
