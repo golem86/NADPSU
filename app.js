@@ -1231,10 +1231,9 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  <div class="hint">${S.set.vd?`Зараз глядачі бачать дні до <b>${fdl(visTo())}</b> включно (рахуючи від сьогодні). Минулі дні видно завжди.`:'Глядачі бачать увесь складений графік.'} Редактор завжди бачить усе.</div>
  <div class="card" style="margin-top:8px">${confBox()}</div>
  <div class="st">Резервна копія</div>
- <div class="hint">${MODE==='cloud'?'Дані зберігаються в спільній базі. Файл-копія — на випадок, якщо щось зіпсують.':'Усі дані зберігаються лише на цьому пристрої. Регулярно робіть копію, щоб не втратити їх або щоб перенести на інший телефон.'}</div>
+ <div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього тижня.</div>
  <button class="sec wide" onclick="DL=null;openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за тиждень (00:00 кожного дня)</button>
- <div class="row2"><button class="sec" onclick="exp()">⬇ Зберегти файл</button><button class="sec" onclick="$('imf').click()">⬆ Відновити з файлу</button></div>
- <input type="file" id="imf" accept=".json,application/json" hidden onchange="imp(this)">`}
+`}
  if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;
  else if(MODE==='local')h+=`<div class="st">Спільний доступ</div><div class="hint">Зараз дані лише на цьому пристрої. Щоб інші бачили той самий графік і могли його редагувати, підключіть спільну базу — інструкція у файлі SETUP.md.</div>`;
  return h}
