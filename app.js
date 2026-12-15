@@ -759,6 +759,7 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   +`</div>`
   +(()=>{const b=rangeBox();return b?`<div class="card">${b}</div>`:''})()
   +(()=>{const b=goffBox();return b?`<div class="card">${b}</div>`:''})()
+  +(canEdit()?`<div class="card">${absBox()}</div>`:'')
   +(canEdit()?`<div class="card">${holBox()}</div>`:'')
   +(canEdit()?`<div class="card">${gmBox()}</div>`:'')
   +(canEdit()?`<div class="card"><button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button></div>`:'')
@@ -1025,7 +1026,6 @@ function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
  const cm=confMap();
  const A=active(),af=A.filter(p=>p.k==='f').length;
  h+=A.length?`<div class="total">Усього: <b>${A.length}</b> ${pl(A.length,'людина','людини','людей')}<span class="mu"> · ${A.length-af} ${pl(A.length-af,'хлопець','хлопці','хлопців')}, ${af} ${pl(af,'дівчина','дівчини','дівчат')}</span></div>`:`<div class="hint">Поки нікого.</div>`;
- h+=msBar();
  if(S.people.length)h+=`<input type="search" id="pq" placeholder="🔍 Пошук за прізвищем" value="${esc(PQ)}" oninput="PQ=this.value;pSearch()" style="width:100%;margin-top:10px" autocomplete="off"><div id="pres">${pResults()}</div>`;
  h+=`<div id="pgr"${PQ.trim()?' hidden':''}>`;
  for(const[gi,g]of groups().entries()){const L=active().filter(p=>p.g===g).sort(byName),nf=L.filter(p=>p.k==='f').length;
@@ -1044,6 +1044,24 @@ function msApply(){if(!MS||!MS.size)return toast('Позначте людей');
  const busy=[];ids.forEach(id=>futureDaysWith(id,f,t).forEach(d=>busy.push({d,id})));MS=null;save();R();
  if(busy.length)toast(`Відсутність поставлено ${ids.length} ${pl(ids.length,'людині','людям','людям')}. ${busy.length} ${pl(busy.length,'наряд','наряди','нарядів')} у цей період треба замінити`,{l:'Замінити',f:()=>{const ds=[...new Set(busy.map(z=>z.d))];busy.forEach(z=>removeFrom(S.days[z.d],z.id));refillDays(ds);save();R();toast('Замінено',{l:'Скасувати',f:doUndo})}});
  else toast(`Відсутність поставлено ${ids.length} ${pl(ids.length,'людині','людям','людям')}`,{l:'Скасувати',f:doUndo})}
+let ABG='',ABQ='';
+function absBox(){if(!FOLD.abs){MS=null;return`<button class="foldh" onclick="foldTg('abs')" aria-expanded="false"><span class="st" style="margin:0">Відсутність для кількох людей</span><span class="mu" style="font-size:13px">показати ▸</span></button>`}
+ if(!MS)MS=new Set();if(!MSF.f)MSF.f=today();const G=groups();if(!G.includes(ABG))ABG=G[0]||'';
+ const q=ABQ.trim().toLowerCase(),L=(q?active().filter(p=>p.name.toLowerCase().includes(q)):active().filter(p=>p.g===ABG)).sort(byName),T=today();
+ const allOn=L.length&&L.every(p=>MS.has(p.id));
+ return`<button class="foldh" onclick="foldTg('abs')" aria-expanded="true"><span class="st" style="margin:0">Відсутність для кількох людей</span><span class="mu" style="font-size:13px">сховати ▾</span></button>
+ <div class="hint" style="margin:0 0 6px">Позначте людей, вкажіть дати й причину — вони не ставитимуться в наряди в цей період.</div>
+ <input type="search" placeholder="🔍 Пошук за прізвищем" value="${esc(ABQ)}" oninput="ABQ=this.value;clearTimeout(ABQ.t);absRe()" id="abq" autocomplete="off" style="width:100%">
+ ${q?'':`<div class="chips" style="margin:8px 0 4px">${G.map((g,i)=>`<button class="${g===ABG?'on':''}" onclick="ABG=groups()[${i}];R()">${esc(g)}</button>`).join('')}</div>`}
+ <div id="abl">${absList(L,T,allOn)}</div>
+ <div class="row2" style="margin-top:8px"><input type="date" value="${MSF.f}" onchange="MSF.f=this.value" aria-label="З якого числа"><input type="date" value="${MSF.t}" onchange="MSF.t=this.value" aria-label="По яке число"></div>
+ <input type="text" placeholder="Причина (відпустка, відрядження…)" value="${esc(MSF.n)}" oninput="MSF.n=this.value" style="width:100%;margin-top:6px">
+ <button class="pri" style="margin-top:8px" onclick="msApply()"${MS.size?'':' disabled'}>Поставити відсутність${MS.size?' · '+MS.size+' '+pl(MS.size,'людина','людини','людей'):''}</button>
+ ${MS.size?`<button class="sec sm" style="width:100%;margin-top:6px" onclick="MS.clear();R()">Зняти всі позначки</button>`:''}`}
+function absList(L,T,allOn){return (L.length>1?`<button class="sec sm" style="width:100%;margin:4px 0" onclick="absAll(${allOn?0:1})">${allOn?'Зняти позначки з усіх у списку':'Позначити всіх у списку'}</button>`:'')+
+ (L.length?L.map(p=>{const o=offOn(p,T);return`<div class="abr${MS.has(p.id)?' on':''}" onclick="msTg('${p.id}')"><span class="msc">${MS.has(p.id)?'☑':'☐'}</span><span><b>${esc(p.name)}</b> <span class="mu" style="font-size:12px">${esc(p.g||'')}${o?' · <span class="dng">зараз недоступний</span>':''}</span></span></div>`}).join(''):'<div class="hint">Нікого не знайдено.</div>')}
+function absRe(){const e=$('abl');if(!e)return R();const q=ABQ.trim().toLowerCase(),L=(q?active().filter(p=>p.name.toLowerCase().includes(q)):active().filter(p=>p.g===ABG)).sort(byName);e.innerHTML=absList(L,today(),L.length&&L.every(p=>MS.has(p.id)))}
+function absAll(on){const q=ABQ.trim().toLowerCase(),L=q?active().filter(p=>p.name.toLowerCase().includes(q)):active().filter(p=>p.g===ABG);L.forEach(p=>on?MS.add(p.id):MS.delete(p.id));R()}
 function msBar(){if(!MS)return `<button class="sec wide" style="margin:8px 0 0" onclick="MS=new Set();MSF.f=MSF.f||today();R()">☑ Відсутність для кількох людей</button>`;
  return `<div class="msbar"><b>Позначено: ${MS.size}</b><span class="mu" style="font-size:13px"> — натискайте на людей у списку</span>
  <div class="row2" style="margin-top:6px"><input type="date" value="${MSF.f}" onchange="MSF.f=this.value" aria-label="З якого числа"><input type="date" value="${MSF.t}" onchange="MSF.t=this.value" aria-label="По яке число"></div>
