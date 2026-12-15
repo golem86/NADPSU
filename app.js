@@ -99,7 +99,7 @@ function normType(t,i){
  t.slots=Math.max(1,Math.min(10,t.slots|0||1));
  t.cats=(Array.isArray(t.cats)?t.cats:[]).filter(k=>CATS.includes(k));if(!t.cats.length)t.cats=['m','f'];
  t.comp=typeof t.comp==='string'&&t.comp.length===t.slots&&t.comp.split('').every(k=>t.cats.includes(k))?t.comp:'';
- t.same=!!t.same;t.cnt=t.cnt!==false;t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(isCP(t))t.sex='m';if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false}if(isCH(t)){t.slots=1;t.sex=''}
+ t.same=!!t.same;t.cnt=t.cnt!==false;t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(isCP(t))t.sex='m';if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false}if(isCH(t)){t.slots=1;t.sex=''}/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);
  t.wd=[...new Set((Array.isArray(t.wd)?t.wd:ALLWD).filter(n=>Number.isInteger(n)&&n>=0&&n<=6))];
  if(typeof t.o!=='number')t.o=i;return t}
 function normSlot(sl,n){const I=Array.isArray(sl.ids)?sl.ids:[];sl.ids=Array.from({length:n},(_,j)=>typeof I[j]==='string'?I[j]:'');if(!Array.isArray(sl.pin))sl.pin=[];sl.pin=sl.ids.map((v,j)=>!!v&&!!(sl.pin||[])[j]);return sl}
@@ -125,7 +125,7 @@ function migrate(s){
   if(p.k==='ch')p.k='m';
  });
  /* категорії видів наряду тепер лише для складу «дівчата/хлопці» */
- s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;/* ЧП: завжди лише хлопці, зі старшим і змішаним складом; РЇ: завжди змішаний склад; іншим — ні */t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(isCP(t))t.sex='m';if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false}if(isCH(t)){t.slots=1;t.sex=''}t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
+ s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;/* ЧП: завжди лише хлопці, зі старшим і змішаним складом; РЇ: завжди змішаний склад; іншим — ні */t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(isCP(t))t.sex='m';if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false}if(isCH(t)){t.slots=1;t.sex=''}/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
  const TT={};s.types.forEach(t=>TT[t.id]=t);
  for(const d in s.days){
   let x=s.days[d];
@@ -691,7 +691,6 @@ function sheetTypes(){if(!canEdit())return null;
   ${permBlock(T)}
   ${cb.length?`<label class="fld"><span>Склад за замовч.</span><select onchange="setT('${T.id}','comp',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${T.comp===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`:''}
   ${T.slots>1&&!isCP(T)&&!isRI(T)?`<label class="chk"><input type="checkbox"${T.same?' checked':''} onchange="setT('${T.id}','same',this.checked)"> Один рівень у зміні (солдати з солдатами, сержанти з сержантами)</label>`:''}
-  <label class="chk"><input type="checkbox"${T.cnt?' checked':''} onchange="setT('${T.id}','cnt',this.checked)"> Рахувати в обліку й ліміті</label>
   <button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button></div>`});
  h+=`<button class="pri" onclick="addT()">＋ Додати вид наряду</button>
  <div class="hint">Зміни застосуються, коли ви натиснете «Перескласти графік» (або «Підібрати» в окремому дні). Для одного конкретного дня наряд можна додати чи прибрати у вікні цього дня.</div>`;
