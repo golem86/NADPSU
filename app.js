@@ -598,7 +598,7 @@ function mv(s){let[y,m]=MONTH.split('-').map(Number);m+=s;if(m<1){m=12;y--}if(m>
 function goToday(){MONTH=curMonth();R();scrollToday()}
 /* кнопка «Сьогодні»: видно, коли сьогоднішній день не на екрані */
 function tdBtn(){const b=$('tdbtn');if(!b)return;if(tab!=='g'||SH||CST!=='ready'){b.hidden=true;return}const e=$('d_'+today());
- if(!e||!e.getBoundingClientRect){b.hidden=!!e;return}const r=e.getBoundingClientRect();b.hidden=r.bottom>60&&r.top<innerHeight-80}
+ const up=t=>{b.textContent=(t?'↑':'↓')+' Сьогодні'};if(!e||!e.getBoundingClientRect){b.hidden=!!e;up(MONTH>curMonth());return}const r=e.getBoundingClientRect();b.hidden=r.bottom>60&&r.top<innerHeight-80;up(r.bottom<=60)}
 addEventListener('scroll',()=>{clearTimeout(tdBtn.t);tdBtn.t=setTimeout(tdBtn,80)},{passive:true});
 function scrollToday(){setTimeout(()=>{const e=$('d_'+today());if(e)e.scrollIntoView({block:'center'})},30)}
 
