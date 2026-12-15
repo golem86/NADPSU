@@ -599,11 +599,11 @@ function scrollToday(){setTimeout(()=>{const e=$('d_'+today());if(e)e.scrollInto
 function R(){
  const r=document.documentElement;if(THEME==='auto')r.removeAttribute('data-theme');else r.dataset.theme=THEME;
  const ready=CST==='ready',ed=ROLE==='ed';
- if((ready&&!ed&&!['g','s','t'].includes(tab))||!['g','p','s','t'].includes(tab))tab='g';
+ if((ready&&!ed&&tab!=='g')||!['g','p','s','t'].includes(tab))tab='g';
  const rc=$('role');navU();
  rc.textContent=MODE==='cloud'&&ready?(navigator.onLine?(ed?'редактор':'перегляд'):'офлайн'):'';
  rc.className='rolec'+(navigator.onLine?'':' off');
- document.querySelector('.tabs').hidden=!ready;
+ document.querySelector('.tabs').hidden=!ready||!ed;
  $('t_p').hidden=!ed;
  const app=$('app');
  app.className=ed?'':'ro';
@@ -672,7 +672,11 @@ function meCard(){const p=ME&&PP(ME);
  const lab=d=>{const x=S.days[d],s=allSlots(x).find(z=>z[2]===ME);return s?s[4]:''};
  return `<div class="card me"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(p.name)}</b><button class="sec sm" onclick="setMe('')">Змінити</button></div>
  <div class="hint">${L.length?'Найближчі наряди: '+L.map(d=>`<b>${fd(d)}</b> ${WD[dow(d)]} (${esc(lab(d))})`).join(', '):'Найближчих нарядів немає.'}</div></div>`}
-function setMe(v){ME=v;localStorage.setItem(LS_ME,v);R()}
+function setMe(v){ME=v;localStorage.setItem(LS_ME,v);R();if(!v)setTimeout(()=>$('mes')&&$('mes').focus(),50)}
+function meItems(q){q=q.trim().toLowerCase();const L=active().filter(p=>!q||p.name.toLowerCase().includes(q)).sort(byName);
+ if(!q)return `<div class="hint" style="margin:0">Почніть вводити прізвище — з'явиться список.</div>`;
+ return L.length?L.slice(0,12).map(p=>`<button class="sec" style="text-align:left" onclick="setMe('${p.id}')">${esc(p.name)} <span class="mu">${esc(p.g||'')}</span></button>`).join(''):`<div class="hint" style="margin:0">Нікого не знайдено.</div>`}
+function meList(){$('mel').innerHTML=meItems($('mes').value)}
 function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
  let h=monthNav()+meCard();
  if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="openSh({t:'set'})" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
@@ -1146,7 +1150,7 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  let h=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`
  +(ed?addForm():'')+`
  <div class="st">Тема</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
- if(ready&&!ed&&active().length)h+=`<div class="st">Хто я</div><select style="width:100%" onchange="setMe(this.value)"><option value="">— не вибрано —</option>${active().sort(byName).map(p=>`<option value="${p.id}"${p.id===ME?' selected':''}>${esc(p.name)}</option>`).join('')}</select><div class="hint">Ваші наряди підсвічуватимуться в графіку. Зберігається лише на цьому пристрої.</div>`;
+ if(ready&&!ed&&active().length){const me=S.people.find(p=>p.id===ME);h+=`<div class="st">Хто я</div>${me?`<div class="mesel"><b>${esc(me.name)}</b><span class="mu">${esc(me.g||'')}</span><button class="sec sm" onclick="setMe('')">Змінити</button></div>`:`<input id="mes" type="search" placeholder="🔍 Введіть прізвище" autocomplete="off" oninput="meList()" style="width:100%"><div class="menu" id="mel" style="margin-top:6px">${meItems('')}</div>`}<div class="hint">Ваші наряди підсвічуватимуться в графіку. Зберігається лише на цьому пристрої.</div>`}
  if(ed){h+=`<div class="st">Правила складання</div>
  <label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
  <div class="hint">Автоматично більше не поставить; більше можна лише вручну.</div>
