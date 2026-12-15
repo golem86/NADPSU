@@ -687,10 +687,11 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   +(canGen?FOLD.reg?'':`<button class="pri" onclick="gn()">${gen0?'Перескласти графік':'Скласти графік'} · ${gd[0]===M+'-'+pad(n)?fdl(gd[0]):(+gd[0].slice(8))+'–'+fdl(M+'-'+pad(n))}</button><div class="hint">Те, що ви поставили вручну (📌), не зміниться. Минулі дні${M===curMonth()?' й сьогоднішній наряд':''} не чіпає.</div>`
    :`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
   +regBox()
-  +`<button class="sec sm" style="width:100%;margin-top:8px" onclick="openSh({t:'gm'})">⋯ Ще</button></div>`
+  +`</div>`
   +(()=>{const b=rangeBox();return b?`<div class="card">${b}</div>`:''})()
   +(()=>{const b=goffBox();return b?`<div class="card">${b}</div>`:''})()
   +(canEdit()?`<div class="card">${holBox()}</div>`:'')
+  +(canEdit()?`<div class="card">${gmBox()}</div>`:'')
   +(canEdit()?`<div class="card"><button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button></div>`:'')
   +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
  return h+cards.join('')}
@@ -900,6 +901,10 @@ function sheetGM(){const[y,m]=MONTH.split('-').map(Number);if(GMR.M!==MONTH)GMR=
  <div class="hint" style="margin:0 0 6px">Період:</div>
  <div class="row2"><input type="date" id="gma" value="${GMR.a}" onchange="gmSet()" aria-label="З якого числа"><input type="date" id="gmb" value="${GMR.b}" onchange="gmSet()" aria-label="По яке число"></div>
  <div class="menu" id="gmm" style="margin-top:10px">${gmMenu()}</div>`}
+function gmBox(){if(GMR.M!==MONTH)GMR={M:MONTH,a:MONTH+'-01',b:MONTH+'-'+pad(dim(MONTH))};const op=!!FOLD.gm;
+ const hd=`<button class="foldh" onclick="foldTg('gm')" aria-expanded="${op}"><span class="st" style="margin:0">Копіювати, друк, очищення</span><span class="mu" style="font-size:13px">${op?'сховати ▾':'показати ▸'}</span></button>`;
+ if(!op)return hd;
+ return hd+`<div class="hint" style="margin:0 0 6px">Період:</div><div class="row2"><input type="date" id="gma" value="${GMR.a}" onchange="gmSet()" aria-label="З якого числа"><input type="date" id="gmb" value="${GMR.b}" onchange="gmSet()" aria-label="По яке число"></div><div class="menu" id="gmm" style="margin-top:10px">${gmMenu()}</div>`}
 /* дати змінюються без перемальовування поля — можна спокійно вводити двоцифрове число */
 function gmSet(){const a=$('gma').value,b=$('gmb').value;if(!isDate(a)||!isDate(b))return;GMR.a=a;GMR.b=b<a?a:b;CF='';$('gmm').innerHTML=gmMenu()}
 function gmMenu(){const T=today(),lb=gmLbl(),bad=GMR.b<GMR.a,cl=GMR.b>=T&&canEdit();
