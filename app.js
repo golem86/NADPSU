@@ -1062,9 +1062,9 @@ function delConf(id){snap();S.conf=S.conf.filter(c=>c.id!==id);save();R()}
 let STV='ch';
 const isSgt=p=>p.r&&p.r!=='sol';
 function stLists(){const A=active(),CH=S.types.find(isCH),DK=S.types.find(isDK),CFt=S.types.find(isCF),G0=groups(),L=[];
- if(CH)L.push(['ch','Чергові курсу',A.filter(p=>can(p,CH)||(CFt&&(can(p,CFt)||canPF(p,CFt))))]);
- if(DK)L.push(['dm','Днювальні — хлопці',A.filter(p=>p.k==='m'&&can(p,DK))],['df','Днювальні — дівчата',A.filter(p=>p.k==='f'&&can(p,DK))]);
- G0.forEach(g=>L.push(['g:'+g,'Група '+g,A.filter(p=>p.g===g)]));return L}
+ if(CH)L.push(['ch','ЧК, ЧФ, ПЧФ',A.filter(p=>can(p,CH)||(CFt&&(can(p,CFt)||canPF(p,CFt))))]);
+ if(DK)L.push(['dm','Хлопці',A.filter(p=>p.k==='m'&&can(p,DK))],['df','Дівчата',A.filter(p=>p.k==='f'&&can(p,DK))]);
+ G0.forEach(g=>L.push(['g:'+g,g||'Без групи',A.filter(p=>p.g===g)]));return L}
 function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===STV))STV=L[0][0];
  const [k,title,P0]=L.find(l=>l[0]===STV);
  const P=P0.slice().sort((a,b)=>(a.g||'').localeCompare(b.g||'')||byName(a,b));
