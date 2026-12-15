@@ -891,29 +891,37 @@ function delT0(id){S.types=S.types.filter(t=>t.id!==id);S.people.forEach(p=>{p.t
 function delT(id){if((TY(id)||{}).fix||!ask('dt'+id))return;snap();delT0(id);save();R();toast('Вид наряду видалено',{l:'Скасувати',f:doUndo})}
 
 /* --- меню «Ще» --- */
-function sheetGM(){const[y,m]=MONTH.split('-').map(Number),fut=monthDaysFrom(MONTH).length>0;
- return `<div class="shh"><div class="sht">${MN[m-1]} ${y}</div>${xBtn}</div><div class="menu">
- <button class="sec" onclick="closeSh();copyM()">📋 Копіювати графік текстом<small>Щоб вставити в месенджер</small></button>
- <button class="sec" onclick="closeSh();printM()">🖨 Друк / зберегти в PDF</button>
- ${fut?` <button class="sec dng" onclick="clearMonth()">${CF==='cm'?'Точно очистити? Натисніть ще раз':'Очистити графік місяця'}<small>Видалить усі наряди з сьогодні до кінця місяця</small></button>`:''}</div>`}
+/* період для «Ще»: копіювати / друкувати / очистити — з якого по яке число */
+let GMR={M:'',a:'',b:''};
+const gmDays=()=>{const r=[];for(let d=GMR.a;d<=GMR.b;d=addD(d,1))r.push(d);return r};
+const gmLbl=()=>GMR.a===GMR.b?fdl(GMR.a):GMR.a.slice(0,7)===GMR.b.slice(0,7)?`${+GMR.a.slice(8)}–${fdl(GMR.b)}`:`${fdl(GMR.a)} – ${fdl(GMR.b)}`;
+function sheetGM(){const[y,m]=MONTH.split('-').map(Number);if(GMR.M!==MONTH)GMR={M:MONTH,a:MONTH+'-01',b:MONTH+'-'+pad(dim(MONTH))};
+ const T=today(),fut=GMR.b>=T,lb=gmLbl();
+ return `<div class="shh"><div class="sht">${MN[m-1]} ${y}</div>${xBtn}</div>
+ <div class="hint" style="margin:0 0 6px">Період:</div>
+ <div class="row2"><input type="date" value="${GMR.a}" onchange="if(isDate(this.value)){GMR.a=this.value;if(GMR.b<GMR.a)GMR.b=GMR.a;R()}" aria-label="З якого числа"><input type="date" value="${GMR.b}" min="${GMR.a}" onchange="if(isDate(this.value)&&this.value>=GMR.a){GMR.b=this.value;R()}" aria-label="По яке число"></div>
+ <div class="menu" style="margin-top:10px">
+ <button class="sec" onclick="closeSh();copyM()">📋 Копіювати графік текстом · ${lb}<small>Щоб вставити в месенджер</small></button>
+ <button class="sec" onclick="closeSh();printM()">🖨 Друк / зберегти в PDF · ${lb}</button>
+ ${fut&&canEdit()?` <button class="sec dng" onclick="clearMonth()">${CF==='cm'?'Точно очистити? Натисніть ще раз':'Очистити графік · '+(GMR.a<T?fdl(T)+(T<GMR.b?' – '+fdl(GMR.b):''):lb)}<small>Видалить усі наряди за ці дні${GMR.a<T?' (минулі дні не чіпає)':''}</small></button>`:''}</div>`}
 function unpinAll(){snap();monthDaysFrom(MONTH).forEach(d=>{const x=S.days[d];if(!x)return;for(const k in x.s)x.s[k].pin=x.s[k].pin.map(()=>false);x.ex.forEach(e=>e.pin=e.pin.map(()=>false))});save();closeSh();toast('Ручні правки відкріплено',{l:'Скасувати',f:doUndo})}
-function clearMonth(){if(!ask('cm'))return;snap();monthDaysFrom(MONTH).forEach(d=>delete S.days[d]);save();closeSh();toast('Графік очищено',{l:'Скасувати',f:doUndo})}
+function clearMonth(){if(!ask('cm'))return;snap();const T=today();gmDays().filter(d=>d>=T).forEach(d=>delete S.days[d]);save();closeSh();toast('Графік очищено',{l:'Скасувати',f:doUndo})}
 const pn=id=>{if(!id)return '—';const p=PP(id);return p?RS[p.r]+' '+p.name:'?'};
-function monthText(){const M=MONTH;let s=`Графік нарядів — ${MN[+M.slice(5)-1]} ${M.slice(0,4)}\n`;
- for(let k=1;k<=dim(M);k++){const d=M+'-'+pad(k),x=S.days[d];if(!x||!allIds(x).length)continue;
+function monthText(){if(GMR.M!==MONTH)GMR={M:MONTH,a:MONTH+'-01',b:MONTH+'-'+pad(dim(MONTH))};let s=`Графік нарядів — ${gmLbl()} ${GMR.b.slice(0,4)}\n`;
+ for(const d of gmDays()){const x=S.days[d];if(!x||!allIds(x).length)continue;
   s+=`\n${fd(d)} ${WD[dow(d)]} — `+[...shownTypes(d,x).map(T=>`${T.short}: ${(x.s[T.id]?x.s[T.id].ids:[]).map(pn).join(', ')||'—'}`),...x.ex.map(e=>`${e.n}: ${e.ids.map(pn).join(', ')}`)].join('; ')}
  return s}
 function copyM(){const s=monthText();
  const fb=()=>{const ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();toast(ok?'Графік скопійовано':'Не вдалося скопіювати')};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(()=>toast('Графік скопійовано — вставте в месенджер'),fb);else fb()}
-function printM(){const M=MONTH,N=dim(M),DS=[];for(let k=1;k<=N;k++)DS.push(M+'-'+pad(k));
+function printM(){if(GMR.M!==MONTH)GMR={M:MONTH,a:MONTH+'-01',b:MONTH+'-'+pad(dim(MONTH))};const DS=gmDays(),M=MONTH;
  const X=d=>S.days[d]||ND(),ids=(x,T)=>x.s[T.id]?x.s[T.id].ids.filter(Boolean):[];
  /* лише ті наряди, що є в цьому місяці; вартова служба — однією колонкою */
  const cols=S.types.filter(T=>!isVS(T)&&DS.some(d=>ids(X(d),T).length));const VS=S.types.filter(isVS),vsOn=DS.some(d=>VS.some(T=>ids(X(d),T).length)),exOn=DS.some(d=>X(d).ex.some(e=>e.ids.some(Boolean)));
  const nm=i=>{const p=PP(i);return p?esc(p.name):'?'},cell=L=>L.map(nm).join('<br>');
- let h=`<h2>Графік нарядів — ${MN[+M.slice(5)-1]} ${M.slice(0,4)}</h2><table><thead><tr><th class="dt">Дата</th>${cols.map(T=>`<th>${esc(T.short)}</th>`).join('')}${vsOn?'<th>Вартова служба</th>':''}${exOn?'<th>Додатково</th>':''}</tr></thead><tbody>`;
+ const xm=GMR.a.slice(0,7)!==GMR.b.slice(0,7);let h=`<h2>Графік нарядів — ${gmLbl()} ${GMR.b.slice(0,4)}</h2><table><thead><tr><th class="dt">Дата</th>${cols.map(T=>`<th>${esc(T.short)}</th>`).join('')}${vsOn?'<th>Вартова служба</th>':''}${exOn?'<th>Додатково</th>':''}</tr></thead><tbody>`;
  DS.forEach(d=>{const x=X(d);
-  h+=`<tr${we(d)?' class="we"':''}><td class="dt"><b>${+d.slice(8)}</b> ${WD[dow(d)]}</td>${cols.map(T=>`<td>${cell(ids(x,T))}</td>`).join('')}`
+  h+=`<tr${we(d)?' class="we"':''}><td class="dt"><b>${xm?fd(d):+d.slice(8)}</b> ${WD[dow(d)]}</td>${cols.map(T=>`<td>${cell(ids(x,T))}</td>`).join('')}`
    +(vsOn?`<td>${VS.filter(T=>ids(x,T).length).map(T=>`<i>${esc(T.short)}:</i> ${ids(x,T).map(nm).join(', ')}`).join('<br>')}</td>`:'')
    +(exOn?`<td>${x.ex.filter(e=>e.ids.some(Boolean)).map(e=>`<i>${esc(e.n)}:</i> ${e.ids.filter(Boolean).map(nm).join(', ')}`).join('<br>')}</td>`:'')+'</tr>'});
  $('pr').innerHTML=h+'</tbody></table>';setTimeout(()=>window.print(),50)}
