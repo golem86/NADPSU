@@ -410,7 +410,7 @@ function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();i
  return foldH('rng','Наряд на кілька днів','сховати')+`
  <div class="frow"><label>Наряд</label><select onchange="RNG.t=this.value">${L.map(t=>`<option value="${t.id}"${t.id===RNG.t?' selected':''}>${esc(rangeName(t))}</option>`).join('')}</select></div>
  <div class="row2"><input type="date" value="${RNG.a}" onchange="RNG.a=this.value;if(RNG.b<RNG.a){RNG.b=RNG.a;R()}" aria-label="З якого числа"><input type="date" value="${RNG.b}" min="${RNG.a}" onchange="RNG.b=this.value" aria-label="По яке число"></div>
- <div class="row2"><button class="sec sm" onclick="rangeSet(true)">＋ Поставити</button><button class="sec sm" onclick="rangeSet(false)">Прибрати</button></div>
+ <div class="row2"><button class="sec sm" onclick="rangeSet(true)">Поставити</button><button class="sec sm" onclick="rangeSet(false)">Прибрати</button></div>
  <div class="hint">Наряд з’явиться в кожен день із першої дати по другу включно, і в нього одразу підберуться люди. «Прибрати» — забирає його з цих днів (поставлені вручну 📌 теж).</div>`}
 function rangeSet(on){if(!canEdit())return;const T0=TY(RNG.t),a=RNG.a,b=RNG.b;if(!T0)return;if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
  const n=dnum(b)-dnum(a)+1;if(n>366)return toast('Не більше року за раз');snap();CMAP=confMap();let e=0;const L=rangeSet0(T0),nm0=L.length>1?csN(T0):T0.short;
