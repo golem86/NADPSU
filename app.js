@@ -1034,12 +1034,12 @@ function cfF(f,q){const el=$('cs_'+f),res=$('cr_'+f);if(!el||!res)return;const q
 function cfPick(f,id){cfSet(f,id);const i=$('ci_'+f),el=$('cs_'+f),res=$('cr_'+f);if(i)i.value='';if(res)res.innerHTML='';if(el){el.innerHTML=cfOpts(id,'');el.hidden=false}}
 function sheetConf(){if(!canEdit())return null;const fp=SH&&SH.p&&PP(SH.p);if(fp)CA=fp.id;
  const sel=(v,f)=>`<input type="search" id="ci_${f}" placeholder="🔍 Пошук за прізвищем" oninput="cfF('${f}',this.value)" autocomplete="off" style="width:100%;margin-bottom:6px"><div id="cr_${f}"></div><select id="cs_${f}" style="width:100%" onchange="cfSet('${f}',this.value)">${cfOpts(v,'')}</select>`;
- let h=`<div class="shh"><div><div class="sht">Конфлікт інтересів</div><div class="mu">Ці люди ніколи не стоятимуть у наряді в один день</div></div>${xBtn}</div>`;
+ let h=`<div class="shh"><div><div class="sht">Додати конфлікт інтересів</div><div class="mu">Ці люди ніколи не стоятимуть у наряді в один день</div></div>${xBtn}</div>`;
  const CL=fp?S.conf.filter(c=>c.a===fp.id||c.b===fp.id):S.conf;
  if(fp)h=`<div class="shh"><div><div class="sht">Конфлікт інтересів</div><div class="mu">${esc(fp.name)} не стоятиме в наряді в один день з цими людьми</div></div>${xBtn}</div>`;
- h+=CL.length?CL.map(c=>`<div class="cf"><span><b>${esc(nm(c.a))}</b> ✕ <b>${esc(nm(c.b))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):`<div class="hint">${fp?'Поки немає.':'Поки немає жодної пари.'}</div>`;
+ if(fp)h+=CL.length?CL.map(c=>`<div class="cf"><span><b>${esc(nm(c.a))}</b> ✕ <b>${esc(nm(c.b))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):`<div class="hint">${fp?'Поки немає.':'Поки немає жодної пари.'}</div>`;
  h+=`<div class="xf">${fp?`<div class="st" style="margin-top:4px">Не ставити разом з <span style="text-transform:none;letter-spacing:0;color:var(--tx)">${esc(fp.name)}</span></div>${sel(CB,'CB')}`
-  :`<div class="st" style="margin-top:4px">Додати пару</div>${sel(CA,'CA')}<div style="text-align:center;margin:4px 0" class="mu">не може заступати разом з</div>${sel(CB,'CB')}`}
+  :`${sel(CA,'CA')}<div style="text-align:center;margin:4px 0" class="mu">не може заступати разом з</div>${sel(CB,'CB')}`}
  <input type="text" style="width:100%;margin-top:8px" placeholder="Причина (напр., подружжя, брати)" value="${esc(CN)}" oninput="CN=this.value">
  <button class="pri" onclick="addConf()" style="margin-top:8px">Додати</button></div>
  <div class="hint">Автоматичний підбір не поставить цих людей в один день (у будь-які наряди). Якщо поставити вручну — день буде позначено ⚠.</div>`;
@@ -1052,7 +1052,7 @@ function confBox(){const n=S.conf.length,op=!!FOLD.cfo;
  return h+`<button class="sec wide" style="margin-top:8px" onclick="CA='';CB='';CN='';openSh({t:'conf'})">＋ Додати конфлікт</button><div class="hint">Ці люди ніколи не стоятимуть у наряді в один день.</div>`}
 function addConf(){if(!CA||!CB)return toast('Оберіть обох людей');if(CA===CB)return toast('Оберіть двох різних людей');
  if(S.conf.some(c=>(c.a===CA&&c.b===CB)||(c.a===CB&&c.b===CA)))return toast('Така пара вже є');
- S.conf.push({id:uid('c'),a:CA,b:CB,note:CN.trim()});const a=CA,b=CB;CA=CB=CN='';save();if(SH&&SH.p){openSh({t:'p',id:SH.p})}else R();
+ snap();S.conf.push({id:uid('c'),a:CA,b:CB,note:CN.trim()});const a=CA,b=CB;CA=CB=CN='';save();if(SH&&SH.p){openSh({t:'p',id:SH.p})}else{FOLD.cfo=true;closeSh()}
  const ds=Object.keys(S.days).filter(d=>d>=today()&&allIds(S.days[d]).includes(a)&&allIds(S.days[d]).includes(b));
  if(ds.length)toast(`Ці люди вже разом на ${ds.length} ${pl(ds.length,'день','дні','днів')}`,{l:'Переставити',f:()=>{snap();refillDays(ds);save();R();toast('Переставлено',{l:'Скасувати',f:doUndo})}});
  else toast('Пару додано')}
