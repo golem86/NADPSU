@@ -1073,7 +1073,7 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  let h=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`
  +(ed?addForm():'')+`
  <div class="st">Тема</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
- if(ready&&active().length)h+=`<div class="st">Хто я</div><select style="width:100%" onchange="setMe(this.value)"><option value="">— не вибрано —</option>${active().sort(byName).map(p=>`<option value="${p.id}"${p.id===ME?' selected':''}>${esc(p.name)}</option>`).join('')}</select><div class="hint">Ваші наряди підсвічуватимуться в графіку. Зберігається лише на цьому пристрої.</div>`;
+ if(ready&&!ed&&active().length)h+=`<div class="st">Хто я</div><select style="width:100%" onchange="setMe(this.value)"><option value="">— не вибрано —</option>${active().sort(byName).map(p=>`<option value="${p.id}"${p.id===ME?' selected':''}>${esc(p.name)}</option>`).join('')}</select><div class="hint">Ваші наряди підсвічуватимуться в графіку. Зберігається лише на цьому пристрої.</div>`;
  if(ed){h+=`<div class="st">Правила складання</div>
  <label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
  <div class="hint">Автоматично більше не поставить; більше можна лише вручну.</div>
