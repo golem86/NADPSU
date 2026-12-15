@@ -712,16 +712,27 @@ function clrDay(d){if(!ask('c'+d))return;snap();delete S.days[d];save();R();toas
 function sheetTypes(){if(!canEdit())return null;
  let h=`<div class="shh"><div><div class="sht">Види нарядів</div><div class="mu">Які наряди бувають, у які дні та хто може в них заступати</div></div>${xBtn}</div>`;
  if(!S.types.length)h+=`<div class="hint">Немає жодного виду наряду.</div>`;
- S.types.forEach((T,i)=>{const cb=combos(T);
-  h+=`<div class="tcard"><div class="tt"><b>${esc(T.name)}</b><button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>
-  <label class="fld"><span>Назва</span><input type="text" value="${esc(T.name)}" onchange="setT('${T.id}','name',this.value)"></label>
+ /* ЧК + ДК (і ЧК2 + ДК2) — однією карткою «Чергова служба» */
+ const tBody=T=>{const cb=combos(T);return`  <label class="fld"><span>Назва</span><input type="text" value="${esc(T.name)}" onchange="setT('${T.id}','name',this.value)"></label>
   <label class="fld"><span>Скорочення</span><input type="text" maxlength="6" value="${esc(T.short)}" onchange="setT('${T.id}','short',this.value)"></label>
   ${isCH(T)?'':isCF(T)?'<div class="fld"><span>Склад</span><b>ЧФ (черговий) і ПЧФ (помічник)</b></div>':`<label class="fld"><span>Скільки людей</span><input type="number" min="1" max="10" value="${T.slots}" onchange="setT('${T.id}','slots',this.value)"></label>`}
   ${isCH(T)||isCF(T)?'':isCP(T)?`<label class="fld"><span>Хто може</span><b style="padding:10px 0">Лише хлопці</b></label>`:`<label class="fld"><span>Хто може</span><select onchange="setT('${T.id}','sex',this.value)">${['','m','f'].map(v=>`<option value="${v}"${T.sex===v?' selected':''}>${SEXL[v][0].toUpperCase()+SEXL[v].slice(1)}</option>`).join('')}</select></label>`}
   ${permBlock(T)}
   ${cb.length&&!isCF(T)?`<label class="fld"><span>Склад за замовч.</span><select onchange="setT('${T.id}','comp',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${T.comp===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`:''}
   ${T.slots>1&&!isCP(T)&&!isRI(T)&&!isCF(T)?`<label class="chk"><input type="checkbox"${T.same?' checked':''} onchange="setT('${T.id}','same',this.checked)"> Один рівень у зміні (солдати з солдатами, сержанти з сержантами)</label>`:''}
-  <button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button></div>`});
+`};
+ const pairDK=C=>S.types.find(t=>isDK(t)&&sfx(t)===sfx(C)&&t!==C);
+ const inPair=T=>isDK(T)&&S.types.some(t=>isCH(t)&&sfx(t)===sfx(T));
+ S.types.forEach((T,i)=>{if(inPair(T))return;const D=isCH(T)?pairDK(T):null;
+  if(D){const nm2='Чергова служба'+(sfx(T)?' '+sfx(T):'');
+   h+=`<div class="tcard"><div class="tt"><b>${nm2}</b><button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>
+
+   <div class="st" style="margin-top:4px">Черговий курсу (${esc(T.short)})</div>${tBody(T)}
+   <div class="st" style="margin-top:14px">Днювальні (${esc(D.short)})</div>${tBody(D)}
+   <button class="sec wide dng" onclick="delCS('${T.id}','${D.id}')">${CF==='dt'+T.id?'Точно видалити? ЧК і ДК зникнуть з майбутніх днів':'Видалити чергову службу'}</button></div>`;return}
+  h+=`<div class="tcard"><div class="tt"><b>${esc(T.name)}</b><button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>
+${tBody(T)}
+  <button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button></div>`;});
  h+=`<button class="pri" onclick="addT()">＋ Додати вид наряду</button>
  <div class="hint">Зміни застосуються, коли ви натиснете «Перескласти графік» (або «Підібрати» в окремому дні). Для одного конкретного дня наряд можна додати чи прибрати у вікні цього дня.</div>`;
  return h}
@@ -757,8 +768,10 @@ function copyT(id){const T=TY(id);if(!T)return;snap();let k=2;while(S.types.some
  const N=normType({...JSON.parse(JSON.stringify(T)),id:uid('t'),name:T.name+' '+k,short:(T.short+k).slice(0,6),wd:[],o:S.types.length},S.types.length);S.types.push(N);
  let n=0;S.people.forEach(p=>{if((p.t||[]).includes(T.id)){p.t.push(N.id);n++}if(Array.isArray(p.ld)&&p.ld.includes(T.id))p.ld.push(N.id)});
  save();R();toast(`Створено «${N.name}» (${N.short}): допущено ${n} ${pl(n,'людину','людини','людей')}. Додайте його в потрібний день кнопкою «＋ Додати»`,{l:'Скасувати',f:doUndo})}
-function delT(id){if(!ask('dt'+id))return;snap();S.types=S.types.filter(t=>t.id!==id);S.people.forEach(p=>{p.t=p.t.filter(i=>i!==id&&i!==id+'~p');if(Array.isArray(p.ld))p.ld=p.ld.filter(i=>i!==id)});S.types.forEach((t,k)=>t.o=k);
- const T=today();for(const d in S.days){if(d>=T&&S.days[d].s[id]){delete S.days[d].s[id];tidy(d)}}save();R();toast('Вид наряду видалено',{l:'Скасувати',f:doUndo})}
+function delCS(a,b){if(!ask('dt'+a))return;snap();delT0(a);delT0(b);save();R();toast('Чергову службу видалено',{l:'Скасувати',f:doUndo})}
+function delT0(id){S.types=S.types.filter(t=>t.id!==id);S.people.forEach(p=>{p.t=p.t.filter(i=>i!==id&&i!==id+'~p');if(Array.isArray(p.ld))p.ld=p.ld.filter(i=>i!==id)});S.types.forEach((t,k)=>t.o=k);
+ const T=today();for(const d in S.days){if(d>=T&&S.days[d].s[id]){delete S.days[d].s[id];tidy(d)}}}
+function delT(id){if(!ask('dt'+id))return;snap();delT0(id);save();R();toast('Вид наряду видалено',{l:'Скасувати',f:doUndo})}
 
 /* --- меню «Ще» --- */
 function sheetGM(){const[y,m]=MONTH.split('-').map(Number),fut=monthDaysFrom(MONTH).length>0;
