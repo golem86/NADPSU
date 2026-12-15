@@ -108,7 +108,7 @@ function normType(t,i){
  t.slots=Math.max(1,Math.min(10,t.slots|0||1));
  t.cats=(Array.isArray(t.cats)?t.cats:[]).filter(k=>CATS.includes(k));if(!t.cats.length)t.cats=['m','f'];
  t.comp=typeof t.comp==='string'&&t.comp.length===t.slots&&t.comp.split('').every(k=>t.cats.includes(k))?t.comp:'';
- t.same=!!t.same;t.cnt=t.cnt!==false;t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(isCP(t))t.sex='m';if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=''}if(isCH(t)){t.slots=1;t.sex=''}t.man=!!t.man;if(t.man)t.cnt=true;if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);
+ t.same=!!t.same;t.cnt=t.cnt!==false;t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=''}if(isCH(t)){t.slots=1;t.sex=''}t.man=!!t.man;if(t.man)t.cnt=true;if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);
  t.wd=[...new Set((Array.isArray(t.wd)?t.wd:ALLWD).filter(n=>Number.isInteger(n)&&n>=0&&n<=6))];
  if(typeof t.o!=='number')t.o=i;return t}
 function normSlot(sl,n){const I=Array.isArray(sl.ids)?sl.ids:[];sl.ids=Array.from({length:n},(_,j)=>typeof I[j]==='string'?I[j]:'');if(!Array.isArray(sl.pin))sl.pin=[];sl.pin=sl.ids.map((v,j)=>!!v&&!!(sl.pin||[])[j]);return sl}
@@ -135,7 +135,7 @@ function migrate(s){
   if(p.k==='ch')p.k='m';
  });
  /* категорії видів наряду тепер лише для складу «дівчата/хлопці» */
- s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;/* ЧП: завжди лише хлопці, зі старшим і змішаним складом; РЇ: завжди змішаний склад; іншим — ні */t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(isCP(t))t.sex='m';if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=''}if(isCH(t)){t.slots=1;t.sex=''}t.man=!!t.man;if(t.man)t.cnt=true;if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.pair!=null)t.pair=String(t.pair);t.noG.forEach(g=>s.set.goff.push({id:uid('g'),g,t:t.id,a:'',b:''}));t.noG=[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
+ s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;/* ЧП: завжди лише хлопці, зі старшим і змішаним складом; РЇ: завжди змішаний склад; іншим — ні */t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=''}if(isCH(t)){t.slots=1;t.sex=''}t.man=!!t.man;if(t.man)t.cnt=true;if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.pair!=null)t.pair=String(t.pair);t.noG.forEach(g=>s.set.goff.push({id:uid('g'),g,t:t.id,a:'',b:''}));t.noG=[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
  const TT={};s.types.forEach(t=>TT[t.id]=t);
  for(const d in s.days){
   let x=s.days[d];
