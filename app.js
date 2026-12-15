@@ -1120,8 +1120,8 @@ function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===
   const W=[];DS.forEach(d=>{if(!W.length||dow(d)===1)W.push([]);W[W.length-1].push(d)});
   if(STW.M!==M){STW={M,i:Math.max(0,W.findIndex(w=>w.includes(T)))}}const wi=Math.min(STW.i,W.length-1),wk=W[wi];
   h+=`<div class="stwk"><button class="sec sm" onclick="STW.i--;R()"${wi?'':' disabled'} aria-label="Попередній тиждень">‹</button><b>${wk.length>1?(+wk[0].slice(8))+'–'+fdl(wk[wk.length-1]):fdl(wk[0])}</b><button class="sec sm" onclick="STW.i++;R()"${wi<W.length-1?'':' disabled'} aria-label="Наступний тиждень">›</button></div>`;
-  h+=`<table class="stt stm"><thead><tr><th class="nm">ПІБ</th>${wk.map(d=>`<th class="${we(d)?'w':''}${d===T?' td':''}">${+d.slice(8)}<small>${WD[dow(d)]}</small></th>`).join('')}</tr></thead><tbody>`;
-  P.forEach(p=>{h+=`<tr><td class="nm"${canEdit()?` onclick="openSh({t:'p',id:'${p.id}'})"`:''}><b>${esc(p.name)}</b><small>${RS[p.r]||''}${STV.startsWith('g:')?'':' · '+esc(p.g||'')} · м/м ${tp[p.id]?tp[p.id].mo:0} · з/м <b>${tm[p.id]?tm[p.id].mo:0}</b></small></td>${wk.map(d=>cellOf(p,d)).join('')}</tr>`});
+  h+=`<table class="stt stm"><thead><tr><th class="nm">ПІБ</th>${wk.map(d=>`<th class="${we(d)?'w':''}${d===T?' td':''}">${+d.slice(8)}<small>${WD[dow(d)]}</small></th>`).join('')}<th class="zm">з/м</th></tr></thead><tbody>`;
+  P.forEach(p=>{h+=`<tr><td class="nm"${canEdit()?` onclick="openSh({t:'p',id:'${p.id}'})"`:''}><b>${esc(p.name)}</b><small>${RS[p.r]||''}${STV.startsWith('g:')?'':' · '+esc(p.g||'')} · м/м ${tp[p.id]?tp[p.id].mo:0}</small></td>${wk.map(d=>cellOf(p,d)).join('')}<td class="zm"><b>${tm[p.id]?tm[p.id].mo:0}</b></td></tr>`});
   h+=`</tbody></table>`}
  else{
  h+=`<div class="stw"><table class="stt"><thead><tr><th class="s1">Звання</th><th class="s2">ПІБ</th><th title="Минулого місяця">м/м</th>${DS.map(d=>`<th class="${we(d)?'w':''}${d===T?' td':''}">${+d.slice(8)}<small>${WD[dow(d)]}</small></th>`).join('')}<th title="За цей місяць">з/м</th></tr></thead><tbody>`;
