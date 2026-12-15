@@ -468,7 +468,7 @@ function issues(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set();
  allSlots(x).forEach(([key,j,i,cnt,lab])=>{if(!i)return;const p=PP(i);if(!p)return;
   if(seen[i]){out.push(`${p.name} стоїть двічі (${seen[i]} і ${lab})`);return}
   seen[i]=lab;ids.add(i);
-  if(key.startsWith('t:')){const T=TY(key.slice(2));if(T&&!can(p,T))out.push(`${p.name} — не допущений до «${T.short}»`)}
+  if(key.startsWith('t:')){const T=TY(key.slice(2)),pf=T&&isCF(T)&&j>0;if(T&&!(pf?canPF(p,T):can(p,T)))out.push(`${p.name} — не допущений до «${pf?'ПЧФ':T.short}»`)}
   const o=offOn(p,d);if(o)out.push(`${p.name} — недоступний${o.note?' ('+o.note+')':''}`);
   const st=ix.days[i];if(st&&(st.has(dn-1)||st.has(dn+1)))out.push(`${p.name} — наряд день у день`);
   const n=ix.ord[i+'|'+d];if(n>S.set.max)out.push(`${p.name} — ${n}-й наряд за місяць (ліміт ${S.set.max})`);
