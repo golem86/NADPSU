@@ -1059,16 +1059,16 @@ function delConf(id){snap();S.conf=S.conf.filter(c=>c.id!==id);save();R()}
 
 /* ---------- вкладка «Облік» ---------- */
 /* ---------- статистика: таблиці по днях місяця (як у паперових відомостях) ---------- */
-let STV='sgt';
+let STV='ch';
 const isSgt=p=>p.r&&p.r!=='sol';
-function stLists(){const A=active(),CH=S.types.find(isCH),CFt=S.types.find(isCF),G0=groups();
- const L=[['sgt','Сержанти',A.filter(isSgt)],['m','Хлопці',A.filter(p=>p.k==='m'&&!isSgt(p))],['f','Дівчата',A.filter(p=>p.k==='f'&&!isSgt(p))]];
+function stLists(){const A=active(),CH=S.types.find(isCH),DK=S.types.find(isDK),CFt=S.types.find(isCF),G0=groups(),L=[];
  if(CH)L.push(['ch','Чергові курсу',A.filter(p=>can(p,CH))]);
+ if(DK)L.push(['dm','Днювальні — хлопці',A.filter(p=>p.k==='m'&&can(p,DK))],['df','Днювальні — дівчата',A.filter(p=>p.k==='f'&&can(p,DK))]);
  if(CFt)L.push(['cf','Черговий факультету',A.filter(p=>can(p,CFt)||canPF(p,CFt))]);
  G0.forEach(g=>L.push(['g:'+g,'Група '+g,A.filter(p=>p.g===g)]));return L}
 function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===STV))STV=L[0][0];
  const [k,title,P0]=L.find(l=>l[0]===STV);
- const P=P0.slice().sort((a,b)=>STV==='sgt'?(rnk(b)-rnk(a)||byName(a,b)):((a.g||'').localeCompare(b.g||'')||byName(a,b)));
+ const P=P0.slice().sort((a,b)=>(a.g||'').localeCompare(b.g||'')||byName(a,b));
  let[y,m]=M.split('-').map(Number);m--;if(m<1){m=12;y--}const PM=y+'-'+pad(m);
  const tm=stats(M),tp=stats(PM),DS=[];for(let i=1;i<=N;i++)DS.push(M+'-'+pad(i));
  /* хто в якому наряді кожного дня */
