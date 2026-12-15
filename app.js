@@ -1116,7 +1116,7 @@ function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===
  const tipOf=(p,d)=>{const du=duty[p.id+'|'+d],o=offOn(p,d);return du?du.map(c=>c.n).join(', '):o?(o.hold?'не заступає безстроково':(o.note||'відсутній'))+(o.note&&o.hold?' ('+o.note+')':''):'вільний'};
  const WK={};let wn=0;DS.forEach((d,i)=>{if(i&&dow(d)===1)wn++;WK[d]=wn%2?'b':'a'});
  const leg=`<div class="sgl">${stLeg.map(([k,c,n])=>`<span><i style="background:${c}">${esc(k)}</i>${esc(n.replace('Черговий ','Черг. ').replace('Помічник чергового факультету','Пом. ЧФ'))}</span>`).join('')}<span><i class="off"></i>не може</span><span><i class="w"></i>вихідний</span></div>`;
- const hd=`<div class="sgr sgd">${DS.map(d=>{const n=+d.slice(8);return `<span class="${WK[d]} ${we(d)?'w':''}${d===T?' td':''}"><b>${n<10?'&nbsp;':Math.floor(n/10)}</b><b>${n%10}</b><small>${WD[dow(d)].slice(0,2)}</small></span>`}).join('')}</div>`;
+ const hd=`<div class="sgr sgd">${DS.map(d=>{const n=+d.slice(8);return `<span class="${WK[d]} ${we(d)?'w':''}${d===T?' td':''}${n%2||d===T?' nm':''}"><b>${n}</b><small>${WD[dow(d)].slice(0,2)}</small></span>`}).join('')}</div>`;
  h+=`<div class="sgt" style="--n:${N}"><div class="sgh">${leg}${hd}</div>`;
  P.forEach(p=>{const zm=tm[p.id]?tm[p.id].mo:0,mm=tp[p.id]?tp[p.id].mo:0;
   h+=`<div class="sgp"><div class="sgn"${canEdit()?` onclick="openSh({t:'p',id:'${p.id}'})"`:''}><b>${esc(p.name)}</b><span class="mu">${RS[p.r]||''}${STV.startsWith('g:')?'':' · '+esc(p.g||'')}</span><span class="sgc">м/м ${mm} · з/м <b>${zm}</b></span></div>
