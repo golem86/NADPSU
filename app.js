@@ -673,6 +673,7 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   +`<button class="sec sm" style="width:100%;margin-top:8px" onclick="openSh({t:'gm'})">⋯ Ще</button></div>`
   +(()=>{const b=rangeBox();return b?`<div class="card">${b}</div>`:''})()
   +(()=>{const b=goffBox();return b?`<div class="card">${b}</div>`:''})()
+  +(canEdit()?`<div class="card">${confBox()}</div>`:'')
   +(canEdit()?`<div class="card"><button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button></div>`:'')
   +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
  return h+cards.join('')}
@@ -962,9 +963,6 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  ${S.types.length?S.types.filter(Ty=>!Ty.man&&baseT(Ty)===Ty&&(!Ty.sex||Ty.sex===p.k)).map(Ty=>`<label class="chk"><input type="checkbox"${(p.t||[]).includes(Ty.id)?' checked':''} onchange="pPerm('${id}','${Ty.id}',this.checked)"> ${esc(Ty.name)} (${esc(Ty.short)})${gOff(Ty,p.g)?` <span class="mu">— група ${esc(p.g)} зараз не заступає</span>`:''}</label>${Ty.lead&&isCP(Ty)?`<br><label class="chk" style="margin-left:28px"><input type="checkbox"${(Array.isArray(p.ld)?p.ld.includes(Ty.id):isLead(p))&&(p.t||[]).includes(Ty.id)?' checked':''} onchange="pLead('${id}','${Ty.id}',this.checked)"> Старший ${esc(Ty.short)}</label>`:''}${isCF(Ty)?`<br><label class="chk"><input type="checkbox"${canPF(p,Ty)||(p.t||[]).includes(Ty.id+'~p')?' checked':''} onchange="pPerm('${id}','${Ty.id}~p',this.checked)"> Помічник чергового факультету (ПЧФ)</label>`:''}`).join('<br>'):'<div class="hint">Видів нарядів ще немає.</div>'}
  <div class="row2" style="margin-top:8px;align-items:center"><input type="text" id="nt" list="tlist" placeholder="Свій наряд, напр. черговий факультету" onkeydown="if(event.key==='Enter')pNewT('${id}',this.value)"><button class="sec" style="width:auto" onclick="pNewT('${id}',$('nt').value)">＋ Додати</button></div><datalist id="tlist">${S.types.map(Ty=>`<option value="${esc(Ty.name)}">`).join('')}</datalist>
  <div class="hint">Впишіть назву наряду: якщо такого ще немає, його буде створено. Щоб людина заступала туди замість іншого наряду, зніміть галочку з того наряду.</div>
- <div class="st">Конфлікт інтересів</div>
- ${cf.length?cf.map(c=>`<div class="cf"><span>Не ставити разом з <b>${esc(nm(c.a===id?c.b:c.a))}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Немає.</div>'}
- <button class="sec wide" onclick="CB='';CN='';openSh({t:'conf',p:'${id}'})">＋ Додати конфлікт</button>
  <div class="st">Коли не може заступати</div>`
  +(p.hold?`<div class="warnbox"><b><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>Не заступає безстроково</b> — з ${fd(p.hold.from)}${p.hold.note?' · '+esc(p.hold.note):''}<div class="hint" style="margin-bottom:0">Автоматично в наряди не ставиться, доки не натиснете кнопку нижче.</div></div><button class="sec wide" onclick="unHold('${id}')">✓ Знову може заступати</button>`
   :`<button class="sec wide dng" onclick="setHold('${id}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>Не може заступати — безстроково</button><div class="hint">З сьогоднішнього дня і до відміни. Людина лишається у списку, але в наряди не ставиться. Для періоду з відомими датами — нижче.</div>`);
@@ -1046,13 +1044,19 @@ function sheetConf(){if(!canEdit())return null;const fp=SH&&SH.p&&PP(SH.p);if(fp
  <button class="pri" onclick="addConf()" style="margin-top:8px">Додати</button></div>
  <div class="hint">Автоматичний підбір не поставить цих людей в один день (у будь-які наряди). Якщо поставити вручну — день буде позначено ⚠.</div>`;
  return h}
+/* конфлікт інтересів — згортальна картка на вкладці «Графік» (за замовчуванням згорнута) */
+function confBox(){const n=S.conf.length,op=!!FOLD.cfo;
+ let h=`<button class="foldh" onclick="foldTg('cfo')" aria-expanded="${op}"><span class="st" style="margin:0">Конфлікт інтересів${n?` · ${n}`:''}</span><span class="mu" style="font-size:13px">${op?'сховати ▾':'показати ▸'}</span></button>`;
+ if(!op)return h;
+ h+=n?S.conf.map(c=>`<div class="cf"><span><b>${esc(PP(c.a)?PP(c.a).name:'?')}</b> ✕ <b>${esc(PP(c.b)?PP(c.b).name:'?')}</b>${c.note?' · '+esc(c.note):''}</span><button class="sec sm" onclick="delConf('${c.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Немає.</div>';
+ return h+`<button class="sec wide" style="margin-top:8px" onclick="CA='';CB='';CN='';openSh({t:'conf'})">＋ Додати конфлікт</button><div class="hint">Ці люди ніколи не стоятимуть у наряді в один день.</div>`}
 function addConf(){if(!CA||!CB)return toast('Оберіть обох людей');if(CA===CB)return toast('Оберіть двох різних людей');
  if(S.conf.some(c=>(c.a===CA&&c.b===CB)||(c.a===CB&&c.b===CA)))return toast('Така пара вже є');
  S.conf.push({id:uid('c'),a:CA,b:CB,note:CN.trim()});const a=CA,b=CB;CA=CB=CN='';save();if(SH&&SH.p){openSh({t:'p',id:SH.p})}else R();
  const ds=Object.keys(S.days).filter(d=>d>=today()&&allIds(S.days[d]).includes(a)&&allIds(S.days[d]).includes(b));
  if(ds.length)toast(`Ці люди вже разом на ${ds.length} ${pl(ds.length,'день','дні','днів')}`,{l:'Переставити',f:()=>{snap();refillDays(ds);save();R();toast('Переставлено',{l:'Скасувати',f:doUndo})}});
  else toast('Пару додано')}
-function delConf(id){S.conf=S.conf.filter(c=>c.id!==id);save();R()}
+function delConf(id){snap();S.conf=S.conf.filter(c=>c.id!==id);save();R()}
 
 /* ---------- вкладка «Облік» ---------- */
 function Ss(){const t=stats(MONTH),m=+MONTH.slice(5),max=S.set.max,ed=canEdit();
@@ -1075,7 +1079,6 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  <label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
  <div class="hint">Автоматично більше не поставить; більше можна лише вручну.</div>
  <button class="sec wide" onclick="openSh({t:'types'})">🗂 Види нарядів</button>
- <button class="sec wide" onclick="openSh({t:'conf'})">⚔ Конфлікт інтересів</button>
  <div class="st">Резервна копія</div>
  <div class="hint">${MODE==='cloud'?'Дані зберігаються в спільній базі. Файл-копія — на випадок, якщо щось зіпсують.':'Усі дані зберігаються лише на цьому пристрої. Регулярно робіть копію, щоб не втратити їх або щоб перенести на інший телефон.'}</div>
  <div class="row2"><button class="sec" onclick="exp()">⬇ Зберегти файл</button><button class="sec" onclick="$('imf').click()">⬆ Відновити з файлу</button></div>
