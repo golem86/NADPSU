@@ -1077,7 +1077,6 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  if(ed){h+=`<div class="st">Правила складання</div>
  <label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
  <div class="hint">Автоматично більше не поставить; більше можна лише вручну.</div>
- <button class="sec wide" onclick="openSh({t:'types'})">🗂 Види нарядів</button>
  <div class="card" style="margin-top:8px">${confBox()}</div>
  <div class="st">Резервна копія</div>
  <div class="hint">${MODE==='cloud'?'Дані зберігаються в спільній базі. Файл-копія — на випадок, якщо щось зіпсують.':'Усі дані зберігаються лише на цьому пристрої. Регулярно робіть копію, щоб не втратити їх або щоб перенести на інший телефон.'}</div>
