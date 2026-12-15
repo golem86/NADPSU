@@ -921,7 +921,7 @@ function setTCat(id,k,on){const T=TY(id);if(!T)return;const c=T.cats.filter(z=>z
  if(!c.length){toast('Має бути хоча б одна категорія');return R()}T.cats=CATS.filter(z=>c.includes(z));normType(T);save();R()}
 function setTWd(id,n){const T=TY(id);if(!T)return;T.wd=T.wd.includes(n)?T.wd.filter(z=>z!==n):[...T.wd,n].sort();save();R()}
 function moveT(i,s){const j=i+s;if(j<0||j>=S.types.length)return;const a=S.types;[a[i],a[j]]=[a[j],a[i]];a.forEach((t,k)=>t.o=k);save();R()}
-function addT(){S.types.push(normType({id:uid('t'),name:'Новий наряд',short:'НН',slots:1,cats:['m','f'],comp:'',same:false,cnt:true,wd:ALLWD.slice(),o:S.types.length},S.types.length));save();R();
+function addT(){S.types.push(normType({id:uid('t'),name:'Новий наряд',short:'НН',slots:1,cats:['m','f'],comp:'',same:false,cnt:true,wd:[],o:S.types.length},S.types.length));save();R();toast('Новий наряд сам не ставиться — додайте його на потрібні дні: «Наряд на кілька днів» або у вікні дня');
  setTimeout(()=>{const b=$('sb');if(b)b.scrollTop=b.scrollHeight},30)}
 /* копія наряду: ті самі люди допущені, ті самі «старші», ті самі правила; ставиться лише в ті дні, куди його додати («＋ Додати» у дні) */
 function copyT(id){const T=TY(id);if(!T)return;snap();let k=2;while(S.types.some(t=>t.name===T.name+' '+k||t.short===(T.short+k).slice(0,6)))k++;
