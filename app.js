@@ -673,7 +673,6 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   +`<button class="sec sm" style="width:100%;margin-top:8px" onclick="openSh({t:'gm'})">⋯ Ще</button></div>`
   +(()=>{const b=rangeBox();return b?`<div class="card">${b}</div>`:''})()
   +(()=>{const b=goffBox();return b?`<div class="card">${b}</div>`:''})()
-  +(canEdit()?`<div class="card">${confBox()}</div>`:'')
   +(canEdit()?`<div class="card"><button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button></div>`:'')
   +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
  return h+cards.join('')}
@@ -1052,7 +1051,7 @@ function confBox(){const n=S.conf.length,op=!!FOLD.cfo;
  return h+`<button class="sec wide" style="margin-top:8px" onclick="CA='';CB='';CN='';openSh({t:'conf'})">＋ Додати конфлікт</button><div class="hint">Ці люди ніколи не стоятимуть у наряді в один день.</div>`}
 function addConf(){if(!CA||!CB)return toast('Оберіть обох людей');if(CA===CB)return toast('Оберіть двох різних людей');
  if(S.conf.some(c=>(c.a===CA&&c.b===CB)||(c.a===CB&&c.b===CA)))return toast('Така пара вже є');
- snap();S.conf.push({id:uid('c'),a:CA,b:CB,note:CN.trim()});const a=CA,b=CB;CA=CB=CN='';save();if(SH&&SH.p){openSh({t:'p',id:SH.p})}else{FOLD.cfo=true;closeSh()}
+ snap();S.conf.push({id:uid('c'),a:CA,b:CB,note:CN.trim()});const a=CA,b=CB;CA=CB=CN='';save();if(SH&&SH.p){openSh({t:'p',id:SH.p})}else{FOLD.cfo=true;openSh({t:'set'})}
  const ds=Object.keys(S.days).filter(d=>d>=today()&&allIds(S.days[d]).includes(a)&&allIds(S.days[d]).includes(b));
  if(ds.length)toast(`Ці люди вже разом на ${ds.length} ${pl(ds.length,'день','дні','днів')}`,{l:'Переставити',f:()=>{snap();refillDays(ds);save();R();toast('Переставлено',{l:'Скасувати',f:doUndo})}});
  else toast('Пару додано')}
@@ -1079,6 +1078,7 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  <label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
  <div class="hint">Автоматично більше не поставить; більше можна лише вручну.</div>
  <button class="sec wide" onclick="openSh({t:'types'})">🗂 Види нарядів</button>
+ <div class="card" style="margin-top:8px">${confBox()}</div>
  <div class="st">Резервна копія</div>
  <div class="hint">${MODE==='cloud'?'Дані зберігаються в спільній базі. Файл-копія — на випадок, якщо щось зіпсують.':'Усі дані зберігаються лише на цьому пристрої. Регулярно робіть копію, щоб не втратити їх або щоб перенести на інший телефон.'}</div>
  <div class="row2"><button class="sec" onclick="exp()">⬇ Зберегти файл</button><button class="sec" onclick="$('imf').click()">⬆ Відновити з файлу</button></div>
