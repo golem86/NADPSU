@@ -437,7 +437,7 @@ function goffDel(id){if(!canEdit())return;snap();S.set.goff=(S.set.goff||[]).fil
 function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!RNG.ts)RNG.ts=[L[0].id];RNG.ts=RNG.ts.filter(id=>L.some(t=>t.id===id));if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
  if(FOLD.rng)return foldH('rng','Наряд на кілька днів','показати');
  return foldH('rng','Наряд на кілька днів','сховати')+`
- <div class="hint" style="margin:4px 0 0">Наряди (можна кілька):</div><div class="wd" style="margin-top:6px">${L.map(t=>`<button class="${RNG.ts.includes(t.id)?'on':''}" onclick="rngTg('${t.id}')">${esc(rangeName(t))}</button>`).join('')}</div>
+ <div class="hint" style="margin:4px 0 0">Наряди (можна кілька):</div><div class="chips">${L.map(t=>`<button class="${RNG.ts.includes(t.id)?'on':''}" onclick="rngTg('${t.id}')" aria-pressed="${RNG.ts.includes(t.id)}">${RNG.ts.includes(t.id)?'✓ ':''}${esc(rangeName(t))}</button>`).join('')}</div>
  <div class="row2"><input type="date" value="${RNG.a}" onchange="RNG.a=this.value;if(RNG.b<RNG.a){RNG.b=RNG.a;R()}" aria-label="З якого числа"><input type="date" value="${RNG.b}" min="${RNG.a}" onchange="RNG.b=this.value" aria-label="По яке число"></div>
  <div class="row2"><button class="sec sm" onclick="rangeSet(true)">Поставити</button><button class="sec sm" onclick="rangeSet(false)">Прибрати</button></div>
  <div class="hint">Наряд з’явиться в кожен день із першої дати по другу включно, і в нього одразу підберуться люди. «Прибрати» — забирає його з цих днів (поставлені вручну 📌 теж).</div>`}
