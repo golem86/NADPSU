@@ -653,7 +653,7 @@ function optsFor(d,x,st,key,i,cands,v,T){const dn=dnum(d),w=we(d),max=S.set.max,
  const ok=[],meh=[],no=[];
  cands.forEach(p=>{if(p.id===v)return;const a=st[p.id],why=[];
   if(others.has(p.id)){no.push([p,'вже стоїть у цей день',1]);return}
-  const o=offOn(p,d);if(o){no.push([p,'недоступний'+(o.note?': '+o.note:'')]);return}
+  const o=offOn(p,d);if(o){no.push([p,o.hold?'не заступає безстроково'+(o.note?' ('+o.note+')':''):(o.note||'відсутній')+' '+(o.from===o.to?fd(o.from):(o.from?fd(o.from)+'–':'до ')+fd(o.to))]);return}
   const cf=cm[p.id]&&[...cm[p.id]].filter(id=>others.has(id));if(cf&&cf.length)why.push('конфлікт з '+cf.map(nm).join(', '));
   if(gap(a,dn)===1)why.push('наряд поруч');
   if(a.mo>=max)why.push('ліміт на місяць');
