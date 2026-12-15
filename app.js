@@ -349,7 +349,7 @@ let ODAY='';
 /* перескласти графік за довільний період (можна через кілька місяців) */
 let REG={a:'',b:''};
 function regBox(){const T=today();if(!REG.a||REG.a<T)REG.a=addD(T,1);if(!REG.b||REG.b<REG.a)REG.b=addD(REG.a,6);
- if(!FOLD.reg)return`<button class="sec sm" style="width:100%;margin-top:8px" onclick="foldTg('reg')">📅 Перескласти за інший період…</button>`;
+ if(!FOLD.reg)return`<button class="sec" style="width:100%;margin-top:8px;border:1.5px solid var(--ac);color:var(--ac);font-weight:700" onclick="foldTg('reg')">📅 Перескласти за інший період</button>`;
  return`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)"><button class="foldh" onclick="foldTg('reg')" aria-expanded="true"><span class="st" style="margin:0">Перескласти за період</span><span class="mu" style="font-size:13px">сховати ▾</span></button>
  <div class="row2"><input type="date" value="${REG.a}" min="${T}" onchange="REG.a=this.value;if(REG.b<REG.a){REG.b=REG.a;R()}" aria-label="З якого числа"><input type="date" value="${REG.b}" min="${REG.a}" onchange="REG.b=this.value" aria-label="По яке число"></div>
  <button class="pri" style="width:100%" onclick="genRange()">Перескласти з ${fdl(REG.a)} по ${fdl(REG.b)}</button>
