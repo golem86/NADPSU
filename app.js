@@ -589,7 +589,7 @@ function hideToast(){$('toast').classList.remove('show');TA=null}
 function ask(k){if(CF===k){CF='';return true}CF=k;R();return false}
 function T_(t){tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday()}
 let skipPop=false;
-function openSh(o){const was=!!SH;if(o&&o.t==='set'&&!(SH&&SH.t==='set'))ADDO=false;SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
+function openSh(o){const was=!!SH;if(o&&o.t==='set'&&!(SH&&SH.t==='set'))ADDO=false;if(o&&o.t==='types'&&!(SH&&SH.t==='types'))TOPEN.clear();SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
 function closeSh(){if(!SH)return;SH=null;CF='';if(history.state&&history.state.sh){skipPop=true;history.back()}R()}
 addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}if(SH){SH=null;CF='';R()}});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSh()});
@@ -874,8 +874,9 @@ function sheetTypes(){if(!canEdit())return null;
  const pairDK=dkOf;
  const inPair=T=>isDK(T)&&S.types.some(t=>isCH(t)&&t.id===T.pair);
  const VS0=S.types.find(isVS);
+ const th=(k,title)=>`<button class="tth" onclick="ttg('${k}')" aria-expanded="${TOPEN.has(k)}"><b>${title}</b><span class="mu">${TOPEN.has(k)?'▾':'▸'}</span></button>`;
  S.types.forEach((T,i)=>{if(isVS(T)){if(T!==VS0)return;let sub=null;
-   h+=`<div class="tcard"><div class="tt"><b>Вартова служба</b></div><div class="hint">Усі ці наряди ставляться лише вручну (у вікні дня) і рахуються в обліку.</div>`;
+   h+=`<div class="tcard"><div class="tt">${th('vs','Вартова служба')}</div>`;if(!TOPEN.has('vs')){h+='</div>';return}h+=`<div class="hint">Усі ці наряди ставляться лише вручну (у вікні дня) і рахуються в обліку.</div>`;
    S.types.filter(isVS).forEach(V=>{if(V.sub!==sub){sub=V.sub;h+=`<div class="st" style="margin-top:12px">${esc(sub||'')}</div>`}
     h+=`<label class="fld"><span>Назва</span><input type="text" value="${esc(V.name)}" onchange="setT('${V.id}','name',this.value)"></label>
     <label class="fld"><span>Скорочення</span><input type="text" maxlength="6" value="${esc(V.short)}" onchange="setT('${V.id}','short',this.value)"></label>
@@ -884,18 +885,20 @@ function sheetTypes(){if(!canEdit())return null;
    if(!S.types.some(t=>isVS(t)&&t.fix))h+=`<button class="sec wide dng" onclick="delVS()">${CF==='dtvs'?'Точно видалити? Вартова служба зникне з майбутніх днів':'Видалити вартову службу'}</button>`;h+=`</div>`;return}
   if(inPair(T))return;const D=isCH(T)?pairDK(T):null;
   if(D){const nm2=csN(T);
-   h+=`<div class="tcard"><div class="tt"><b>${nm2}</b><button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>
+   h+=`<div class="tcard"><div class="tt">${th(T.id,nm2)}<button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>`;
+   if(!TOPEN.has(T.id)){h+='</div>';return}h+=`
 
    <div class="st" style="margin-top:4px">Черговий курсу (${esc(T.short)})</div>${tBody(T)}
    <div class="st" style="margin-top:14px">Днювальні (${esc(D.short)})</div>${tBody(D)}
    ${T.fix||D.fix?'':`<button class="sec wide dng" onclick="delCS('${T.id}','${D.id}')">${CF==='dt'+T.id?'Точно видалити? ЧК і ДК зникнуть з майбутніх днів':'Видалити чергову службу'}</button>`}</div>`;return}
-  h+=`<div class="tcard"><div class="tt"><b>${esc(T.name)}</b><button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>
-${tBody(T)}
+  h+=`<div class="tcard"><div class="tt">${th(T.id,esc(T.name))}<button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>`;
+  if(!TOPEN.has(T.id)){h+='</div>';return}h+=`${tBody(T)}
   ${T.fix?'':`<button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button>`}</div>`;});
  if(!VS0)h+=`<button class="sec wide" onclick="vsCreate()">＋ Додати вартову службу</button>`;
  h+=`<button class="pri" onclick="addT()">＋ Додати вид наряду</button>
  <div class="hint">Зміни застосуються, коли ви натиснете «Перескласти графік» (або «Підібрати» в окремому дні). Для одного конкретного дня наряд можна додати чи прибрати у вікні цього дня.</div>`;
  return h}
+const TOPEN=new Set();function ttg(k){TOPEN.has(k)?TOPEN.delete(k):TOPEN.add(k);R()}
 function setT(id,f,v){const T=TY(id);if(!T)return;
  if(f==='name'){v=v.trim();if(!v)return R();T.name=v}
  else if(f==='short'){v=v.trim();if(!v)return R();T.short=v.slice(0,6)}
@@ -921,7 +924,7 @@ function setTCat(id,k,on){const T=TY(id);if(!T)return;const c=T.cats.filter(z=>z
  if(!c.length){toast('Має бути хоча б одна категорія');return R()}T.cats=CATS.filter(z=>c.includes(z));normType(T);save();R()}
 function setTWd(id,n){const T=TY(id);if(!T)return;T.wd=T.wd.includes(n)?T.wd.filter(z=>z!==n):[...T.wd,n].sort();save();R()}
 function moveT(i,s){const j=i+s;if(j<0||j>=S.types.length)return;const a=S.types;[a[i],a[j]]=[a[j],a[i]];a.forEach((t,k)=>t.o=k);save();R()}
-function addT(){S.types.push(normType({id:uid('t'),name:'Новий наряд',short:'НН',slots:1,cats:['m','f'],comp:'',same:false,cnt:true,wd:[],o:S.types.length},S.types.length));save();R();toast('Новий наряд сам не ставиться — додайте його на потрібні дні: «Наряд на кілька днів» або у вікні дня');
+function addT(){const nid=uid('t');TOPEN.add(nid);S.types.push(normType({id:nid,name:'Новий наряд',short:'НН',slots:1,cats:['m','f'],comp:'',same:false,cnt:true,wd:[],o:S.types.length},S.types.length));save();R();toast('Новий наряд сам не ставиться — додайте його на потрібні дні: «Наряд на кілька днів» або у вікні дня');
  setTimeout(()=>{const b=$('sb');if(b)b.scrollTop=b.scrollHeight},30)}
 /* копія наряду: ті самі люди допущені, ті самі «старші», ті самі правила; ставиться лише в ті дні, куди його додати («＋ Додати» у дні) */
 function copyT(id){const T=TY(id);if(!T)return;snap();let k=2;while(S.types.some(t=>t.name===T.name+' '+k||t.short===(T.short+k).slice(0,6)))k++;
