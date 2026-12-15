@@ -416,8 +416,9 @@ function rngTg(id){RNG.ts=RNG.ts.includes(id)?RNG.ts.filter(x=>x!==id):[...RNG.t
 /* групи, що не заступають: яка група, в який наряд, з якого по яке число */
 let GNF={g:[],t:'',a:'',b:''};
 /* згортання карток «Наряд на кілька днів» і «Групи, що не заступають» (запам'ятовується на пристрої) */
-let FOLD={};try{FOLD=JSON.parse(localStorage.getItem('nar_fold')||'{}')||{}}catch(e){}
-function foldTg(k){FOLD[k]=!FOLD[k];try{localStorage.setItem('nar_fold',JSON.stringify(FOLD))}catch(e){}R()}
+/* при кожному відкритті сайту всі розділи згорнуті (rng/gno: true = згорнуто; решта: true = розгорнуто) */
+let FOLD={rng:true,gno:true};try{localStorage.removeItem('nar_fold')}catch(e){}
+function foldTg(k){FOLD[k]=!FOLD[k];R()}
 const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-expanded="${!FOLD[k]}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${note||''} ${FOLD[k]?'▸':'▾'}</span></button>`;
 /* додаткові вихідні (свята): у ці дні наряди розподіляються як у суботу/неділю */
 let HOL={a:'',b:'',n:''};
