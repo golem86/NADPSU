@@ -610,7 +610,7 @@ function R(){
  rc.textContent=MODE==='cloud'&&ready?(navigator.onLine?(ed?'редактор':'перегляд'):'офлайн'):'';
  rc.className='rolec'+(navigator.onLine?'':' off');
  document.querySelector('.tabs').hidden=!ready||!ed;
- $('t_p').hidden=!ed;
+ $('t_p').hidden=!ed;$('t_t').hidden=!ed;
  const app=$('app');
  app.className=ed?'':'ro';
  app.innerHTML=!ready?Boot():CEMPTY&&MODE==='cloud'?Empty():tab==='g'?G():tab==='p'?Pp():tab==='t'?St():Ss();
@@ -699,7 +699,7 @@ function todayBox(){const T=today(),N=addD(T,1),ix=index();
  const one=(d,l)=>`<div class="tdl">${l} · ${fdl(d)}, ${WD[dow(d)]}</div>`+dayCard(d,S.days[d],S.days[d]?issues(d,S.days[d],ix):[],T,{noid:1,nodim:1});
  return `<div class="card tdb">${one(T,'Сьогодні')}${one(N,'Завтра')}</div>`}
 function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
- let h=monthNav()+meCard()+(active().length&&!(MINE&&!ed&&ME)?todayBox():'');
+ let h=monthNav()+meCard()+(ed&&active().length?todayBox():'');
  if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="openSh({t:'set'})" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
  const gd=genDays(M),gen0=gd.some(d=>S.days[d]&&allIds(S.days[d]).length)||monthDaysFrom(M).some(d=>S.days[d]&&allIds(S.days[d]).length);
  let full=0,prob=0,emp=0;const cards=[];
