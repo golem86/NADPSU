@@ -673,7 +673,7 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   +`<button class="sec sm" style="width:100%;margin-top:8px" onclick="openSh({t:'gm'})">⋯ Ще</button></div>`
   +(()=>{const b=rangeBox();return b?`<div class="card">${b}</div>`:''})()
   +(()=>{const b=goffBox();return b?`<div class="card">${b}</div>`:''})()
-  +(canEdit()?`<div class="card"><button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Хто в які наряди</span><span class="mu" style="font-size:13px">відкрити ▸</span></button></div>`:'')
+  +(canEdit()?`<div class="card"><button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button></div>`:'')
   +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
  return h+cards.join('')}
 
