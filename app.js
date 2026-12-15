@@ -344,21 +344,22 @@ let ODAY='';
 const rangeTypes=()=>S.types.filter(T=>!T.wd.length);
 let RNG={t:'',a:'',b:''};
 /* групи, що не заступають: яка група, в який наряд, з якого по яке число */
-let GNF={g:'',t:'',a:'',b:''};
+let GNF={g:[],t:'',a:'',b:''};
 function goffBox(){const G=groups().filter(Boolean);if(!G.length)return'';const T=today(),L=S.set.goff||[],tl=S.types.filter(t=>baseT(t)===t);
- if(!G.includes(GNF.g))GNF.g=G[0];if(!GNF.a)GNF.a=T;if(!GNF.b)GNF.b=GNF.a;const fd=d=>d?fdl(d)+' '+d.slice(0,4):'';
+ if(!Array.isArray(GNF.g))GNF.g=[];GNF.g=GNF.g.filter(g=>G.includes(g));if(!GNF.a)GNF.a=T;if(!GNF.b)GNF.b=GNF.a;const fd=d=>d?fdl(d)+' '+d.slice(0,4):'';
  const rows=L.slice().sort((x,y)=>(x.a||'').localeCompare(y.a||'')).map(r=>{const t=r.t?TY(r.t):null,old=r.b&&r.b<T;
   return`<div class="cf"${old?' style="opacity:.55"':''}><span>Група <b>${esc(r.g)}</b> не заступає ${t?`у <b>${esc(t.short)}</b>`:'<b>в усі наряди</b>'} · ${r.a||r.b?`${r.a?'з '+fd(r.a):''}${r.b?' по '+fd(r.b):''}`:'безстроково'}${old?' (минуло)':''}</span><button class="sec sm" onclick="goffDel('${r.id}')" aria-label="Видалити">✕</button></div>`}).join('');
  return`<div class="st" style="margin-top:0">Групи, що не заступають</div>
  ${rows||'<div class="hint">Зараз усі групи заступають.</div>'}
- <div class="wd" style="margin-top:8px">${G.map(g=>`<button class="${GNF.g===g?'on':''}" onclick="GNF.g='${esc(g)}';R()">${esc(g)}</button>`).join('')}</div>
+ <div class="wd" style="margin-top:8px">${G.map(g=>`<button class="${GNF.g.includes(g)?'on':''}" onclick="goffTg('${esc(g)}')">${esc(g)}</button>`).join('')}</div>
  <div class="frow"><label>Наряд</label><select onchange="GNF.t=this.value"><option value="">Усі наряди</option>${tl.map(t=>`<option value="${t.id}"${t.id===GNF.t?' selected':''}>${esc(t.name)} (${esc(t.short)})</option>`).join('')}</select></div>
  <div class="row2"><input type="date" value="${GNF.a}" onchange="GNF.a=this.value;if(GNF.b<GNF.a){GNF.b=GNF.a;R()}" aria-label="З якого числа"><input type="date" value="${GNF.b}" min="${GNF.a}" onchange="GNF.b=this.value" aria-label="По яке число"></div>
- <button class="sec sm" style="width:100%" onclick="goffAdd()">＋ Група ${esc(GNF.g)} не заступає</button>
+ <button class="sec sm" style="width:100%" onclick="goffAdd()"${GNF.g.length?'':' disabled'}>${GNF.g.length?`＋ ${GNF.g.length>1?'Групи':'Група'} ${GNF.g.map(esc).join(', ')} не ${GNF.g.length>1?'заступають':'заступає'}`:'Оберіть одну або кілька груп'}</button>
  <div class="hint">У цей період люди обраної групи не ставитимуться в цей наряд (ЧК2 і ДК2 — разом із ЧК і ДК). Уже складений графік не змінюється — натисніть «Перескласти графік».</div>`}
-function goffAdd(){if(!canEdit())return;const{g,t,a,b}=GNF;if(!g)return toast('Оберіть групу');if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
- snap();S.set.goff=(S.set.goff||[]).concat({id:uid('g'),g,t,a,b});save();R();const T=t?TY(t):null;
- toast(`Група ${g} не заступає ${T?'в '+T.short:'в усі наряди'} з ${fdl(a)} по ${fdl(b)}`,{l:'Скасувати',f:doUndo})}
+function goffTg(g){GNF.g=GNF.g.includes(g)?GNF.g.filter(x=>x!==g):[...GNF.g,g];R()}
+function goffAdd(){if(!canEdit())return;const{g,t,a,b}=GNF;if(!g.length)return toast('Оберіть групу');if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
+ snap();S.set.goff=(S.set.goff||[]).concat(g.map(x=>({id:uid('g'),g:x,t,a,b})));GNF.g=[];save();R();const T=t?TY(t):null;
+ toast(`${g.length>1?'Групи':'Група'} ${g.join(', ')} не ${g.length>1?'заступають':'заступає'} ${T?'в '+T.short:'в усі наряди'} з ${fdl(a)} по ${fdl(b)}`,{l:'Скасувати',f:doUndo})}
 function goffDel(id){if(!canEdit())return;snap();S.set.goff=(S.set.goff||[]).filter(r=>r.id!==id);save();R()}
 function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!L.some(t=>t.id===RNG.t))RNG.t=L[0].id;if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
  return`<div class="st" style="margin-top:0">Наряд на кілька днів</div>
