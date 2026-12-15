@@ -383,7 +383,10 @@ function pkOpen(ev,sid,lab){const sel=$(sid);if(!sel)return;ev.preventDefault();
   $('pkl').innerHTML=h||'<div class="hint" style="padding:10px">Нікого не знайдено</div>'};
  $('pkl').addEventListener('click',e=>{const b=e.target.closest('.pki');if(!b||b.disabled)return;const v=b.dataset.v;pkClose();if(v!==sel.value){sel.value=v;sel.dispatchEvent(new Event('change'))}});
  $('pkq').addEventListener('input',draw);$('pkq').addEventListener('keydown',e=>{if(e.key==='Escape')pkClose();if(e.key==='Enter'){const b=$('pkl').querySelector('.pki:not([disabled])'+(($('pkq').value||'').trim()?'':':not(.x)'));if(b&&($('pkq').value||'').trim())b.click()}});
- draw();setTimeout(()=>$('pkq').focus(),30)}
+ draw();pkFit();setTimeout(()=>$('pkq').focus(),30)}
+/* вікно вибору тримається у видимій частині екрана — над клавіатурою телефона */
+function pkFit(){const o=$('pk'),v=window.visualViewport;if(!o||!v)return;o.style.top=v.offsetTop+'px';o.style.height=v.height+'px';o.style.bottom='auto'}
+if(window.visualViewport){visualViewport.addEventListener('resize',pkFit);visualViewport.addEventListener('scroll',pkFit)}
 function pkClose(){const o=$('pk');if(o)o.remove()}
 /* замінити одну людину в наряді іншою (за тими самими правилами); інші місця не змінюються */
 function reOne(d,tid,i){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;const sl=slotOf(x,T),old=sl.ids[i];if(!old)return;snap();
