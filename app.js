@@ -605,7 +605,6 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   +(()=>{const b=rangeBox();return b?`<div class="card">${b}</div>`:''})()
   +(()=>{const b=goffBox();return b?`<div class="card">${b}</div>`:''})()
   +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
- else h+=`<div class="row2" style="margin-bottom:6px"><button class="sec sm" onclick="copyM()">📋 Копіювати</button><button class="sec sm" onclick="printM()">🖨 Друк</button></div>`;
  return h+cards.join('')}
 
 /* --- вікно дня --- */
