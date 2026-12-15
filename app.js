@@ -690,7 +690,7 @@ function icsFor(pid){const T=today(),L=Object.keys(S.days).filter(d=>d>=T&&allId
 function icsMe(pid){pid=pid||ME;const r=icsFor(pid);if(!r.n)return toast('Найближчих нарядів немає');
  const b=new Blob([r.t],{type:'text/calendar'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='naryady.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
  toast(`Файл із ${r.n} ${pl(r.n,'нарядом','нарядами','нарядами')} збережено — відкрийте його, щоб додати в календар`)}
-function setMe(v){ME=v;localStorage.setItem(LS_ME,v);R();if(!v)setTimeout(()=>$('mes')&&$('mes').focus(),50)}
+function setMe(v){ME=v;localStorage.setItem(LS_ME,v);R();if(!v)setTimeout(()=>{const e=$('mes');if(e){scrollTo(0,0);e.focus()}},50)}
 function meItems(q){q=q.trim().toLowerCase();const L=active().filter(p=>!q||p.name.toLowerCase().includes(q)).sort(byName);
  if(!q)return `<div class="hint" style="margin:0">Почніть вводити прізвище — з'явиться список.</div>`;
  return L.length?L.slice(0,12).map(p=>`<button class="sec" style="text-align:left" onclick="setMe('${p.id}')">${esc(p.name)} <span class="mu">${esc(p.g||'')}</span></button>`).join(''):`<div class="hint" style="margin:0">Нікого не знайдено.</div>`}
@@ -1185,7 +1185,6 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  let h=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`
  +(ed?addForm():'')+`
  <div class="st">Тема</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
- if(ready&&!ed&&active().length){const me=S.people.find(p=>p.id===ME);h+=`<div class="st">Хто я</div>${me?`<div class="mesel"><b>${esc(me.name)}</b><span class="mu">${esc(me.g||'')}</span><button class="sec sm" onclick="setMe('')">Змінити</button></div>`:`<input id="mes" type="search" placeholder="🔍 Введіть прізвище" autocomplete="off" oninput="meList()" style="width:100%"><div class="menu" id="mel" style="margin-top:6px">${meItems('')}</div>`}<div class="hint">Ваші наряди підсвічуватимуться в графіку. Зберігається лише на цьому пристрої.</div>`}
  if(ed){h+=`<div class="st">Правила складання</div>
  <label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
  <div class="hint">Автоматично більше не поставить; більше можна лише вручну.</div>
