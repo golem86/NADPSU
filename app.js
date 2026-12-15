@@ -875,8 +875,7 @@ function sheetGM(){const[y,m]=MONTH.split('-').map(Number),fut=monthDaysFrom(MON
  return `<div class="shh"><div class="sht">${MN[m-1]} ${y}</div>${xBtn}</div><div class="menu">
  <button class="sec" onclick="closeSh();copyM()">📋 Копіювати графік текстом<small>Щоб вставити в месенджер</small></button>
  <button class="sec" onclick="closeSh();printM()">🖨 Друк / зберегти в PDF</button>
- ${fut?`<button class="sec" onclick="unpinAll()">Відкріпити всі ручні правки<small>Наступне «Перескласти» змінить усі дні з сьогодні</small></button>
- <button class="sec dng" onclick="clearMonth()">${CF==='cm'?'Точно очистити? Натисніть ще раз':'Очистити графік місяця'}<small>Видалить усі наряди з сьогодні до кінця місяця</small></button>`:''}</div>`}
+ ${fut?` <button class="sec dng" onclick="clearMonth()">${CF==='cm'?'Точно очистити? Натисніть ще раз':'Очистити графік місяця'}<small>Видалить усі наряди з сьогодні до кінця місяця</small></button>`:''}</div>`}
 function unpinAll(){snap();monthDaysFrom(MONTH).forEach(d=>{const x=S.days[d];if(!x)return;for(const k in x.s)x.s[k].pin=x.s[k].pin.map(()=>false);x.ex.forEach(e=>e.pin=e.pin.map(()=>false))});save();closeSh();toast('Ручні правки відкріплено',{l:'Скасувати',f:doUndo})}
 function clearMonth(){if(!ask('cm'))return;snap();monthDaysFrom(MONTH).forEach(d=>delete S.days[d]);save();closeSh();toast('Графік очищено',{l:'Скасувати',f:doUndo})}
 const pn=id=>{if(!id)return '—';const p=PP(id);return p?RS[p.r]+' '+p.name:'?'};
@@ -887,11 +886,17 @@ function monthText(){const M=MONTH;let s=`Графік нарядів — ${MN[+
 function copyM(){const s=monthText();
  const fb=()=>{const ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();toast(ok?'Графік скопійовано':'Не вдалося скопіювати')};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(()=>toast('Графік скопійовано — вставте в месенджер'),fb);else fb()}
-function printM(){const M=MONTH;
- let h=`<h2>Графік нарядів — ${MN[+M.slice(5)-1]} ${M.slice(0,4)}</h2><table><tr><th>Дата</th>${S.types.map(T=>`<th>${esc(T.short)}</th>`).join('')}<th>Додатково</th></tr>`;
- for(let k=1;k<=dim(M);k++){const d=M+'-'+pad(k),x=S.days[d]||ND();
-  h+=`<tr${we(d)?' class="we"':''}><td>${fd(d)} ${WD[dow(d)]}</td>${S.types.map(T=>`<td>${isOn(T,d,x)?(x.s[T.id]?x.s[T.id].ids:Array(T.slots).fill('')).map(i=>esc(pn(i))).join('<br>'):''}</td>`).join('')}<td>${x.ex.map(e=>esc(e.n)+': '+e.ids.map(i=>esc(pn(i))).join(', ')).join('<br>')}</td></tr>`}
- $('pr').innerHTML=h+'</table>';setTimeout(()=>window.print(),50)}
+function printM(){const M=MONTH,N=dim(M),DS=[];for(let k=1;k<=N;k++)DS.push(M+'-'+pad(k));
+ const X=d=>S.days[d]||ND(),ids=(x,T)=>x.s[T.id]?x.s[T.id].ids.filter(Boolean):[];
+ /* лише ті наряди, що є в цьому місяці; вартова служба — однією колонкою */
+ const cols=S.types.filter(T=>!isVS(T)&&DS.some(d=>ids(X(d),T).length));const VS=S.types.filter(isVS),vsOn=DS.some(d=>VS.some(T=>ids(X(d),T).length)),exOn=DS.some(d=>X(d).ex.some(e=>e.ids.some(Boolean)));
+ const nm=i=>{const p=PP(i);return p?esc(p.name):'?'},cell=L=>L.map(nm).join('<br>');
+ let h=`<h2>Графік нарядів — ${MN[+M.slice(5)-1]} ${M.slice(0,4)}</h2><table><thead><tr><th class="dt">Дата</th>${cols.map(T=>`<th>${esc(T.short)}</th>`).join('')}${vsOn?'<th>Вартова служба</th>':''}${exOn?'<th>Додатково</th>':''}</tr></thead><tbody>`;
+ DS.forEach(d=>{const x=X(d);
+  h+=`<tr${we(d)?' class="we"':''}><td class="dt"><b>${+d.slice(8)}</b> ${WD[dow(d)]}</td>${cols.map(T=>`<td>${cell(ids(x,T))}</td>`).join('')}`
+   +(vsOn?`<td>${VS.filter(T=>ids(x,T).length).map(T=>`<i>${esc(T.short)}:</i> ${ids(x,T).map(nm).join(', ')}`).join('<br>')}</td>`:'')
+   +(exOn?`<td>${x.ex.filter(e=>e.ids.some(Boolean)).map(e=>`<i>${esc(e.n)}:</i> ${e.ids.filter(Boolean).map(nm).join(', ')}`).join('<br>')}</td>`:'')+'</tr>'});
+ $('pr').innerHTML=h+'</tbody></table>';setTimeout(()=>window.print(),50)}
 
 /* ---------- вкладка «Люди» ---------- */
 const rkOpts=sel=>Object.keys(RN).map(r=>`<option value="${r}"${sel===r?' selected':''}>${RN[r]}</option>`).join('');
