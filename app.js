@@ -350,9 +350,9 @@ let ODAY='';
 let REG={a:'',b:''};
 function regBox(){const T=today();if(!REG.a||REG.a<T)REG.a=addD(T,1);if(!REG.b||REG.b<REG.a)REG.b=addD(REG.a,6);
  if(!FOLD.reg)return`<button class="sec sm" style="width:100%;margin-top:8px" onclick="foldTg('reg')">📅 Перескласти за інший період…</button>`;
- return`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">${foldH('reg','Перескласти за період','сховати')}
+ return`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)"><button class="foldh" onclick="foldTg('reg')" aria-expanded="true"><span class="st" style="margin:0">Перескласти за період</span><span class="mu" style="font-size:13px">сховати ▾</span></button>
  <div class="row2"><input type="date" value="${REG.a}" min="${T}" onchange="REG.a=this.value;if(REG.b<REG.a){REG.b=REG.a;R()}" aria-label="З якого числа"><input type="date" value="${REG.b}" min="${REG.a}" onchange="REG.b=this.value" aria-label="По яке число"></div>
- <button class="sec" style="width:100%" onclick="genRange()">Перескласти з ${fdl(REG.a)} по ${fdl(REG.b)}</button>
+ <button class="pri" style="width:100%" onclick="genRange()">Перескласти з ${fdl(REG.a)} по ${fdl(REG.b)}</button>
  <div class="hint">Поставлене вручну (📌) не зміниться. Минулі дні й сьогоднішній наряд не чіпає.</div></div>`}
 function genRange(){if(!canEdit())return;const T=today(),a=REG.a,b=REG.b;if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
  if(dnum(b)-dnum(a)>366)return toast('Не більше року за раз');if(!active().length||!S.types.length)return toast('Немає людей або видів нарядів');
