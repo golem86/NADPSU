@@ -345,11 +345,17 @@ const rangeTypes=()=>S.types.filter(T=>!T.wd.length);
 let RNG={t:'',a:'',b:''};
 /* групи, що не заступають: яка група, в який наряд, з якого по яке число */
 let GNF={g:[],t:'',a:'',b:''};
+/* згортання карток «Наряд на кілька днів» і «Групи, що не заступають» (запам'ятовується на пристрої) */
+let FOLD={};try{FOLD=JSON.parse(localStorage.getItem('nar_fold')||'{}')||{}}catch(e){}
+function foldTg(k){FOLD[k]=!FOLD[k];try{localStorage.setItem('nar_fold',JSON.stringify(FOLD))}catch(e){}R()}
+const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-expanded="${!FOLD[k]}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${note||''} ${FOLD[k]?'▸':'▾'}</span></button>`;
 function goffBox(){const G=groups().filter(Boolean);if(!G.length)return'';const T=today(),L=S.set.goff||[],tl=S.types.filter(t=>baseT(t)===t);
  if(!Array.isArray(GNF.g))GNF.g=[];GNF.g=GNF.g.filter(g=>G.includes(g));if(!GNF.a)GNF.a=T;if(!GNF.b)GNF.b=GNF.a;const fd=d=>d?fdl(d)+' '+d.slice(0,4):'';
  const rows=L.slice().sort((x,y)=>(x.a||'').localeCompare(y.a||'')).map(r=>{const t=r.t?TY(r.t):null,old=r.b&&r.b<T;
   return`<div class="cf"${old?' style="opacity:.55"':''}><span>Група <b>${esc(r.g)}</b> не заступає ${t?`у <b>${esc(t.short)}</b>`:'<b>в усі наряди</b>'} · ${r.a||r.b?`${r.a?'з '+fd(r.a):''}${r.b?' по '+fd(r.b):''}`:'безстроково'}${old?' (минуло)':''}</span><button class="sec sm" onclick="goffDel('${r.id}')" aria-label="Видалити">✕</button></div>`}).join('');
- return`<div class="st" style="margin-top:0">Групи, що не заступають</div>
+ const act=L.filter(r=>!r.b||r.b>=T).length,nt=act?act+' '+pl(act,'правило','правила','правил'):'';
+ if(FOLD.gno)return foldH('gno','Групи, що не заступають',(nt?nt+' · ':'')+'показати');
+ return foldH('gno','Групи, що не заступають','сховати')+`
  ${rows||'<div class="hint">Зараз усі групи заступають.</div>'}
  <div class="wd" style="margin-top:8px">${G.map(g=>`<button class="${GNF.g.includes(g)?'on':''}" onclick="goffTg('${esc(g)}')">${esc(g)}</button>`).join('')}</div>
  <div class="frow"><label>Наряд</label><select onchange="GNF.t=this.value"><option value="">Усі наряди</option>${tl.map(t=>`<option value="${t.id}"${t.id===GNF.t?' selected':''}>${esc(t.name)} (${esc(t.short)})</option>`).join('')}</select></div>
@@ -362,7 +368,8 @@ function goffAdd(){if(!canEdit())return;const{g,t,a,b}=GNF;if(!g.length)return t
  toast(`${g.length>1?'Групи':'Група'} ${g.join(', ')} не ${g.length>1?'заступають':'заступає'} ${T?'в '+T.short:'в усі наряди'} з ${fdl(a)} по ${fdl(b)}`,{l:'Скасувати',f:doUndo})}
 function goffDel(id){if(!canEdit())return;snap();S.set.goff=(S.set.goff||[]).filter(r=>r.id!==id);save();R()}
 function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!L.some(t=>t.id===RNG.t))RNG.t=L[0].id;if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
- return`<div class="st" style="margin-top:0">Наряд на кілька днів</div>
+ if(FOLD.rng)return foldH('rng','Наряд на кілька днів','показати');
+ return foldH('rng','Наряд на кілька днів','сховати')+`
  <div class="frow"><label>Наряд</label><select onchange="RNG.t=this.value">${L.map(t=>`<option value="${t.id}"${t.id===RNG.t?' selected':''}>${esc(t.name)} (${esc(t.short)})</option>`).join('')}</select></div>
  <div class="row2"><input type="date" value="${RNG.a}" onchange="RNG.a=this.value;if(RNG.b<RNG.a){RNG.b=RNG.a;R()}" aria-label="З якого числа"><input type="date" value="${RNG.b}" min="${RNG.a}" onchange="RNG.b=this.value" aria-label="По яке число"></div>
  <div class="row2"><button class="sec sm" onclick="rangeSet(true)">＋ Поставити</button><button class="sec sm" onclick="rangeSet(false)">Прибрати</button></div>
