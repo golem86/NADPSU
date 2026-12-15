@@ -581,7 +581,7 @@ function scrollToday(){setTimeout(()=>{const e=$('d_'+today());if(e)e.scrollInto
 function R(){
  const r=document.documentElement;if(THEME==='auto')r.removeAttribute('data-theme');else r.dataset.theme=THEME;
  const ready=CST==='ready',ed=ROLE==='ed';
- if((ready&&!ed&&!['g','s'].includes(tab))||!['g','p','s'].includes(tab))tab='g';
+ if((ready&&!ed&&!['g','s','t'].includes(tab))||!['g','p','s','t'].includes(tab))tab='g';
  const rc=$('role');navU();
  rc.textContent=MODE==='cloud'&&ready?(navigator.onLine?(ed?'редактор':'перегляд'):'офлайн'):'';
  rc.className='rolec'+(navigator.onLine?'':' off');
