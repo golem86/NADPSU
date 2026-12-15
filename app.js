@@ -896,14 +896,17 @@ let GMR={M:'',a:'',b:''};
 const gmDays=()=>{const r=[];for(let d=GMR.a;d<=GMR.b;d=addD(d,1))r.push(d);return r};
 const gmLbl=()=>GMR.a===GMR.b?fdl(GMR.a):GMR.a.slice(0,7)===GMR.b.slice(0,7)?`${+GMR.a.slice(8)}–${fdl(GMR.b)}`:`${fdl(GMR.a)} – ${fdl(GMR.b)}`;
 function sheetGM(){const[y,m]=MONTH.split('-').map(Number);if(GMR.M!==MONTH)GMR={M:MONTH,a:MONTH+'-01',b:MONTH+'-'+pad(dim(MONTH))};
- const T=today(),fut=GMR.b>=T,lb=gmLbl();
  return `<div class="shh"><div class="sht">${MN[m-1]} ${y}</div>${xBtn}</div>
  <div class="hint" style="margin:0 0 6px">Період:</div>
- <div class="row2"><input type="date" value="${GMR.a}" onchange="if(isDate(this.value)){GMR.a=this.value;if(GMR.b<GMR.a)GMR.b=GMR.a;R()}" aria-label="З якого числа"><input type="date" value="${GMR.b}" min="${GMR.a}" onchange="if(isDate(this.value)&&this.value>=GMR.a){GMR.b=this.value;R()}" aria-label="По яке число"></div>
- <div class="menu" style="margin-top:10px">
- <button class="sec" onclick="closeSh();copyM()">📋 Копіювати графік текстом · ${lb}<small>Щоб вставити в месенджер</small></button>
+ <div class="row2"><input type="date" id="gma" value="${GMR.a}" onchange="gmSet()" aria-label="З якого числа"><input type="date" id="gmb" value="${GMR.b}" onchange="gmSet()" aria-label="По яке число"></div>
+ <div class="menu" id="gmm" style="margin-top:10px">${gmMenu()}</div>`}
+/* дати змінюються без перемальовування поля — можна спокійно вводити двоцифрове число */
+function gmSet(){const a=$('gma').value,b=$('gmb').value;if(!isDate(a)||!isDate(b))return;GMR.a=a;GMR.b=b<a?a:b;CF='';$('gmm').innerHTML=gmMenu()}
+function gmMenu(){const T=today(),lb=gmLbl(),bad=GMR.b<GMR.a,cl=GMR.b>=T&&canEdit();
+ if(bad)return`<div class="hint">Друга дата має бути не раніше за першу.</div>`;
+ return `<button class="sec" onclick="closeSh();copyM()">📋 Копіювати графік текстом · ${lb}<small>Щоб вставити в месенджер</small></button>
  <button class="sec" onclick="closeSh();printM()">🖨 Друк / зберегти в PDF · ${lb}</button>
- ${fut&&canEdit()?` <button class="sec dng" onclick="clearMonth()">${CF==='cm'?'Точно очистити? Натисніть ще раз':'Очистити графік · '+(GMR.a<T?fdl(T)+(T<GMR.b?' – '+fdl(GMR.b):''):lb)}<small>Видалить усі наряди за ці дні${GMR.a<T?' (минулі дні не чіпає)':''}</small></button>`:''}</div>`}
+ ${canEdit()?`<button class="sec dng" onclick="clearMonth()"${cl?'':' disabled'}>${CF==='cm'?'Точно очистити? Натисніть ще раз':'Очистити графік · '+(GMR.a<T&&cl?fdl(T)+(T<GMR.b?' – '+fdl(GMR.b):''):lb)}<small>${cl?'Видалить усі наряди за ці дні'+(GMR.a<T?' (минулі дні не чіпає)':''):'Минулі дні очистити не можна'}</small></button>`:''}`}
 function unpinAll(){snap();monthDaysFrom(MONTH).forEach(d=>{const x=S.days[d];if(!x)return;for(const k in x.s)x.s[k].pin=x.s[k].pin.map(()=>false);x.ex.forEach(e=>e.pin=e.pin.map(()=>false))});save();closeSh();toast('Ручні правки відкріплено',{l:'Скасувати',f:doUndo})}
 function clearMonth(){if(!ask('cm'))return;snap();const T=today();gmDays().filter(d=>d>=T).forEach(d=>delete S.days[d]);save();closeSh();toast('Графік очищено',{l:'Скасувати',f:doUndo})}
 const pn=id=>{if(!id)return '—';const p=PP(id);return p?RS[p.r]+' '+p.name:'?'};
