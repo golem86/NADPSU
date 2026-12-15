@@ -589,8 +589,8 @@ function R(){
  $('t_p').hidden=!ed;
  const app=$('app');
  app.className=ed?'':'ro';
- app.innerHTML=!ready?Boot():CEMPTY&&MODE==='cloud'?Empty():tab==='g'?G():tab==='p'?Pp():Ss();
- ['g','p','s'].forEach(k=>$('t_'+k).classList.toggle('on',tab===k));
+ app.innerHTML=!ready?Boot():CEMPTY&&MODE==='cloud'?Empty():tab==='g'?G():tab==='p'?Pp():tab==='t'?St():Ss();
+ ['g','p','s','t'].forEach(k=>$('t_'+k).classList.toggle('on',tab===k));
  const sh=$('sh');
  if(SH){const old=$('sb'),st=old&&!SHF?old.scrollTop:0;
   const f={d:()=>sheetDay(SH.d),p:()=>sheetP(SH.id),set:sheetSet,gm:sheetGM,types:sheetTypes,conf:sheetConf,hist:sheetHist}[SH.t];
@@ -1058,6 +1058,34 @@ function addConf(){if(!CA||!CB)return toast('Оберіть обох людей'
 function delConf(id){snap();S.conf=S.conf.filter(c=>c.id!==id);save();R()}
 
 /* ---------- вкладка «Облік» ---------- */
+/* ---------- статистика: таблиці по днях місяця (як у паперових відомостях) ---------- */
+let STV='sgt';
+const isSgt=p=>p.r&&p.r!=='sol';
+function stLists(){const A=active(),CH=S.types.find(isCH),CFt=S.types.find(isCF),G0=groups();
+ const L=[['sgt','Сержанти',A.filter(isSgt)],['m','Хлопці',A.filter(p=>p.k==='m'&&!isSgt(p))],['f','Дівчата',A.filter(p=>p.k==='f'&&!isSgt(p))]];
+ if(CH)L.push(['ch','Чергові курсу',A.filter(p=>can(p,CH))]);
+ if(CFt)L.push(['cf','Черговий факультету',A.filter(p=>can(p,CFt)||canPF(p,CFt))]);
+ G0.forEach(g=>L.push(['g:'+g,'Група '+g,A.filter(p=>p.g===g)]));return L}
+function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===STV))STV=L[0][0];
+ const [k,title,P0]=L.find(l=>l[0]===STV);
+ const P=P0.slice().sort((a,b)=>STV==='sgt'?(rnk(b)-rnk(a)||byName(a,b)):((a.g||'').localeCompare(b.g||'')||byName(a,b)));
+ let[y,m]=M.split('-').map(Number);m--;if(m<1){m=12;y--}const PM=y+'-'+pad(m);
+ const tm=stats(M),tp=stats(PM),DS=[];for(let i=1;i<=N;i++)DS.push(M+'-'+pad(i));
+ /* хто в якому наряді кожного дня */
+ const duty={};DS.forEach(d=>{const x=S.days[d];if(!x)return;
+  S.types.forEach(Ty=>{const sl=x.s[Ty.id];if(!sl||!isOn(Ty,d,x))return;sl.ids.forEach((i,j)=>{if(i)(duty[i+'|'+d]=duty[i+'|'+d]||[]).push(isCF(Ty)&&j>0?'ПЧФ':Ty.short)})});
+  x.ex.forEach(e=>e.ids.forEach(i=>{if(i)(duty[i+'|'+d]=duty[i+'|'+d]||[]).push(e.n.slice(0,6))}))});
+ let h=monthNav()+`<div class="chips stc">${L.map(([kk,t])=>`<button class="${kk===STV?'on':''}" onclick="STV='${esc(kk)}';R()">${esc(t)}</button>`).join('')}</div>`;
+ h+=`<div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px"><b style="font-size:16px">${esc(title)}</b><span class="mu" style="font-size:13px">${P.length} ${pl(P.length,'людина','людини','людей')}</span></div>`;
+ if(!P.length)return h+`<div class="hint">Нікого немає.</div></div>`;
+ h+=`<div class="stw"><table class="stt"><thead><tr><th class="s1">Звання</th><th class="s2">ПІБ</th><th title="Минулого місяця">м/м</th>${DS.map(d=>`<th class="${we(d)?'w':''}${d===T?' td':''}">${+d.slice(8)}<small>${WD[dow(d)]}</small></th>`).join('')}<th title="За цей місяць">з/м</th></tr></thead><tbody>`;
+ P.forEach(p=>{h+=`<tr><td class="s1">${RS[p.r]||''}</td><td class="s2"${canEdit()?` onclick="openSh({t:'p',id:'${p.id}'})" style="cursor:pointer"`:''}>${esc(p.name)}${STV.startsWith('g:')?'':` <span class="mu">${esc(p.g||'')}</span>`}</td><td class="n">${tp[p.id]?tp[p.id].mo:0}</td>`;
+  DS.forEach(d=>{const du=duty[p.id+'|'+d],o=offOn(p,d),c=[we(d)?'w':'',d===T?'td':'',du?'on':'',!du&&o?'off':''].join(' ').trim();
+   const tip=du?du.join(', '):o?(o.hold?'не заступає безстроково':(o.note||'відсутній'))+(o.note&&o.hold?' ('+o.note+')':''):'';
+   h+=`<td class="${c}"${tip?` title="${esc(tip)}"`:''}>${du?esc(du.join('+')):o?'—':''}</td>`});
+  h+=`<td class="n"><b>${tm[p.id]?tm[p.id].mo:0}</b></td></tr>`});
+ h+=`</tbody></table></div><div class="stl"><span><i class="on">ДК</i> був у наряді</span><span><i class="off">—</i> не може заступати (натисніть — причина)</span><span><i class="w"></i> вихідні</span><span><b>м/м</b> — нарядів минулого місяця, <b>з/м</b> — за цей місяць</span></div></div>`;
+ return h}
 function Ss(){const t=stats(MONTH),m=+MONTH.slice(5),max=S.set.max,ed=canEdit();
  let h=monthNav()+`<div class="hint">«${MN[m-1]}» — наряди за вибраний місяць (включно із запланованими). «Вих.» — у суботу чи неділю за весь час. Наряди, що «не рахуються», тут не враховано.</div>`;
  for(const g of groups()){const L=active().filter(p=>p.g===g).sort(byName);if(!L.length)continue;
