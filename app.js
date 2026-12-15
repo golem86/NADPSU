@@ -346,6 +346,20 @@ function gn(){
 }
 function refillDays(days){days.forEach(d=>{const x=S.days[d];if(!x)return;clearAuto(x,d);fillDay(x,d,stats(d.slice(0,7)));tidy(d)})}
 let ODAY='';
+/* перескласти графік за довільний період (можна через кілька місяців) */
+let REG={a:'',b:''};
+function regBox(){const T=today();if(!REG.a||REG.a<T)REG.a=addD(T,1);if(!REG.b||REG.b<REG.a)REG.b=addD(REG.a,6);
+ if(!FOLD.reg)return`<button class="sec sm" style="width:100%;margin-top:8px" onclick="foldTg('reg')">📅 Перескласти за інший період…</button>`;
+ return`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">${foldH('reg','Перескласти за період','сховати')}
+ <div class="row2"><input type="date" value="${REG.a}" min="${T}" onchange="REG.a=this.value;if(REG.b<REG.a){REG.b=REG.a;R()}" aria-label="З якого числа"><input type="date" value="${REG.b}" min="${REG.a}" onchange="REG.b=this.value" aria-label="По яке число"></div>
+ <button class="sec" style="width:100%" onclick="genRange()">Перескласти з ${fdl(REG.a)} по ${fdl(REG.b)}</button>
+ <div class="hint">Поставлене вручну (📌) не зміниться. Минулі дні й сьогоднішній наряд не чіпає.</div></div>`}
+function genRange(){if(!canEdit())return;const T=today(),a=REG.a,b=REG.b;if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
+ if(dnum(b)-dnum(a)>366)return toast('Не більше року за раз');if(!active().length||!S.types.length)return toast('Немає людей або видів нарядів');
+ const days=[];for(let d=a;d<=b;d=addD(d,1))if(d>T||(d===T&&!(S.days[d]&&allIds(S.days[d]).length)))days.push(d);if(!days.length)return toast('У цьому періоді немає днів для складання');
+ snap();days.forEach(d=>{if(S.days[d])clearAuto(S.days[d],d)});let emp=0;
+ days.forEach(d=>{const x=mk(d);fillDay(x,d,stats(d.slice(0,7)));emp+=emptyCount(d,x);tidy(d)});save();R();
+ toast(emp?`Перескладено ${days.length} ${pl(days.length,'день','дні','днів')}; ${emp} ${pl(emp,'місце','місця','місць')} не заповнено`:`Перескладено з ${fdl(days[0])} по ${fdl(days[days.length-1])} ✓`,{l:'Скасувати',f:doUndo})}
 /* вибір людини в наряд — вікно з пошуком замість звичайного списку */
 function pkOpen(ev,sid,lab){const sel=$(sid);if(!sel)return;ev.preventDefault();sel.blur();
  let o=$('pk');if(o)o.remove();o=document.createElement('div');o.id='pk';o.className='pk';
@@ -638,8 +652,9 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   h+=`<div class="card"><div class="sumr"><div><div class="big">${full}<small> / ${n}</small></div><div class="hint" style="margin:2px 0 0">днів повністю заповнено</div></div>${prob?`<div class="pill w">⚠ ${prob} ${pl(prob,'день','дні','днів')} із зауваженнями</div>`:emp?`<div class="pill w">${emp} ${pl(emp,'порожнє місце','порожні місця','порожніх місць')}</div>`:full?'<div class="pill o">✓ без зауважень</div>':''}</div>`
   +(sw.length?`<div class="warnbox">${sw.map(esc).join('<br>')}</div>`:'')
   +(emp&&!sw.length?`<div class="warnbox">${emp} ${pl(emp,'місце','місця','місць')} не заповнено (позначено «—»): вільних людей не вистачає — усі або вже мають ${S.set.max} ${pl(S.set.max,'наряд','наряди','нарядів')} цього місяця, або недоступні, або стояли напередодні, або мають конфлікт інтересів. Можна поставити когось вручну, додати людей або збільшити ліміт у ⚙.</div>`:'')
-  +(canGen?`<button class="pri" onclick="gn()">${gen0?'Перескласти графік':'Скласти графік'}</button><div class="hint">Заповнить дні з ${fdl(gd[0])} по ${fdl(M+'-'+pad(n))}. Те, що ви поставили вручну (📌), не зміниться. Минулі дні${M===curMonth()?' й сьогоднішній наряд':''} не чіпає.</div>`
+  +(canGen?`<button class="pri" onclick="gn()">${gen0?'Перескласти графік':'Скласти графік'} · ${gd[0]===M+'-'+pad(n)?fdl(gd[0]):(+gd[0].slice(8))+'–'+fdl(M+'-'+pad(n))}</button><div class="hint">Заповнить дні з ${fdl(gd[0])} по ${fdl(M+'-'+pad(n))}. Те, що ви поставили вручну (📌), не зміниться. Минулі дні${M===curMonth()?' й сьогоднішній наряд':''} не чіпає.</div>`
    :`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
+  +regBox()
   +`<div class="row2"><button class="sec sm" onclick="openSh({t:'types'})">🗂 Види нарядів</button><button class="sec sm" onclick="openSh({t:'gm'})">⋯ Ще</button></div></div>`
   +(()=>{const b=rangeBox();return b?`<div class="card">${b}</div>`:''})()
   +(()=>{const b=goffBox();return b?`<div class="card">${b}</div>`:''})()
