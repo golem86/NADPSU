@@ -38,17 +38,19 @@ const dkOf=C=>S.types.find(t=>isDK(t)&&t.pair===C.id);
 const csN=C=>{const m=String(C.name||'').replace(/^\s*черговий\s+курсу\s*/i,'').trim(),k=S.types.filter(isCH).indexOf(C);return'Чергова служба'+(m?' '+m:k>0?' '+(k+1):'')};
 /* ПЧФ — окремий допуск (позначка «<id ЧФ>~p» у p.t) */
 const canPF=(p,T)=>Array.isArray(p.t)&&p.t.includes(T.id+'~p')&&!gOff(T,p.g);
-const can=(p,T)=>{const B=baseT(T);return Array.isArray(p.t)&&p.t.includes(B.id)&&!gOff(B,p.g)&&(!B.sex||p.k===B.sex)};
+const can=(p,T)=>{if(T.man)return!T.sex||p.k===T.sex;const B=baseT(T);return Array.isArray(p.t)&&p.t.includes(B.id)&&!gOff(B,p.g)&&(!B.sex||p.k===B.sex)};
 const SEXL={'':'хлопці й дівчата',m:'лише хлопці',f:'лише дівчата'};
 const isLead=p=>p&&p.r!=='sol';
 /* особливі наряди: «старший» — лише ЧП; «змішаний склад» — лише ЧП і РЇ; у ЧП — лише хлопці */
-const isCP=T=>!!T&&(T.short==='ЧП'||/підрозділ/i.test(T.name)),isRI=T=>!!T&&(T.short==='РЇ'||T.short==='РІ'||/їдальн/i.test(T.name));
+const isCP=T=>!!T&&!T.man&&(T.short==='ЧП'||/підрозділ/i.test(T.name)),isRI=T=>!!T&&!T.man&&(T.short==='РЇ'||T.short==='РІ'||/їдальн/i.test(T.name));
 /* хто може бути старшим: позначка в картці; поки не позначали — сержантський склад */
 const canLead=(p,T)=>can(p,T)&&(Array.isArray(p.ld)?p.ld.includes(T.id):isLead(p));
 const RORD=['sol','msg','sgt','ssg','gsg'],rnk=p=>p?RORD.indexOf(p.r):-1;
 /* ЧК і ДК: ієрархія звань. ЧК солдат → ДК лише солдати; ЧК сержант → ДК або всі солдати, або всі сержанти не вищі за ЧК */
-const isCF=T=>!!T&&(T.short==='ЧФ'||/черговий факультет/i.test(T.name));
-const isCH=T=>!!T&&(T.short==='ЧК'||/черговий курс/i.test(T.name)),isDK=T=>!!T&&(T.short==='ДК'||/днювальн/i.test(T.name));
+const isCF=T=>!!T&&!T.man&&(T.short==='ЧФ'||/черговий факультет/i.test(T.name));
+/* вартова служба: наряди ставляться лише вручну (T.man), рахуються в обліку */
+const isVS=T=>!!T&&T.grp==='vs';
+const isCH=T=>!!T&&!T.man&&(T.short==='ЧК'||/черговий курс/i.test(T.name)),isDK=T=>!!T&&!T.man&&(T.short==='ДК'||/днювальн/i.test(T.name));
 /* пари: ДК ↔ ЧК, ДК2 ↔ ЧК2 … (за числом у скороченні) */
 const sfx=T=>(String(T.short||'').match(/\d+$/)||[''])[0];
 const chT=D=>{const L=S.types.filter(isCH);return(D&&L.find(t=>t.id===D.pair))||L[0]};
@@ -106,7 +108,7 @@ function normType(t,i){
  t.slots=Math.max(1,Math.min(10,t.slots|0||1));
  t.cats=(Array.isArray(t.cats)?t.cats:[]).filter(k=>CATS.includes(k));if(!t.cats.length)t.cats=['m','f'];
  t.comp=typeof t.comp==='string'&&t.comp.length===t.slots&&t.comp.split('').every(k=>t.cats.includes(k))?t.comp:'';
- t.same=!!t.same;t.cnt=t.cnt!==false;t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(isCP(t))t.sex='m';if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=''}if(isCH(t)){t.slots=1;t.sex=''}if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);
+ t.same=!!t.same;t.cnt=t.cnt!==false;t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(isCP(t))t.sex='m';if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=''}if(isCH(t)){t.slots=1;t.sex=''}t.man=!!t.man;if(t.man)t.cnt=true;if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);
  t.wd=[...new Set((Array.isArray(t.wd)?t.wd:ALLWD).filter(n=>Number.isInteger(n)&&n>=0&&n<=6))];
  if(typeof t.o!=='number')t.o=i;return t}
 function normSlot(sl,n){const I=Array.isArray(sl.ids)?sl.ids:[];sl.ids=Array.from({length:n},(_,j)=>typeof I[j]==='string'?I[j]:'');if(!Array.isArray(sl.pin))sl.pin=[];sl.pin=sl.ids.map((v,j)=>!!v&&!!(sl.pin||[])[j]);return sl}
@@ -133,7 +135,7 @@ function migrate(s){
   if(p.k==='ch')p.k='m';
  });
  /* категорії видів наряду тепер лише для складу «дівчата/хлопці» */
- s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;/* ЧП: завжди лише хлопці, зі старшим і змішаним складом; РЇ: завжди змішаний склад; іншим — ні */t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(isCP(t))t.sex='m';if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=''}if(isCH(t)){t.slots=1;t.sex=''}if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.pair!=null)t.pair=String(t.pair);t.noG.forEach(g=>s.set.goff.push({id:uid('g'),g,t:t.id,a:'',b:''}));t.noG=[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
+ s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;/* ЧП: завжди лише хлопці, зі старшим і змішаним складом; РЇ: завжди змішаний склад; іншим — ні */t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(isCP(t))t.sex='m';if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=''}if(isCH(t)){t.slots=1;t.sex=''}t.man=!!t.man;if(t.man)t.cnt=true;if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.pair!=null)t.pair=String(t.pair);t.noG.forEach(g=>s.set.goff.push({id:uid('g'),g,t:t.id,a:'',b:''}));t.noG=[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
  const TT={};s.types.forEach(t=>TT[t.id]=t);
  for(const d in s.days){
   let x=s.days[d];
@@ -227,7 +229,7 @@ function allSlots(x){const r=[];
  x.ex.forEach((e,i)=>e.ids.forEach((v,j)=>r.push(['e:'+i,j,v,!e.nc,e.n])));return r}
 const allIds=x=>allSlots(x).map(s=>s[2]).filter(Boolean);
 const cntIds=x=>allSlots(x).filter(s=>s[3]&&s[2]).map(s=>s[2]);
-function emptyCount(d,x){let n=0;activeTypes(d,x).forEach(T=>{const sl=x.s[T.id];n+=sl?sl.ids.filter(v=>!v).length:T.slots});x.ex.forEach(e=>n+=e.ids.filter(v=>!v).length);return n}
+function emptyCount(d,x){let n=0;activeTypes(d,x).forEach(T=>{if(T.man)return;const sl=x.s[T.id];n+=sl?sl.ids.filter(v=>!v).length:T.slots});x.ex.forEach(e=>n+=e.ids.filter(v=>!v).length);return n}
 function tidy(d){const x=S.days[d];if(!x)return;
  for(const tid in x.s){const sl=x.s[tid];if(!sl.ids.some(Boolean)&&typeof sl.on!=='boolean'&&!sl.comp)delete x.s[tid]}
  if(!Object.keys(x.s).length&&!x.ex.length)delete S.days[d]}
@@ -271,7 +273,7 @@ function clearAuto(x,d){
   if(!T||(d&&!isOn(T,d,x)))if(!sl.pin.some(Boolean)&&typeof sl.on!=='boolean')delete x.s[tid]}
  x.ex.forEach(e=>{e.ids=e.ids.map((v,j)=>e.pin[j]?v:'')});
 }
-function fillType(x,d,st,T,u){
+function fillType(x,d,st,T,u){if(T.man)return;
  const sl=slotOf(x,T),pool0=active().filter(p=>can(p,T)&&!gNo(p,T,d));let pool=pool0;
  /* ЧФ: черговий — з допущених до ЧФ, помічник — з допущених до ПЧФ (бажано не вищий за званням, ніж черговий) */
  if(isCF(T)){sl.ids.forEach((v,i)=>{if(v)return;const P=active().filter(i?p=>canPF(p,T):p=>can(p,T)).filter(p=>!gNo(p,T,d)),c0=i&&sl.ids[0]?PP(sl.ids[0]):null;
@@ -346,6 +348,15 @@ function gn(){
 }
 function refillDays(days){days.forEach(d=>{const x=S.days[d];if(!x)return;clearAuto(x,d);fillDay(x,d,stats(d.slice(0,7)));tidy(d)})}
 let ODAY='';
+/* вартова служба в дні: додати всі її наряди (порожні — люди ставляться вручну) / прибрати всі */
+function vsAdd(d){if(!canEdit())return;snap();const x=mk(d);S.types.filter(isVS).forEach(T=>{const sl=slotOf(x,T);if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;delete sl.n;normSlot(sl,T.slots)});save();R()}
+function vsOff(d){if(!canEdit())return;snap();const x=mk(d);S.types.filter(isVS).forEach(T=>{const sl=slotOf(x,T);if(T.wd.includes(dow(d)))sl.on=false;else delete sl.on;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)});tidy(d);save();R();toast('Вартову службу прибрано з дня',{l:'Скасувати',f:doUndo})}
+/* створити вартову службу (один раз) */
+function vsCreate(){if(!canEdit()||S.types.some(isVS))return;snap();
+ const L=[['Варта','Помічник начальника варти','ПНВ',1,'m'],['Варта','Вартовий','ВАР',3,'m'],['КПП','Черговий КПП','ЧКПП',1,''],['КПП','Помічник чергового КПП','ПЧКПП',2,''],['КТП','Днювальний парку','ДП',3,'m'],['Тех. територія','Черговий тех. території','ЧТТ',1,'m'],['Тех. територія','Днювальний тех. території','ДТТ',2,'m']];
+ L.forEach(([sub,name,short,slots,sex])=>S.types.push(normType({id:uid('t'),grp:'vs',man:true,sub,name,short,slots,sex,cats:['m','f'],comp:'',same:false,cnt:true,wd:[],o:S.types.length},S.types.length)));
+ save();R();toast('Вартову службу додано',{l:'Скасувати',f:doUndo})}
+function delVS(){if(!ask('dtvs'))return;snap();S.types.filter(isVS).map(t=>t.id).forEach(delT0);save();R();toast('Вартову службу видалено',{l:'Скасувати',f:doUndo})}
 /* перескласти графік за довільний період (можна через кілька місяців) */
 let REG={a:'',b:''};
 function regBox(){const T=today();if(!REG.a||REG.a<T)REG.a=addD(T,1);if(!REG.b||REG.b<REG.a)REG.b=addD(REG.a,6);
@@ -390,10 +401,10 @@ function csAdd(d,c,k){if(!canEdit())return;snap();const x=mk(d);CMAP=confMap();c
  tidy(d);save();R();const e=emptyCount(d,x);toast(e?`${csN(TY(c))}: ${e} ${pl(e,'місце','місця','місць')} не заповнено`:`${csN(TY(c))} додано ✓`,{l:'Скасувати',f:doUndo})}
 function csOff(d,c,k){if(!canEdit())return;snap();const x=mk(d);for(const id of[c,k]){const T=TY(id),sl=slotOf(x,T),def=T.wd.includes(dow(d));if(def)sl.on=false;else delete sl.on;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)}tidy(d);save();R();toast('Чергову службу прибрано з дня',{l:'Скасувати',f:doUndo})}
 /* разові наряди (ЧФ, ЧК2, ДК2 …) на кілька днів поспіль: з такого-то по таке-то число */
-const rangeTypes=()=>S.types.filter(T=>!T.wd.length&&!(isDK(T)&&S.types.some(c=>isCH(c)&&c.id===T.pair&&!c.wd.length)));
+const rangeTypes=()=>S.types.filter(T=>!T.wd.length&&!(isVS(T)&&T!==S.types.find(isVS))&&!(isDK(T)&&S.types.some(c=>isCH(c)&&c.id===T.pair&&!c.wd.length)));
 /* наряд(и) для обраного пункту: для ЧК з парою — ЧК і його ДК разом */
-const rangeSet0=T=>{const D=isCH(T)&&dkOf(T);return D&&!D.wd.length?[T,D]:[T]};
-const rangeName=T=>{const L=rangeSet0(T);return L.length>1?csN(T):T.name+' ('+T.short+')'};
+const rangeSet0=T=>{if(isVS(T))return S.types.filter(isVS);const D=isCH(T)&&dkOf(T);return D&&!D.wd.length?[T,D]:[T]};
+const rangeName=T=>{if(isVS(T))return'Вартова служба (вручну)';const L=rangeSet0(T);return L.length>1?csN(T):T.name+' ('+T.short+')'};
 let RNG={t:'',a:'',b:''};
 /* групи, що не заступають: яка група, в який наряд, з якого по яке число */
 let GNF={g:[],t:'',a:'',b:''};
@@ -401,7 +412,7 @@ let GNF={g:[],t:'',a:'',b:''};
 let FOLD={};try{FOLD=JSON.parse(localStorage.getItem('nar_fold')||'{}')||{}}catch(e){}
 function foldTg(k){FOLD[k]=!FOLD[k];try{localStorage.setItem('nar_fold',JSON.stringify(FOLD))}catch(e){}R()}
 const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-expanded="${!FOLD[k]}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${note||''} ${FOLD[k]?'▸':'▾'}</span></button>`;
-function goffBox(){const G=groups().filter(Boolean);if(!G.length)return'';const T=today(),L=S.set.goff||[],tl=S.types.filter(t=>baseT(t)===t);
+function goffBox(){const G=groups().filter(Boolean);if(!G.length)return'';const T=today(),L=S.set.goff||[],tl=S.types.filter(t=>!t.man&&baseT(t)===t);
  if(!Array.isArray(GNF.g))GNF.g=[];GNF.g=GNF.g.filter(g=>G.includes(g));if(!GNF.a)GNF.a=T;if(!GNF.b)GNF.b=GNF.a;const fd=d=>d?fdl(d)+' '+d.slice(0,4):'';
  const rows=L.slice().sort((x,y)=>(x.a||'').localeCompare(y.a||'')).map(r=>{const t=r.t?TY(r.t):null,old=r.b&&r.b<T;
   return`<div class="cf"${old?' style="opacity:.55"':''}><span>Група <b>${esc(r.g)}</b> не заступає ${t?`у <b>${esc(t.short)}</b>`:'<b>в усі наряди</b>'} · ${r.a||r.b?`${r.a?'з '+fd(r.a):''}${r.b?' по '+fd(r.b):''}`:'безстроково'}${old?' (минуло)':''}</span><button class="sec sm" onclick="goffDel('${r.id}')" aria-label="Видалити">✕</button></div>`}).join('');
@@ -427,10 +438,10 @@ function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();i
  <div class="row2"><button class="sec sm" onclick="rangeSet(true)">Поставити</button><button class="sec sm" onclick="rangeSet(false)">Прибрати</button></div>
  <div class="hint">Наряд з’явиться в кожен день із першої дати по другу включно, і в нього одразу підберуться люди. «Прибрати» — забирає його з цих днів (поставлені вручну 📌 теж).</div>`}
 function rangeSet(on){if(!canEdit())return;const T0=TY(RNG.t),a=RNG.a,b=RNG.b;if(!T0)return;if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
- const n=dnum(b)-dnum(a)+1;if(n>366)return toast('Не більше року за раз');snap();CMAP=confMap();let e=0;const L=rangeSet0(T0),nm0=L.length>1?csN(T0):T0.short;
+ const n=dnum(b)-dnum(a)+1;if(n>366)return toast('Не більше року за раз');snap();CMAP=confMap();let e=0;const L=rangeSet0(T0),nm0=isVS(T0)?'Вартова служба':L.length>1?csN(T0):T0.short;
  for(let d=a;d<=b;d=addD(d,1)){const x=mk(d);
   for(const T of L){const sl=slotOf(x,T);
-   if(on){if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;if(d>=today()){const st=stats(d.slice(0,7));sl.ids.forEach((v,j)=>{if(v&&!sl.pin[j]){unbump(st,v,d,T.cnt);sl.ids[j]=''}});fillType(x,d,st,T,new Set(allIds(x)));e+=sl.ids.filter(v=>!v).length}}
+   if(on){if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;if(d>=today()){const st=stats(d.slice(0,7));sl.ids.forEach((v,j)=>{if(v&&!sl.pin[j]){unbump(st,v,d,T.cnt);sl.ids[j]=''}});fillType(x,d,st,T,new Set(allIds(x)));if(!T.man)e+=sl.ids.filter(v=>!v).length}}
    else{if(!T.wd.includes(dow(d)))delete sl.on;else sl.on=false;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)}}
   tidy(d)}
  save();R();toast(on?`«${nm0}» поставлено на ${n} ${pl(n,'день','дні','днів')}${e?` · ${e} ${pl(e,'місце','місця','місць')} не заповнено`:' ✓'}`:`«${nm0}» прибрано з ${n} ${pl(n,'дня','днів','днів')}`,{l:'Скасувати',f:doUndo})}
@@ -684,7 +695,7 @@ function optsFor(d,x,st,key,i,cands,v,T){const dn=dnum(d),w=we(d),max=S.set.max,
  return h}
 function slotRow(d,x,st,key,i,l,v,pin,past,cands,T){
  const sid='so_'+key.replace(/[^a-z0-9]/gi,'_')+'_'+i;
- return `<div class="slot"><span class="lb">${esc(l)}</span><span class="slw" onclick="pkOpen(event,'${sid}','${esc(l)}')"><select id="${sid}" class="slsel" onchange="setSlot('${d}','${key}',${i},this.value)" onkeydown="if(event.key==='Enter'||event.key===' ')pkOpen(event,'${sid}','${esc(l)}')" aria-label="${esc(l)}">${optsFor(d,x,st,key,i,cands,v,T)}</select></span>${v&&!past?`<button class="pinb${pin?' on':''}" onclick="tp('${d}','${key}',${i})" title="${pin?'Поставлено вручну — не зміниться при складанні. Натисніть, щоб віддати автомату.':'Підібрано автоматично — може змінитися при складанні. Натисніть, щоб закріпити.'}">${pin?'📌 ручн.':'авто'}</button>${key.startsWith('t:')?`<button class="sec sm" style="width:40px;padding-left:0;padding-right:0" onclick="reOne('${d}','${key.slice(2)}',${i})" title="Замінити цю людину іншою" aria-label="Замінити ${esc(l)}">🔄</button>`:''}`:''}</div>`}
+ return `<div class="slot"><span class="lb">${esc(l)}</span><span class="slw" onclick="pkOpen(event,'${sid}','${esc(l)}')"><select id="${sid}" class="slsel" onchange="setSlot('${d}','${key}',${i},this.value)" onkeydown="if(event.key==='Enter'||event.key===' ')pkOpen(event,'${sid}','${esc(l)}')" aria-label="${esc(l)}">${optsFor(d,x,st,key,i,cands,v,T)}</select></span>${v&&!past?`<button class="pinb${pin?' on':''}" onclick="tp('${d}','${key}',${i})" title="${pin?'Поставлено вручну — не зміниться при складанні. Натисніть, щоб віддати автомату.':'Підібрано автоматично — може змінитися при складанні. Натисніть, щоб закріпити.'}">${pin?'📌 ручн.':'авто'}</button>${key.startsWith('t:')&&!(T&&T.man)?`<button class="sec sm" style="width:40px;padding-left:0;padding-right:0" onclick="reOne('${d}','${key.slice(2)}',${i})" title="Замінити цю людину іншою" aria-label="Замінити ${esc(l)}">🔄</button>`:''}`:''}</div>`}
 function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days[d]||ND(),st=stats(d.slice(0,7)),iss=issues(d,x,index());
  let h=`<div class="shh"><div><div class="sht">${fdl(d)} ${d.slice(0,4)}</div><div class="mu">${WDL[dow(d)]}${we(d)?' · вихідний':''}${d===T?' · сьогодні':past?' · минулий день':''}</div></div>${xBtn}</div>`
   +`<div class="dnav"><button class="sec sm" onclick="openDay('${addD(d,-1)}')">‹ ${fd(addD(d,-1))}</button><button class="sec sm" onclick="openDay('${addD(d,1)}')">${fd(addD(d,1))} ›</button></div>`;
@@ -710,7 +721,15 @@ function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days
 
   h+=sl.ids.map((v,j)=>slotRow(d,x,st,'t:'+Ty.id,j,slLbl(Ty,sl,j),v,sl.pin[j],past,Ty.lead&&j===0?cands.filter(p=>canLead(p,Ty)):isCF(Ty)&&j>0?active().filter(p=>canPF(p,Ty)&&!gNo(p,Ty,d)):cands,Ty)).join('')};
  const prOf=Ty=>{const C=isCH(Ty)?Ty:isDK(Ty)?S.types.find(t=>isCH(t)&&t.id===Ty.pair):null;const D=C&&dkOf(C);return C&&D?{C,D}:null};
- S.types.forEach(Ty=>{const pr=prOf(Ty);
+ const VS=S.types.filter(isVS);
+ const vsBlock=()=>{if(!VS.some(shown)){h+=`<div class="inact"><span>Вартова служба — цього дня немає</span><button class="sec sm" style="width:auto" onclick="vsAdd('${d}')">Додати</button></div>`;return}
+  h+=`<div class="st dh" style="display:flex;justify-content:space-between;align-items:center">Вартова служба<button class="sec sm" style="text-transform:none;letter-spacing:0;font-weight:500" onclick="vsOff('${d}')">Прибрати з дня</button></div>
+  <div class="hint" style="margin:0 0 6px">Ставиться лише вручну: оберіть людину в кожному місці. Рахується в обліку.</div>`;
+  let sub=null;VS.forEach(T=>{if(T.sub!==sub){sub=T.sub;h+=`<div style="font-size:15px;font-weight:800;margin:14px 0 4px">${esc(sub||'')}</div>`}
+   const sl=x.s[T.id]?slotOf(x,T):{ids:Array(T.slots).fill(''),pin:Array(T.slots).fill(false)},cands=active().filter(p=>can(p,T)&&!gNo(p,T,d));
+   h+=`<div class="mu" style="font-size:13px;font-weight:600;margin:6px 0 2px">${esc(T.name)}${T.sex==='m'?' · лише хлопці':''}</div>`
+    +sl.ids.map((v,j)=>slotRow(d,x,st,'t:'+T.id,j,slLbl(T,sl,j),v,sl.pin[j],past,cands,T)).join('')})};
+ S.types.forEach(Ty=>{if(isVS(Ty)){if(Ty===VS[0])vsBlock();return}const pr=prOf(Ty);
   /* обидва не стоять цього дня — один рядок «Чергова служба … — цього дня немає · Додати» */
   if(pr&&!shown(pr.C)&&!shown(pr.D)){if(Ty===pr.C)h+=`<div class="inact"><span>${esc(csN(pr.C))} — цього дня немає</span>${(()=>{const an=ADDN[d+'|'+pr.D.id]||pr.D.slots;return`<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span style="display:flex;gap:4px;align-items:center" title="Скільки днювальних"><button class="sec sm" style="width:36px;padding-left:0;padding-right:0" onclick="addN('${d}','${pr.D.id}',-1)"${an<=1?' disabled':''} aria-label="Менше днювальних">−</button><b style="min-width:52px;text-align:center">${an} ${esc(pr.D.short)}</b><button class="sec sm" style="width:36px;padding-left:0;padding-right:0" onclick="addN('${d}','${pr.D.id}',1)"${an>=20?' disabled':''} aria-label="Більше днювальних">＋</button></span><button class="sec sm" style="width:auto" onclick="csAdd('${d}','${pr.C.id}','${pr.D.id}')">Додати</button></span>`})()}</div>`;return}
   const cs=csOf(Ty);if(cs&&Ty===cs.D)return;one(Ty,cs);if(cs)one(cs.D,cs)});
@@ -788,7 +807,16 @@ function sheetTypes(){if(!canEdit())return null;
 `};
  const pairDK=dkOf;
  const inPair=T=>isDK(T)&&S.types.some(t=>isCH(t)&&t.id===T.pair);
- S.types.forEach((T,i)=>{if(inPair(T))return;const D=isCH(T)?pairDK(T):null;
+ const VS0=S.types.find(isVS);
+ S.types.forEach((T,i)=>{if(isVS(T)){if(T!==VS0)return;let sub=null;
+   h+=`<div class="tcard"><div class="tt"><b>Вартова служба</b></div><div class="hint">Усі ці наряди ставляться лише вручну (у вікні дня) і рахуються в обліку.</div>`;
+   S.types.filter(isVS).forEach(V=>{if(V.sub!==sub){sub=V.sub;h+=`<div class="st" style="margin-top:12px">${esc(sub||'')}</div>`}
+    h+=`<label class="fld"><span>Назва</span><input type="text" value="${esc(V.name)}" onchange="setT('${V.id}','name',this.value)"></label>
+    <label class="fld"><span>Скорочення</span><input type="text" maxlength="6" value="${esc(V.short)}" onchange="setT('${V.id}','short',this.value)"></label>
+    <label class="fld"><span>Скільки людей</span><input type="number" min="1" max="10" value="${V.slots}" onchange="setT('${V.id}','slots',this.value)"></label>
+    <div class="hint" style="margin-top:-2px">${V.sex==='m'?'Лише хлопці':'Хлопці й дівчата'}</div>`});
+   h+=`<button class="sec wide dng" onclick="delVS()">${CF==='dtvs'?'Точно видалити? Вартова служба зникне з майбутніх днів':'Видалити вартову службу'}</button></div>`;return}
+  if(inPair(T))return;const D=isCH(T)?pairDK(T):null;
   if(D){const nm2=csN(T);
    h+=`<div class="tcard"><div class="tt"><b>${nm2}</b><button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>
 
@@ -798,6 +826,7 @@ function sheetTypes(){if(!canEdit())return null;
   h+=`<div class="tcard"><div class="tt"><b>${esc(T.name)}</b><button class="sec sm" onclick="moveT(${i},-1)" ${i?'':'disabled'} aria-label="Вище">↑</button><button class="sec sm" onclick="moveT(${i},1)" ${i<S.types.length-1?'':'disabled'} aria-label="Нижче">↓</button></div>
 ${tBody(T)}
   <button class="sec wide dng" onclick="delT('${T.id}')">${CF==='dt'+T.id?'Точно видалити? Цей наряд зникне з майбутніх днів':'Видалити цей вид наряду'}</button></div>`;});
+ if(!VS0)h+=`<button class="sec wide" onclick="vsCreate()">＋ Додати вартову службу</button>`;
  h+=`<button class="pri" onclick="addT()">＋ Додати вид наряду</button>
  <div class="hint">Зміни застосуються, коли ви натиснете «Перескласти графік» (або «Підібрати» в окремому дні). Для одного конкретного дня наряд можна додати чи прибрати у вікні цього дня.</div>`;
  return h}
@@ -900,7 +929,7 @@ function addForm(){return `<div class="card"><div class="st" style="margin-top:0
  <div class="seg">${SEX.map(k=>`<button class="${ADD.k===k?'on':''}" onclick="ADD.k='${k}';R()">${K1[k]}</button>`).join('')}</div>
  <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(ADD.g)}" placeholder="напр., 431" oninput="ADD.g=this.value"></label>${gList()}
  <label class="fld"><span>Звання</span><select onchange="ADD.r=this.value">${rkOpts(ADD.r)}</select></label>
- ${S.types.length?`<div class="hint">Може заступати:</div><div>${S.types.filter(Ty=>baseT(Ty)===Ty).flatMap(Ty=>isCF(Ty)?[Ty,{id:Ty.id+'~p',name:'Помічник чергового факультету'}]:[Ty]).map(Ty=>`<label class="chk"><input type="checkbox"${addTs().includes(Ty.id)?' checked':''} onchange="addTt('${Ty.id}',this.checked)"> ${esc(Ty.name)}</label>`).join('')}</div>`:''}
+ ${S.types.length?`<div class="hint">Може заступати:</div><div>${S.types.filter(Ty=>!Ty.man&&baseT(Ty)===Ty).flatMap(Ty=>isCF(Ty)?[Ty,{id:Ty.id+'~p',name:'Помічник чергового факультету'}]:[Ty]).map(Ty=>`<label class="chk"><input type="checkbox"${addTs().includes(Ty.id)?' checked':''} onchange="addTt('${Ty.id}',this.checked)"> ${esc(Ty.name)}</label>`).join('')}</div>`:''}
  <button class="pri" id="addb" onclick="addP()">${addLbl()}</button>
  <div class="hint">Усім доданим за раз будуть однакові стать, група, звання й наряди — потім можна змінити, натиснувши на людину.</div></div>`}
 function addLbl(){const n=ADD.tx.split('\n').filter(s=>s.trim()).length;return n>1?`Додати ${n} ${pl(n,'людину','людини','людей')}`:'Додати'}
@@ -919,7 +948,7 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(p.g)}" onchange="setG('${id}',this.value)"></label>${gList()}
  <label class="fld"><span>Звання</span><select onchange="rk('${id}',this.value)">${rkOpts(p.r)}</select></label>
  <div class="st">Може заступати</div>
- ${S.types.length?S.types.filter(Ty=>baseT(Ty)===Ty&&(!Ty.sex||Ty.sex===p.k)).map(Ty=>`<label class="chk"><input type="checkbox"${(p.t||[]).includes(Ty.id)?' checked':''} onchange="pPerm('${id}','${Ty.id}',this.checked)"> ${esc(Ty.name)} (${esc(Ty.short)})${gOff(Ty,p.g)?` <span class="mu">— група ${esc(p.g)} зараз не заступає</span>`:''}</label>${Ty.lead&&isCP(Ty)?`<br><label class="chk" style="margin-left:28px"><input type="checkbox"${(Array.isArray(p.ld)?p.ld.includes(Ty.id):isLead(p))&&(p.t||[]).includes(Ty.id)?' checked':''} onchange="pLead('${id}','${Ty.id}',this.checked)"> Старший ${esc(Ty.short)}</label>`:''}${isCF(Ty)?`<br><label class="chk"><input type="checkbox"${canPF(p,Ty)||(p.t||[]).includes(Ty.id+'~p')?' checked':''} onchange="pPerm('${id}','${Ty.id}~p',this.checked)"> Помічник чергового факультету (ПЧФ)</label>`:''}`).join('<br>'):'<div class="hint">Видів нарядів ще немає.</div>'}
+ ${S.types.length?S.types.filter(Ty=>!Ty.man&&baseT(Ty)===Ty&&(!Ty.sex||Ty.sex===p.k)).map(Ty=>`<label class="chk"><input type="checkbox"${(p.t||[]).includes(Ty.id)?' checked':''} onchange="pPerm('${id}','${Ty.id}',this.checked)"> ${esc(Ty.name)} (${esc(Ty.short)})${gOff(Ty,p.g)?` <span class="mu">— група ${esc(p.g)} зараз не заступає</span>`:''}</label>${Ty.lead&&isCP(Ty)?`<br><label class="chk" style="margin-left:28px"><input type="checkbox"${(Array.isArray(p.ld)?p.ld.includes(Ty.id):isLead(p))&&(p.t||[]).includes(Ty.id)?' checked':''} onchange="pLead('${id}','${Ty.id}',this.checked)"> Старший ${esc(Ty.short)}</label>`:''}${isCF(Ty)?`<br><label class="chk"><input type="checkbox"${canPF(p,Ty)||(p.t||[]).includes(Ty.id+'~p')?' checked':''} onchange="pPerm('${id}','${Ty.id}~p',this.checked)"> Помічник чергового факультету (ПЧФ)</label>`:''}`).join('<br>'):'<div class="hint">Видів нарядів ще немає.</div>'}
  <div class="row2" style="margin-top:8px;align-items:center"><input type="text" id="nt" list="tlist" placeholder="Свій наряд, напр. черговий факультету" onkeydown="if(event.key==='Enter')pNewT('${id}',this.value)"><button class="sec" style="width:auto" onclick="pNewT('${id}',$('nt').value)">＋ Додати</button></div><datalist id="tlist">${S.types.map(Ty=>`<option value="${esc(Ty.name)}">`).join('')}</datalist>
  <div class="hint">Впишіть назву наряду: якщо такого ще немає, його буде створено. Щоб людина заступала туди замість іншого наряду, зніміть галочку з того наряду.</div>
  <div class="st">Конфлікт інтересів</div>
