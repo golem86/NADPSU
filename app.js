@@ -567,7 +567,7 @@ function hideToast(){$('toast').classList.remove('show');TA=null}
 function ask(k){if(CF===k){CF='';return true}CF=k;R();return false}
 function T_(t){tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday()}
 let skipPop=false;
-function openSh(o){const was=!!SH;SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
+function openSh(o){const was=!!SH;if(o&&o.t==='set'&&!(SH&&SH.t==='set'))ADDO=false;SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
 function closeSh(){if(!SH)return;SH=null;CF='';if(history.state&&history.state.sh){skipPop=true;history.back()}R()}
 addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}if(SH){SH=null;CF='';R()}});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSh()});
@@ -927,7 +927,8 @@ function pSearch(){const r=$('pres'),g=$('pgr');if(!r||!g)return R();r.innerHTML
 /* розгорнуті групи — лише до перезавантаження сторінки: при вході всі згорнуті */
 const OPEN=new Set(),GONE='\u0000вибули';
 function tgG(g){OPEN.has(g)?OPEN.delete(g):OPEN.add(g);R()}
-function addForm(){if(FOLD.add)return `<div class="card">${foldH('add','Додати людей','показати')}</div>`;return `<div class="card">${foldH('add','Додати людей','сховати')}
+let ADDO=false;const addH=()=>`<button class="foldh" onclick="ADDO=!ADDO;R()" aria-expanded="${ADDO}"><span class="st" style="margin:0">Додати людей</span><span class="mu" style="font-size:13px">${ADDO?'сховати ▾':'показати ▸'}</span></button>`;
+function addForm(){if(!ADDO)return `<div class="card">${addH()}</div>`;return `<div class="card">${addH()}
  <textarea id="nm" placeholder="Прізвища — кожне з нового рядка.&#10;Можна вставити список з іншого місця." oninput="ADD.tx=this.value;$('addb').textContent=addLbl()">${esc(ADD.tx)}</textarea>
  <div class="seg">${SEX.map(k=>`<button class="${ADD.k===k?'on':''}" onclick="ADD.k='${k}';R()">${K1[k]}</button>`).join('')}</div>
  <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(ADD.g)}" placeholder="напр., 431" oninput="ADD.g=this.value"></label>${gList()}
