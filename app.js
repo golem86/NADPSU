@@ -358,7 +358,7 @@ function csFill(d,c,k){if(!canEdit())return;const x=mk(d);snap();CMAP=confMap();
  for(const id of[c,k])fillType(x,d,st,TY(id),new Set(allIds(x)));tidy(d);save();R();const e=emptyCount(d,x);
  toast(e?`Чергова служба: ${e} ${pl(e,'місце','місця','місць')} не заповнено — немає вільних людей`:'Чергову службу розставлено ✓',{l:'Скасувати',f:doUndo})}
 function csAdd(d,c,k){if(!canEdit())return;snap();const x=mk(d);CMAP=confMap();const st=stats(d.slice(0,7));
- for(const id of[c,k]){const T=TY(id),sl=slotOf(x,T);if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;delete sl.n;normSlot(sl,T.slots);if(d>=today())fillType(x,d,st,T,new Set(allIds(x)))}
+ for(const id of[c,k]){const T=TY(id),sl=slotOf(x,T),q=d+'|'+id,n=id===k&&ADDN[q]?ADDN[q]:T.slots;delete ADDN[q];if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;if(n===T.slots)delete sl.n;else sl.n=n;sl.ids=sl.ids.slice(0,n);sl.pin=sl.pin.slice(0,n);normSlot(sl,n);if(d>=today())fillType(x,d,st,T,new Set(allIds(x)))}
  tidy(d);save();R();const e=emptyCount(d,x);toast(e?`${csN(TY(c))}: ${e} ${pl(e,'місце','місця','місць')} не заповнено`:`${csN(TY(c))} додано ✓`,{l:'Скасувати',f:doUndo})}
 function csOff(d,c,k){if(!canEdit())return;snap();const x=mk(d);for(const id of[c,k]){const T=TY(id),sl=slotOf(x,T),def=T.wd.includes(dow(d));if(def)sl.on=false;else delete sl.on;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)}tidy(d);save();R();toast('Чергову службу прибрано з дня',{l:'Скасувати',f:doUndo})}
 /* разові наряди (ЧФ, ЧК2, ДК2 …) на кілька днів поспіль: з такого-то по таке-то число */
@@ -682,7 +682,7 @@ function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days
  const prOf=Ty=>{const C=isCH(Ty)?Ty:isDK(Ty)?S.types.find(t=>isCH(t)&&t.id===Ty.pair):null;const D=C&&dkOf(C);return C&&D?{C,D}:null};
  S.types.forEach(Ty=>{const pr=prOf(Ty);
   /* обидва не стоять цього дня — один рядок «Чергова служба … — цього дня немає · Додати» */
-  if(pr&&!shown(pr.C)&&!shown(pr.D)){if(Ty===pr.C)h+=`<div class="inact"><span>${esc(csN(pr.C))} — цього дня немає</span><button class="sec sm" style="width:auto" onclick="csAdd('${d}','${pr.C.id}','${pr.D.id}')">Додати</button></div>`;return}
+  if(pr&&!shown(pr.C)&&!shown(pr.D)){if(Ty===pr.C)h+=`<div class="inact"><span>${esc(csN(pr.C))} — цього дня немає</span>${(()=>{const an=ADDN[d+'|'+pr.D.id]||pr.D.slots;return`<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span style="display:flex;gap:4px;align-items:center" title="Скільки днювальних"><button class="sec sm" style="width:36px;padding-left:0;padding-right:0" onclick="addN('${d}','${pr.D.id}',-1)"${an<=1?' disabled':''} aria-label="Менше днювальних">−</button><b style="min-width:52px;text-align:center">${an} ${esc(pr.D.short)}</b><button class="sec sm" style="width:36px;padding-left:0;padding-right:0" onclick="addN('${d}','${pr.D.id}',1)"${an>=20?' disabled':''} aria-label="Більше днювальних">＋</button></span><button class="sec sm" style="width:auto" onclick="csAdd('${d}','${pr.C.id}','${pr.D.id}')">Додати</button></span>`})()}</div>`;return}
   const cs=csOf(Ty);if(cs&&Ty===cs.D)return;one(Ty,cs);if(cs)one(cs.D,cs)});
  x.ex.forEach((e,i)=>{const cands=active().filter(p=>e.kd.includes(p.k));
   h+=`<div class="exb"><div class="st">${esc(e.n)} <span class="mu">· ${e.kd.map(k=>KN[k].toLowerCase()).join(', ')}${e.nc?' · не рахується':''}</span></div>`
