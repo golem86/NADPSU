@@ -508,7 +508,7 @@ function issues(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set();
 /* ---------- стан інтерфейсу ---------- */
 let tab='g',SH=null,SHF=false,CF='',XO=0,UNDO=null,TT=0,TA=null;
 let X={n:'',c:1,nc:false,kd:SEX.slice()};
-const ADD={tx:'',k:'m',r:'sol',g:'',t:null};
+const ADD={tx:'',k:'m',r:'sol',g:'',t:[]};
 let ME=localStorage.getItem(LS_ME)||'',THEME=localStorage.getItem(LS_THEME)||'auto';
 /* ---------- назад / вперед ---------- */
 let UST=[],RST=[],UNDON=-1;
@@ -1009,7 +1009,7 @@ function printM(){if(GMR.M!==MONTH)GMR={M:MONTH,a:MONTH+'-01',b:MONTH+'-'+pad(di
 const rkOpts=sel=>Object.keys(RN).map(r=>`<option value="${r}"${sel===r?' selected':''}>${RN[r]}</option>`).join('');
 const groups=()=>[...new Set(active().map(p=>p.g))].sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'uk',{numeric:true}));
 const tShort=p=>S.types.filter(T=>!T.man&&baseT(T)===T&&can(p,T)).map(T=>T.short).join(', ');
-const addTs=()=>ADD.t||S.types.map(T=>T.id);
+const addTs=()=>ADD.t||[];
 function addTt(id,on){const c=addTs().filter(i=>i!==id);if(on)c.push(id);ADD.t=c}
 function gList(){return `<datalist id="glist">${groups().filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}
 function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
@@ -1042,7 +1042,7 @@ const OPEN=new Set(),GONE='\u0000вибули';let PG='';
 function tgG(g){OPEN.has(g)?OPEN.delete(g):OPEN.add(g);R()}
 let ADDO=false;const addH=()=>`<button class="foldh" onclick="ADDO=!ADDO;R()" aria-expanded="${ADDO}"><span class="st" style="margin:0">Додати людей</span><span class="mu" style="font-size:13px">${ADDO?'сховати ▾':'показати ▸'}</span></button>`;
 function addForm(){if(!ADDO)return `<div class="card">${addH()}</div>`;return `<div class="card">${addH()}
- <textarea id="nm" placeholder="Прізвища — кожне з нового рядка.&#10;Можна вставити список з іншого місця." oninput="ADD.tx=this.value;$('addb').textContent=addLbl()">${esc(ADD.tx)}</textarea>
+ <textarea id="nm" placeholder="Прізвище та ініціали — кожна людина з нового рядка (напр., Бондар К.А.).&#10;Можна вставити список з іншого місця." oninput="ADD.tx=this.value;$('addb').textContent=addLbl()">${esc(ADD.tx)}</textarea>
  <div class="seg">${SEX.map(k=>`<button class="${ADD.k===k?'on':''}" onclick="ADD.k='${k}';R()">${K1[k]}</button>`).join('')}</div>
  <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(ADD.g)}" placeholder="напр., 431" oninput="ADD.g=this.value"></label>${gList()}
  <label class="fld"><span>Звання</span><select onchange="ADD.r=this.value">${rkOpts(ADD.r)}</select></label>
