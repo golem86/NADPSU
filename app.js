@@ -364,7 +364,7 @@ function delVS(){if(S.types.some(t=>isVS(t)&&t.fix)||!ask('dtvs'))return;snap();
 let REG={a:'',b:''};
 function regBox(){const T=today();if(!REG.a||REG.a<T)REG.a=addD(T,1);if(!REG.b||REG.b<REG.a)REG.b=addD(REG.a,6);
  if(!FOLD.reg)return`<button class="sec" style="width:100%;margin-top:8px;border:1.5px solid var(--ac);color:var(--ac);font-weight:700" onclick="foldTg('reg')">📅 Перескласти за інший період</button>`;
- return`<div><button class="sec" style="width:100%;margin:0 0 8px;border:1.5px solid var(--ac);color:var(--ac);font-weight:700" onclick="foldTg('reg')" aria-expanded="true">📅 Перескласти за період</button>
+ return`<div><button class="sec" style="width:100%;margin:0 0 8px;border:1.5px solid var(--ac);color:var(--ac);font-weight:700" onclick="foldTg('reg')" aria-expanded="true">📅 Перескласти на цей місяць</button>
  <div class="row2"><input type="date" value="${REG.a}" min="${T}" onchange="REG.a=this.value;if(REG.b<REG.a){REG.b=REG.a;R()}" aria-label="З якого числа"><input type="date" value="${REG.b}" min="${REG.a}" onchange="REG.b=this.value" aria-label="По яке число"></div>
  <button class="pri" style="width:100%" onclick="genRange()">Перескласти з ${fdl(REG.a)} по ${fdl(REG.b)}</button>
  <div class="hint">Поставлене вручну (📌) не зміниться. Минулі дні й сьогоднішній наряд не чіпає.</div></div>`}
