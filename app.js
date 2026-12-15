@@ -34,7 +34,8 @@ const gNo=(p,T,d)=>{const L=S.set.goff;if(!L||!L.length||!p)return false;const g
 /* основні ЧК/ДК — перші у списку; решта (додаткова чергова служба) бере допуски з них. Пара ДК↔ЧК — за полем D.pair (id ЧК), а не за назвою */
 const baseT=T=>{if(!T)return T;const L=isCH(T)?S.types.filter(isCH):isDK(T)?S.types.filter(isDK):null;return L&&L[0]?L[0]:T};
 const dkOf=C=>S.types.find(t=>isDK(t)&&t.pair===C.id);
-const csN=C=>{const k=S.types.filter(isCH).indexOf(C);return'Чергова служба'+(k>0?' '+(k+1):'')};
+/* назва чергової служби — з назви ЧК: «Черговий курсу(1 поверх)» → «Чергова служба (1 поверх)» */
+const csN=C=>{const m=String(C.name||'').replace(/^\s*черговий\s+курсу\s*/i,'').trim(),k=S.types.filter(isCH).indexOf(C);return'Чергова служба'+(m?' '+m:k>0?' '+(k+1):'')};
 /* ПЧФ — окремий допуск (позначка «<id ЧФ>~p» у p.t) */
 const canPF=(p,T)=>Array.isArray(p.t)&&p.t.includes(T.id+'~p')&&!gOff(T,p.g);
 const can=(p,T)=>{const B=baseT(T);return Array.isArray(p.t)&&p.t.includes(B.id)&&!gOff(B,p.g)&&(!B.sex||p.k===B.sex)};
@@ -356,9 +357,15 @@ function csFill(d,c,k){if(!canEdit())return;const x=mk(d);snap();CMAP=confMap();
  for(const id of[c,k]){const T=TY(id),sl=slotOf(x,T);sl.ids.forEach((v,j)=>{if(v&&!sl.pin[j]){unbump(st,v,d,T.cnt);sl.ids[j]=''}})}
  for(const id of[c,k])fillType(x,d,st,TY(id),new Set(allIds(x)));tidy(d);save();R();const e=emptyCount(d,x);
  toast(e?`Чергова служба: ${e} ${pl(e,'місце','місця','місць')} не заповнено — немає вільних людей`:'Чергову службу розставлено ✓',{l:'Скасувати',f:doUndo})}
+function csAdd(d,c,k){if(!canEdit())return;snap();const x=mk(d);CMAP=confMap();const st=stats(d.slice(0,7));
+ for(const id of[c,k]){const T=TY(id),sl=slotOf(x,T);if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;delete sl.n;normSlot(sl,T.slots);if(d>=today())fillType(x,d,st,T,new Set(allIds(x)))}
+ tidy(d);save();R();const e=emptyCount(d,x);toast(e?`${csN(TY(c))}: ${e} ${pl(e,'місце','місця','місць')} не заповнено`:`${csN(TY(c))} додано ✓`,{l:'Скасувати',f:doUndo})}
 function csOff(d,c,k){if(!canEdit())return;snap();const x=mk(d);for(const id of[c,k]){const T=TY(id),sl=slotOf(x,T),def=T.wd.includes(dow(d));if(def)sl.on=false;else delete sl.on;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)}tidy(d);save();R();toast('Чергову службу прибрано з дня',{l:'Скасувати',f:doUndo})}
 /* разові наряди (ЧФ, ЧК2, ДК2 …) на кілька днів поспіль: з такого-то по таке-то число */
-const rangeTypes=()=>S.types.filter(T=>!T.wd.length);
+const rangeTypes=()=>S.types.filter(T=>!T.wd.length&&!(isDK(T)&&S.types.some(c=>isCH(c)&&c.id===T.pair&&!c.wd.length)));
+/* наряд(и) для обраного пункту: для ЧК з парою — ЧК і його ДК разом */
+const rangeSet0=T=>{const D=isCH(T)&&dkOf(T);return D&&!D.wd.length?[T,D]:[T]};
+const rangeName=T=>{const L=rangeSet0(T);return L.length>1?csN(T):T.name+' ('+T.short+')'};
 let RNG={t:'',a:'',b:''};
 /* групи, що не заступають: яка група, в який наряд, з якого по яке число */
 let GNF={g:[],t:'',a:'',b:''};
@@ -387,17 +394,18 @@ function goffDel(id){if(!canEdit())return;snap();S.set.goff=(S.set.goff||[]).fil
 function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!L.some(t=>t.id===RNG.t))RNG.t=L[0].id;if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
  if(FOLD.rng)return foldH('rng','Наряд на кілька днів','показати');
  return foldH('rng','Наряд на кілька днів','сховати')+`
- <div class="frow"><label>Наряд</label><select onchange="RNG.t=this.value">${L.map(t=>`<option value="${t.id}"${t.id===RNG.t?' selected':''}>${esc(t.name)} (${esc(t.short)})</option>`).join('')}</select></div>
+ <div class="frow"><label>Наряд</label><select onchange="RNG.t=this.value">${L.map(t=>`<option value="${t.id}"${t.id===RNG.t?' selected':''}>${esc(rangeName(t))}</option>`).join('')}</select></div>
  <div class="row2"><input type="date" value="${RNG.a}" onchange="RNG.a=this.value;if(RNG.b<RNG.a){RNG.b=RNG.a;R()}" aria-label="З якого числа"><input type="date" value="${RNG.b}" min="${RNG.a}" onchange="RNG.b=this.value" aria-label="По яке число"></div>
  <div class="row2"><button class="sec sm" onclick="rangeSet(true)">＋ Поставити</button><button class="sec sm" onclick="rangeSet(false)">Прибрати</button></div>
  <div class="hint">Наряд з’явиться в кожен день із першої дати по другу включно, і в нього одразу підберуться люди. «Прибрати» — забирає його з цих днів (поставлені вручну 📌 теж).</div>`}
-function rangeSet(on){if(!canEdit())return;const T=TY(RNG.t),a=RNG.a,b=RNG.b;if(!T)return;if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
- const n=dnum(b)-dnum(a)+1;if(n>366)return toast('Не більше року за раз');snap();CMAP=confMap();let e=0;
- for(let d=a;d<=b;d=addD(d,1)){const x=mk(d),sl=slotOf(x,T);
-  if(on){if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;if(d>=today()){const st=stats(d.slice(0,7));sl.ids.forEach((v,j)=>{if(v&&!sl.pin[j]){unbump(st,v,d,T.cnt);sl.ids[j]=''}});fillType(x,d,st,T,new Set(allIds(x)));e+=sl.ids.filter(v=>!v).length}}
-  else{if(!T.wd.includes(dow(d)))delete sl.on;else sl.on=false;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)}
+function rangeSet(on){if(!canEdit())return;const T0=TY(RNG.t),a=RNG.a,b=RNG.b;if(!T0)return;if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
+ const n=dnum(b)-dnum(a)+1;if(n>366)return toast('Не більше року за раз');snap();CMAP=confMap();let e=0;const L=rangeSet0(T0),nm0=L.length>1?csN(T0):T0.short;
+ for(let d=a;d<=b;d=addD(d,1)){const x=mk(d);
+  for(const T of L){const sl=slotOf(x,T);
+   if(on){if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;if(d>=today()){const st=stats(d.slice(0,7));sl.ids.forEach((v,j)=>{if(v&&!sl.pin[j]){unbump(st,v,d,T.cnt);sl.ids[j]=''}});fillType(x,d,st,T,new Set(allIds(x)));e+=sl.ids.filter(v=>!v).length}}
+   else{if(!T.wd.includes(dow(d)))delete sl.on;else sl.on=false;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)}}
   tidy(d)}
- save();R();toast(on?`«${T.short}» поставлено на ${n} ${pl(n,'день','дні','днів')}${e?` · ${e} ${pl(e,'місце','місця','місць')} не заповнено`:' ✓'}`:`«${T.short}» прибрано з ${n} ${pl(n,'дня','днів','днів')}`,{l:'Скасувати',f:doUndo})}
+ save();R();toast(on?`«${nm0}» поставлено на ${n} ${pl(n,'день','дні','днів')}${e?` · ${e} ${pl(e,'місце','місця','місць')} не заповнено`:' ✓'}`:`«${nm0}» прибрано з ${n} ${pl(n,'дня','днів','днів')}`,{l:'Скасувати',f:doUndo})}
 /* розставити лише один наряд цього дня: ручні (📌) лишаються, інші наряди дня не змінюються */
 function fillOne(d,tid){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;snap();const sl=slotOf(x,T),st=stats(d.slice(0,7)),had=sl.ids.some(Boolean);
  sl.ids.forEach((v,j)=>{if(v&&!sl.pin[j]){unbump(st,v,d,T.cnt);sl.ids[j]=''}});
@@ -671,7 +679,11 @@ function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days
 
 
   h+=sl.ids.map((v,j)=>slotRow(d,x,st,'t:'+Ty.id,j,slLbl(Ty,sl,j),v,sl.pin[j],past,Ty.lead&&j===0?cands.filter(p=>canLead(p,Ty)):isCF(Ty)&&j>0?active().filter(p=>canPF(p,Ty)&&!gNo(p,Ty,d)):cands,Ty)).join('')};
- S.types.forEach(Ty=>{const cs=csOf(Ty);if(cs&&Ty===cs.D)return;one(Ty,cs);if(cs)one(cs.D,cs)});
+ const prOf=Ty=>{const C=isCH(Ty)?Ty:isDK(Ty)?S.types.find(t=>isCH(t)&&t.id===Ty.pair):null;const D=C&&dkOf(C);return C&&D?{C,D}:null};
+ S.types.forEach(Ty=>{const pr=prOf(Ty);
+  /* обидва не стоять цього дня — один рядок «Чергова служба … — цього дня немає · Додати» */
+  if(pr&&!shown(pr.C)&&!shown(pr.D)){if(Ty===pr.C)h+=`<div class="inact"><span>${esc(csN(pr.C))} — цього дня немає</span><button class="sec sm" style="width:auto" onclick="csAdd('${d}','${pr.C.id}','${pr.D.id}')">Додати</button></div>`;return}
+  const cs=csOf(Ty);if(cs&&Ty===cs.D)return;one(Ty,cs);if(cs)one(cs.D,cs)});
  x.ex.forEach((e,i)=>{const cands=active().filter(p=>e.kd.includes(p.k));
   h+=`<div class="exb"><div class="st">${esc(e.n)} <span class="mu">· ${e.kd.map(k=>KN[k].toLowerCase()).join(', ')}${e.nc?' · не рахується':''}</span></div>`
   +e.ids.map((v,j)=>slotRow(d,x,st,'e:'+i,j,'№'+(j+1),v,e.pin[j],past,cands,null)).join('')
