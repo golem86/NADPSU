@@ -997,12 +997,14 @@ function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
  h+=A.length?`<div class="total">Усього: <b>${A.length}</b> ${pl(A.length,'людина','людини','людей')}<span class="mu"> · ${A.length-af} ${pl(A.length-af,'хлопець','хлопці','хлопців')}, ${af} ${pl(af,'дівчина','дівчини','дівчат')}</span></div>`:`<div class="hint">Поки нікого.</div>`;
  if(S.people.length)h+=`<input type="search" id="pq" placeholder="🔍 Пошук за прізвищем" value="${esc(PQ)}" oninput="PQ=this.value;pSearch()" style="width:100%;margin-top:10px" autocomplete="off"><div id="pres">${pResults()}</div>`;
  h+=`<div id="pgr"${PQ.trim()?' hidden':''}>`;
- const GS=groups(),G0=S.people.filter(p=>p.gone).sort(byName);if(!GS.includes(PG)&&PG!==GONE)PG=GS[0];if(PG===GONE&&!G0.length)PG=GS[0];
- h+=`<div class="chips" style="margin:10px 0 6px">${GS.map((g,gi)=>{const n=active().filter(p=>p.g===g).length;return `<button class="${PG===g?'on':''}" onclick="PG=groups()[${gi}];R()">${esc(gName(g))} <span class="mu">${n}</span></button>`}).join('')}${G0.length?`<button class="${PG===GONE?'on':''}" onclick="PG=GONE;R()">Вибули <span class="mu">${G0.length}</span></button>`:''}</div>`;
- if(PG===GONE)h+=G0.map(p=>`<div class="pr" style="opacity:.6" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm">${esc(p.name)} <span class="rk">${esc(gName(p.g))}</span></div><span class="chev">›</span></div>`).join('');
- else{const L=active().filter(p=>p.g===PG).sort(byName),nf=L.filter(p=>p.k==='f').length,na=L.filter(p=>offOn(p,T)).length;
-  h+=`<div class="hint" style="margin:0 0 6px">${L.length-nf} ${pl(L.length-nf,'хлопець','хлопці','хлопців')}, ${nf} ${pl(nf,'дівчина','дівчини','дівчат')}${na?` · <span class="dng">${na} недоступні сьогодні</span>`:''}</div>`;
-  L.forEach(p=>h+=pRow(p,T,t,cm))}
+ for(const[gi,g]of groups().entries()){const L=active().filter(p=>p.g===g).sort(byName),nf=L.filter(p=>p.k==='f').length;
+  const op=OPEN.has(g),na=L.filter(p=>offOn(p,T)).length;
+  h+=`<div class="pr gh" onclick="tgG(groups()[${gi}])" role="button" aria-expanded="${op}"><div class="nm"><b>${esc(gName(g))}</b><span class="rk">${L.length}</span><div class="cnt">${L.length-nf} ${pl(L.length-nf,'хлопець','хлопці','хлопців')}, ${nf} ${pl(nf,'дівчина','дівчини','дівчат')}${na?` · <span class="dng"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg> ${na} недоступн${na===1?'ий':'і'}</span>`:''}</div></div><span class="chev">${op?'▾':'▸'}</span></div>`;
+  if(op)L.forEach(p=>h+=pRow(p,T,t,cm))}
+ const G=S.people.filter(p=>p.gone).sort(byName);
+ if(G.length){const op=OPEN.has(GONE);
+  h+=`<div class="pr gh" onclick="tgG(GONE)" role="button" aria-expanded="${op}"><div class="nm"><b>Вибули</b><span class="rk">${G.length}</span></div><span class="chev">${op?'▾':'▸'}</span></div>`;
+  if(op)h+=G.map(p=>`<div class="pr" style="opacity:.6" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm">${esc(p.name)} <span class="rk">${esc(gName(p.g))}</span></div><span class="chev">›</span></div>`).join('')}
  return h+'</div>'}
 function pRow(p,T,t,cm,sg){const cur=offOn(p,T),nx=!cur&&p.off.filter(o=>o.from>T).sort((a,b)=>a.from<b.from?-1:1)[0],a=t[p.id],ts=tShort(p);
    const lastD=a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'';
