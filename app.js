@@ -189,6 +189,7 @@ function ents(s){const m={};
  for(const d in s.days)m['d|'+d]=JSON.stringify(s.days[d]);
  return m}
 function save(){
+ if(MODE==='cloud'&&canEdit()&&LASTJ)ensureDay(LASTJ);
  const NJ=JSON.stringify(S);if(LASTJ&&NJ!==LASTJ){if(Date.now()-LASTB>6e5)backup(LASTJ,'автоматично');pushU(LASTJ,NJ)}LASTJ=NJ;
  if(MODE==='local'){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Не вдалося зберегти дані на пристрої!')}return}
  if(!canEdit()||!window.CLOUD)return;
@@ -206,8 +207,7 @@ function cloudData(M,MO){
  CEMPTY=!M||!(M.people||M.types);
  S=migrate({people:Object.values((M&&M.people)||{}),types:Object.values((M&&M.types)||{}),conf:Object.values((M&&M.conf)||{}),set:(M&&M.set)||{},days});
  PREV=CEMPTY?{}:ents(S);LASTJ=CEMPTY?'':JSON.stringify(S);const first=CST!=='ready';CST='ready';
- /* раз на день — окрема копія в базі (зберігається 30 днів) */
- if(first&&!CEMPTY&&canEdit()&&localStorage.getItem(LS+'_daily')!==today()){localStorage.setItem(LS+'_daily',today());backup(LASTJ,'щоденна копія',true)}safeR();if(first&&tab==='g')scrollToday()}
+ if(!CEMPTY&&canEdit())ensureDay(LASTJ);safeR();if(first&&tab==='g')scrollToday()}
 window.onCloudErr=e=>{console.error(e);const c=(e&&e.code)||'';
  CERR=c==='permission-denied'?'Немає доступу до бази. Перевірте правила (Rules) у Firebase.':'Помилка зʼєднання зі спільною базою: '+(c||e.message||e);
  if(CST!=='ready'){CST='error';R()}else toast(CERR)};
@@ -550,13 +550,35 @@ function navU(){const u=$('undob'),d=$('redob');if(!u||!d)return;const on=CST===
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
  const k=e.key.toLowerCase();if((k==='z'||k==='я')&&!e.shiftKey){e.preventDefault();undoS()}else if(k==='y'||k==='н'||((k==='z'||k==='я')&&e.shiftKey)){e.preventDefault();redoS()}});
 function snap(r){UNDO=JSON.stringify(S);UNDON=UST.length;backup(UNDO,r||'перед зміною')}
+/* ---------- щоденні резервні копії (стан на 00:00) ----------
+   Перед першою зміною за день (або при першому відкритті редактором) у базу пишеться стан,
+   який був до будь-яких змін цього дня, — тобто стан на 00:00. Якщо в якийсь день ніхто нічого
+   не змінював, стан того дня такий самий, як у найближчої попередньої копії. Тримаються 8 днів. */
+let DAYOK='',DL=null,DERR='';
+function ensureDay(j){if(MODE!=='cloud'||!window.CLOUD||!canEdit()||!j)return;const d=today();if(DAYOK===d)return;DAYOK=d;
+ window.CLOUD.dayGet(d).then(x=>{if(x)return;return window.CLOUD.daySet(d,(x=>({d,t:Date.now(),j,n:x.n,dd:x.d}))(sumJ(j))).then(()=>{DL=null;
+  window.CLOUD.dayList().then(L=>L.filter(b=>b.d<addD(d,-8)).forEach(b=>window.CLOUD.dayDel(b.d).catch(()=>{}))).catch(()=>{})})}).catch(e=>{console.error('day',e);DAYOK=''})}
+async function loadDays(){DERR='';try{DL=(await window.CLOUD.dayList()).sort((a,b)=>a.d<b.d?1:-1)}catch(e){console.error(e);DL=[];DERR='Не вдалося завантажити: '+(e.code||e.message)}if(SH&&SH.t==='bk')R()}
+function bkRows(){const T=today(),rows=[];for(let i=0;i<7;i++){const d=addD(T,-i),b=(DL||[]).find(x=>x.d<=d);rows.push({d,b})}return rows}
+function sheetBk(){if(!canEdit())return null;
+ let h=`<div class="shh"><div><div class="sht">Резервні копії</div><div class="mu">Стан графіка на 00:00 кожного дня за останній тиждень</div></div>${xBtn}</div>`;
+ if(MODE!=='cloud')return h+'<div class="hint">Щоденні копії працюють лише зі спільною базою. Користуйтеся «Зберегти файл».</div>';
+ if(DL==null){setTimeout(loadDays,0);return h+'<div class="hint">Завантаження…</div>'}
+ if(DERR)h+=`<div class="warnbox">${esc(DERR)}</div>`;
+ const cur=sumJ(JSON.stringify(S));
+ h+=`<div class="hint">Зараз: ${cur.n} ${pl(cur.n,'людина','людини','людей')}, ${cur.d} ${pl(cur.d,'день','дні','днів')} у графіку.</div>`;
+ h+=bkRows().map(({d,b})=>`<div class="of"><span><b>${fdl(d)}, ${WD[dow(d)]}</b> · 00:00${d===today()?' <span class="mu">(сьогодні)</span>':''}<br><span class="mu">${b?`${b.n} ${pl(b.n,'людина','людини','людей')}, ${b.dd} ${pl(b.dd,'день','дні','днів')} у графіку`:'копії немає'}</span></span>${b?`<button class="sec sm${CF==='bk'+d?' dng':''}" onclick="restoreDay('${d}')">${CF==='bk'+d?'Точно?':'Повернути'}</button>`:''}</div>`).join('');
+ return h+`<div class="hint">Копія створюється автоматично перед першою зміною кожного дня, тож це стан графіка на початок дня (00:00). «Повернути» — графік стане таким, як був тоді; повернення можна скасувати кнопкою «Скасувати» у повідомленні або ↶.</div>`}
+function restoreDay(d){const r=bkRows().find(x=>x.d===d);if(!r||!r.b)return;if(!ask('bk'+d))return;
+ let o;try{o=JSON.parse(r.b.j)}catch(e){return toast('Ця копія пошкоджена')}
+ snap();S=migrate(o);CEMPTY=false;save();closeSh();R();toast('Повернуто стан на 00:00 '+fdl(d),{l:'Скасувати',f:doUndo})}
 /* ---------- попередні стани ---------- */
 const HMAX=40,HLOC=LS+'_hist';let LASTJ='',LASTB=0,LASTBJ='',HL=null,HERR='';
 const sumJ=j=>{try{const x=JSON.parse(j);return{n:(x.people||[]).filter(p=>!p.gone).length,d:Object.keys(x.days||{}).length}}catch(e){return{n:0,d:0}}};
 const histLocal=()=>{try{return JSON.parse(localStorage.getItem(HLOC))||[]}catch(e){return[]}};
 function backup(j,r,force){if(!j||(!force&&j===LASTBJ))return;LASTBJ=j;LASTB=Date.now();const o={t:Date.now(),r:r||'',j,...sumJ(j)};
  if(MODE==='local'){const L=histLocal();L.unshift(o);try{localStorage.setItem(HLOC,JSON.stringify(L.slice(0,20)))}catch(e){}}
- else if(window.CLOUD&&canEdit())window.CLOUD.backup(o).catch(e=>console.error('backup',e))}
+}
 async function loadHist(){HERR='';
  if(MODE==='local'){HL=histLocal();return R()}
  try{const L=await window.CLOUD.listBackups(),keep=(b,i)=>i<HMAX||(b.r==='щоденна копія'&&Date.now()-b.t<31*864e5);HL=L.filter(keep);L.filter((b,i)=>!keep(b,i)).forEach(b=>window.CLOUD.delBackup(b.t).catch(()=>{}))}
@@ -622,7 +644,7 @@ function R(){
  ['g','p','t'].forEach(k=>$('t_'+k).classList.toggle('on',tab===k));
  const sh=$('sh');
  if(SH){const old=$('sb'),st=old&&!SHF?old.scrollTop:0;
-  const f={d:()=>sheetDay(SH.d),p:()=>sheetP(SH.id),set:sheetSet,gm:sheetGM,types:sheetTypes,conf:sheetConf,hist:sheetHist}[SH.t];
+  const f={d:()=>sheetDay(SH.d),p:()=>sheetP(SH.id),set:sheetSet,gm:sheetGM,types:sheetTypes,conf:sheetConf,hist:sheetHist,bk:sheetBk}[SH.t];
   const body=f?f():null;
   if(body==null){SH=null;return R()}
   sh.innerHTML=`<div class="ov" onclick="closeSh()"></div><div class="sh${SHF?' in':''}" role="dialog" aria-modal="true"><div class="sb" id="sb">${body}</div></div>`;
@@ -1210,7 +1232,7 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  <div class="card" style="margin-top:8px">${confBox()}</div>
  <div class="st">Резервна копія</div>
  <div class="hint">${MODE==='cloud'?'Дані зберігаються в спільній базі. Файл-копія — на випадок, якщо щось зіпсують.':'Усі дані зберігаються лише на цьому пристрої. Регулярно робіть копію, щоб не втратити їх або щоб перенести на інший телефон.'}</div>
- <button class="sec wide" onclick="HL=null;openSh({t:'hist'})" style="margin:0 0 8px">🕘 Збережені стани — повернути графік</button>
+ <button class="sec wide" onclick="DL=null;openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за тиждень (00:00 кожного дня)</button>
  <div class="row2"><button class="sec" onclick="exp()">⬇ Зберегти файл</button><button class="sec" onclick="$('imf').click()">⬆ Відновити з файлу</button></div>
  <input type="file" id="imf" accept=".json,application/json" hidden onchange="imp(this)">`}
  if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;

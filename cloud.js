@@ -8,7 +8,7 @@ if (cfg) {
     const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
     const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
     const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDocs, deleteDoc, query, orderBy } = fs;
+    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDoc, getDocs, deleteDoc, query, orderBy } = fs;
 
     const app = initializeApp(cfg);
     const auth = getAuth(app);
@@ -23,6 +23,7 @@ if (cfg) {
     const mainRef = doc(db, 'naryad', 'main');
     const monthsRef = collection(db, 'naryad', 'main', 'months');
     const backRef = collection(db, 'naryad', 'main', 'backups');
+    const dayRef = collection(db, 'naryad', 'main', 'daily');
     let unsub = [];
 
     window.CLOUD = {
@@ -45,6 +46,11 @@ if (cfg) {
       backup(o) { return setDoc(doc(backRef, String(o.t)), o); },
       async listBackups() { const q = await getDocs(query(backRef, orderBy('t', 'desc'))); const r = []; q.forEach((d) => r.push(d.data())); return r; },
       delBackup(t) { return deleteDoc(doc(backRef, String(t))); },
+      /* щоденні копії: naryad/main/daily/{рррр-мм-дд} — стан на 00:00 цього дня */
+      async dayGet(d) { const s = await getDoc(doc(dayRef, d)); return s.exists() ? s.data() : null; },
+      daySet(d, o) { return setDoc(doc(dayRef, d), o); },
+      async dayList() { const q = await getDocs(dayRef); const r = []; q.forEach((x) => r.push(x.data())); return r; },
+      dayDel(d) { return deleteDoc(doc(dayRef, d)); },
       /* ops: [{k:'people'|'types'|'conf'|'set'|'d', id, val}] ; val === null — видалити */
       write(ops) {
         const b = writeBatch(db);
