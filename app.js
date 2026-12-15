@@ -448,7 +448,7 @@ function goffBox(){const G=groups().filter(Boolean);if(!G.length)return'';const 
  <div class="wd" style="margin-top:8px">${G.map(g=>`<button class="${GNF.g.includes(g)?'on':''}" onclick="goffTg('${esc(g)}')">${esc(g)}</button>`).join('')}</div>
  <div class="frow"><label>Наряд</label><select onchange="GNF.t=this.value"><option value="">Усі наряди</option>${tl.map(t=>`<option value="${t.id}"${t.id===GNF.t?' selected':''}>${esc(t.name)} (${esc(t.short)})</option>`).join('')}</select></div>
  <div class="row2"><input type="date" value="${GNF.a}" onchange="GNF.a=this.value;if(GNF.b<GNF.a){GNF.b=GNF.a;R()}" aria-label="З якого числа"><input type="date" value="${GNF.b}" min="${GNF.a}" onchange="GNF.b=this.value" aria-label="По яке число"></div>
- <button class="sec sm" style="width:100%" onclick="goffAdd()"${GNF.g.length?'':' disabled'}>${GNF.g.length?`＋ ${GNF.g.length>1?'Групи':'Група'} ${GNF.g.map(esc).join(', ')} не ${GNF.g.length>1?'заступають':'заступає'}`:'Оберіть одну або кілька груп'}</button>
+ <button class="sec sm" style="width:100%;margin-top:10px" onclick="goffAdd()"${GNF.g.length?'':' disabled'}>${GNF.g.length?`＋ ${GNF.g.length>1?'Групи':'Група'} ${GNF.g.map(esc).join(', ')} не ${GNF.g.length>1?'заступають':'заступає'}`:'Оберіть одну або кілька груп'}</button>
  <div class="hint">У цей період люди обраної групи не ставитимуться в цей наряд (ЧК2 і ДК2 — разом із ЧК і ДК). Уже складений графік не змінюється — натисніть «Перескласти графік».</div>`}
 function goffTg(g){GNF.g=GNF.g.includes(g)?GNF.g.filter(x=>x!==g):[...GNF.g,g];R()}
 function goffAdd(){if(!canEdit())return;const{g,t,a,b}=GNF;if(!g.length)return toast('Оберіть групу');if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
