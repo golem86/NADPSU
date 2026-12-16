@@ -491,8 +491,12 @@ function index(){const days={},mc={},ord={};
   new Set(allIds(x)).forEach(i=>{(days[i]||(days[i]=new Set())).add(dn)});
   new Set(cntIds(x)).forEach(i=>{const k=i+'|'+M;mc[k]=(mc[k]||0)+1;ord[i+'|'+d]=mc[k]})});
  return{days,mc,ord}}
-function issues(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set();
+/* x.imp — хто з цього дня внесений з тексту (документа): для них зауважень не показуємо.
+   Інші дні (у т. ч. наступні) перевіряються як завжди, з урахуванням цих нарядів */
+function issues(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set(),IM=new Set(Array.isArray(x.imp)?x.imp:[]);
+ const all=allIds(x);if(all.length&&all.every(i=>IM.has(i)))return out;
  allSlots(x).forEach(([key,j,i,cnt,lab])=>{if(!i)return;const p=PP(i);if(!p)return;
+  if(IM.has(i)){ids.add(i);if(!seen[i])seen[i]=lab;return}
   if(seen[i]){out.push(`${p.name} стоїть двічі (${seen[i]} і ${lab})`);return}
   seen[i]=lab;ids.add(i);
   if(key.startsWith('t:')){const T=TY(key.slice(2)),pf=T&&isCF(T)&&j>0;if(T&&!(pf?canPF(p,T):can(p,T)))out.push(`${p.name} — не допущений до «${pf?'ПЧФ':T.short}»`)}
@@ -504,7 +508,7 @@ function issues(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set();
  S.types.forEach(T=>{if(!T.same)return;const sl=x.s[T.id];if(!sl)return;const K=sl.ids.map(PP).filter(Boolean);
   if(K.length>1&&new Set(K.map(grp)).size>1)out.push(`${T.short}: різного рівня (сержанти разом із солдатами)`)});
  S.types.forEach(T=>{const sl=x.s[T.id];if(sl&&sl.ids.some(Boolean)&&!isOn(T,d,x))out.push(`«${T.short}» цього дня не передбачено, але там стоять люди`)});
- S.conf.forEach(c=>{if(ids.has(c.a)&&ids.has(c.b))out.push(`${nm(c.a)} і ${nm(c.b)} — конфлікт інтересів${c.note?' ('+c.note+')':''}`)});
+ S.conf.forEach(c=>{if(ids.has(c.a)&&ids.has(c.b)&&!(IM.has(c.a)&&IM.has(c.b)))out.push(`${nm(c.a)} і ${nm(c.b)} — конфлікт інтересів${c.note?' ('+c.note+')':''}`)});
  return out}
 
 /* ---------- стан інтерфейсу ---------- */
@@ -1347,7 +1351,8 @@ function imApply(){if(!canEdit()||!IMP)return;const P=IMP,{CH,DK}=imTypes();snap
  Object.keys(P.rows).sort().forEach(d=>{const r=P.rows[d],x=mk(d);
   [[CH,r.ch],[DK,r.dk.slice().sort((a,b)=>fk(a)-fk(b))],[PR,r.pr]].forEach(([T,ids])=>{if(!T||!ids.length)return;
    const sl=x.s[T.id]||(x.s[T.id]={ids:[],pin:[]});if(T.wd.includes(dow(d)))delete sl.on;else sl.on=true;
-   if(ids.length===T.slots)delete sl.n;else sl.n=ids.length;sl.ids=ids.slice();sl.pin=ids.map(()=>true);delete sl.comp;n+=ids.length})});
+   if(ids.length===T.slots)delete sl.n;else sl.n=ids.length;sl.ids=ids.slice();sl.pin=ids.map(()=>true);delete sl.comp;n+=ids.length;
+   x.imp=[...new Set([...(Array.isArray(x.imp)?x.imp:[]),...ids])]})});
  const k=Object.keys(P.rows).length;IMT='';IMP=null;save();closeSh();R();
  toast(`Внесено ${n} ${pl(n,'наряд','наряди','нарядів')} за ${k} ${pl(k,'день','дні','днів')}`,{l:'Скасувати',f:doUndo})}
 
