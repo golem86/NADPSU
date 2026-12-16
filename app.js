@@ -540,8 +540,8 @@ function pushU(oj,nj){const l=diffL(oj,nj),top=UST[UST.length-1],now=Date.now();
  if(top&&top.l===l&&now-top.t<3000)top.t=now;else{UST.push({j:oj,t:now,l});if(UST.length>100)UST.shift()}
  RST=[];navU()}
 function applyJ(j){S=migrate(JSON.parse(j));CEMPTY=false;LASTJ=JSON.stringify(S);save();R()}
-function undoS(){const e=UST.pop();if(!e)return toast('Немає що скасовувати');RST.push({j:JSON.stringify(S),t:Date.now(),l:e.l});applyJ(e.j);toast('↶ Скасовано: '+e.l)}
-function redoS(){const e=RST.pop();if(!e)return toast('Немає що повертати');UST.push({j:JSON.stringify(S),t:Date.now(),l:e.l});applyJ(e.j);toast('↷ Повернуто: '+e.l)}
+function undoS(){const e=UST.pop();if(!e)return toast('Немає що скасовувати');RST.push({j:JSON.stringify(S),t:Date.now(),l:e.l});applyJ(e.j);toast('Скасовано: '+e.l,null,ICU)}
+function redoS(){const e=RST.pop();if(!e)return toast('Немає що повертати');UST.push({j:JSON.stringify(S),t:Date.now(),l:e.l});applyJ(e.j);toast('Повернуто: '+e.l,null,ICR)}
 let LASTJX='';function undoQ(){const e=UST.pop();RST.push({j:LASTJX,t:Date.now(),l:e.l});LASTJX=e.j}
 function redoQ(){const e=RST.pop();UST.push({j:LASTJX,t:Date.now(),l:e.l});LASTJX=e.j}
 function jumpU(k){LASTJX=JSON.stringify(S);if(k.startsWith('u')){const i=+k.slice(1);while(UST.length>i)undoQ()}else{const i=+k.slice(1);while(RST.length>i)redoQ()}applyJ(LASTJX);toast('Перейшли до вибраного стану')}
@@ -608,8 +608,9 @@ function restoreH(t){const b=(HL||[]).find(x=>x.t===t);if(!b)return;if(!ask('hr'
 /* «Скасувати» у повідомленні: скасовує лише ту дію, після якої зʼявилось повідомлення.
    Якщо після неї вже були інші зміни — нічого не чіпає (раніше повертався застарілий стан і губились правки). */
 function doUndo(){if(!UNDO)return;const ok=UST.length===UNDON+1;UNDO=null;UNDON=-1;if(!ok)return toast('Після цього вже були інші зміни — скористайтеся кнопкою ↶ Назад угорі');undoS()}
-function toast(msg,act){const el=$('toast');TA=act?act.f:null;
- el.innerHTML=`<span>${esc(msg)}</span>${act?`<button onclick="const f=TA;hideToast();f&&f()">${esc(act.l)}</button>`:''}`;
+const ICU=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>`,ICR=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>`;
+function toast(msg,act,ic){const el=$('toast');TA=act?act.f:null;
+ el.innerHTML=`${ic?`<span class="tic">${ic}</span>`:''}<span>${esc(msg)}</span>${act?`<button onclick="const f=TA;hideToast();f&&f()">${esc(act.l)}</button>`:''}`;
  el.classList.add('show');clearTimeout(TT);TT=setTimeout(hideToast,act?8000:3800)}
 function hideToast(){$('toast').classList.remove('show');TA=null}
 function ask(k){if(CF===k){CF='';return true}CF=k;R();return false}
