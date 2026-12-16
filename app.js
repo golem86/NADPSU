@@ -861,7 +861,11 @@ function xform(d){return `<div class="xf"><div class="st" style="margin-top:4px"
  <button class="pri" onclick="addX('${d}',1)" style="margin-top:8px">Додати й підібрати людей</button>
  <div class="hint">Якщо такий наряд буває регулярно — краще додайте його у «Види нарядів», тоді він складатиметься автоматично.</div></div>`}
 function slotByKey(x,key){if(key.startsWith('t:')){const T=TY(key.slice(2));return T?slotOf(x,T):null}return x.ex[+key.slice(2)]}
-function setSlot(d,key,i,v){if(!canEdit())return;const x=mk(d),sl=slotByKey(x,key);if(!sl)return;sl.ids[i]=v;sl.pin[i]=!!v;tidy(d);save();R()}
+function setSlot(d,key,i,v){if(!canEdit())return;const x=mk(d),sl=slotByKey(x,key);if(!sl)return;sl.ids[i]=v;sl.pin[i]=!!v;if(!v)trimPast(d,x);tidy(d);save();R()}
+/* минулий день: порожні місця понад звичайну кількість (напр., другий ЧК, четвертий ДК) прибираються */
+function trimPast(d,x){if(d>=today())return;for(const tid in x.s){const sl=x.s[tid],T=TY(tid);if(!T||!(sl.ids.length>T.slots))continue;
+ while(sl.ids.length>T.slots){const j=sl.ids.lastIndexOf('');if(j<0)break;sl.ids.splice(j,1);sl.pin.splice(j,1)}
+ if(sl.ids.length===T.slots)delete sl.n;else sl.n=sl.ids.length}}
 function tp(d,key,i){const x=mk(d),sl=slotByKey(x,key);if(!sl)return;sl.pin[i]=!sl.pin[i];save();R()}
 const ADDN={};
 function addN(d,tid,dl){const T=TY(tid);if(!T)return;const k=d+'|'+tid;ADDN[k]=Math.max(1,Math.min(20,(ADDN[k]||T.slots)+dl));R()}
