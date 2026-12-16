@@ -1370,4 +1370,15 @@ function imApply(){if(!canEdit()||!IMP)return;const P=IMP,{CH,DK}=imTypes();snap
 
 /* ---------- старт ---------- */
 R();scrollToday();
+/* автооновлення: коли на сайті виходить нова версія, відкрита сторінка підтягує її сама.
+   Повернулися на вкладку — оновлюємо одразу (якщо нічого не відкрито й не вводиться); під час роботи — лише пропонуємо. */
+const APPV=(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1];
+async function chkUpd(auto){if(!APPV||!navigator.onLine)return;
+ try{const t=await fetch('index.html?u='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'');const v=(t.match(/app\.js\?v=(\d+)/)||[])[1];
+  if(!v||v===APPV)return;
+  const ae=document.activeElement,busy=SH||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
+  if(auto&&!busy&&sessionStorage.getItem('updTo')!==v){sessionStorage.setItem('updTo',v);location.reload();return}
+  toast('Вийшла нова версія сайту',{l:'Оновити',f:()=>location.reload()})}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)chkUpd(true)});
+setTimeout(()=>chkUpd(true),3000);setInterval(()=>{if(!document.hidden)chkUpd(false)},10*60e3);
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
