@@ -822,11 +822,12 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
  if(ed){const NA=naList();if(NA.length)h+=`<div class="warnbox nab"><b>⛔ ${NA.length} ${pl(NA.length,'людина стоїть','людини стоять','людей стоять')} у наряді, коли ${NA.length>1?'недоступні':'недоступна'}</b><div style="margin:4px 0 8px">${NA.slice(0,6).map(z=>`${esc(nm(z.i))} — ${fdl(z.d)}`).join('<br>')}${NA.length>6?'<br>…':''}</div><button class="pri" onclick="naFix()">Замінити ${NA.length>1?'всіх':''} автоматично</button></div>`}
  if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="openSh({t:'set'})" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
  const gd=genDays(M),gen0=gd.some(d=>S.days[d]&&allIds(S.days[d]).length)||monthDaysFrom(M).some(d=>S.days[d]&&allIds(S.days[d]).length);
- let full=0,prob=0,emp=0,empU=0,unf=0,unfA='',unfB='',hid=0,np=0;const cards=[];const fold=M===curMonth()&&!PASTO;
+ let full=0,prob=0,emp=0,empU=0,unf=0,unfA='',unfB='',hid=0,np=0;const FD=Object.keys(S.days).sort()[0]||'9999';const cards=[];const fold=M===curMonth()&&!PASTO;
  for(let k=1;k<=n;k++){const d=M+'-'+pad(k),x=S.days[d],iss=x?issues(d,x,ix):[];
-  if(iss.length)prob++;const e=emptyCount(d,x||ND());if(!e&&activeTypes(d,x||ND()).length)full++;if(d>=T&&gen0){
-   /* день без жодної людини — графік на нього ще не складали: це не «немає вільних людей» */
-   if(e&&!(x&&allIds(x).length)){empU+=e;unf++;if(!unfA)unfA=d;unfB=d}else emp+=e}
+  if(iss.length)prob++;const e=emptyCount(d,x||ND());if(!e&&activeTypes(d,x||ND()).length)full++;{const none=!(x&&allIds(x).length);
+   /* майбутні нескладені дні — не помилка, лишаємо без сповіщення; сповіщаємо лише про минулі дні без нарядів (після першого дня з даними) */
+   if(d>=T){if(gen0&&!(e&&none))emp+=e}
+   else if(e&&none&&d>=FD){empU+=e;unf++;if(!unfA)unfA=d;unfB=d}}
   if(!vis(d)){hid++;continue}
   if(fold&&d<T){np++;continue}
   if(MINE&&!ed&&ME&&!(x&&allIds(x).includes(ME)))continue;
@@ -839,7 +840,7 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   h+=`<div class="card"><div class="sumr"><div><div class="big">${full}<small> / ${n}</small></div><div class="hint" style="margin:2px 0 0">днів повністю заповнено</div></div>${prob?`<div class="pill w">⚠ ${prob} ${pl(prob,'день','дні','днів')} із зауваженнями</div>`:emp+empU?`<div class="pill w">${emp+empU} ${pl(emp+empU,'порожнє місце','порожні місця','порожніх місць')}</div>`:full?'<div class="pill o">✓ без зауважень</div>':''}</div>`
   +(sw.length?`<div class="warnbox">${sw.map(esc).join('<br>')}</div>`:'')
   +(()=>{const F=fixable(M);return F.length?`<button class="sec wide" onclick="fixBtn('${F.join(',')}')">🔧 Прибрати зауваження · ${F.length} ${pl(F.length,'день','дні','днів')} з сьогодні</button>`:''})()
-  +(unf&&!sw.length?`<div class="warnbox">Графік ще не складено на ${unf} ${pl(unf,'день','дні','днів')} (${unfA===unfB?fdl(unfA):fdl(unfA)+' – '+fdl(unfB)}): ${empU} ${pl(empU,'місце порожнє','місця порожні','місць порожні')}. Натисніть «Перескласти графік» нижче, щоб їх заповнити.</div>`:'')
+  +(unf&&!sw.length?`<div class="warnbox">Не внесено наряди за ${unf} ${pl(unf,'минулий день','минулі дні','минулих днів')} (${unfA===unfB?fdl(unfA):fdl(unfA)+' – '+fdl(unfB)}): ${empU} ${pl(empU,'місце порожнє','місця порожні','місць порожні')}. Натисніть на день, щоб внести наряд.</div>`:'')
   +(emp&&!sw.length?`<div class="warnbox">${emp} ${pl(emp,'місце','місця','місць')} не заповнено (позначено «—»): вільних людей немає — усі допущені або недоступні, або стоять напередодні чи наступного дня, або мають конфлікт інтересів. Можна поставити когось вручну (зокрема з «Інших курсантів») або додати людей.</div>`:'')
   +(canGen?FOLD.reg?'':`<button class="pri" onclick="gn()">${gen0?'Перескласти графік':'Скласти графік'} · ${gd[0]===M+'-'+pad(n)?fdl(gd[0]):(+gd[0].slice(8))+'–'+fdl(M+'-'+pad(n))}</button><div class="hint">Те, що ви поставили вручну (📌), не зміниться. Минулі дні${M===curMonth()?' й сьогоднішній наряд':''} не чіпає.</div>`
    :`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
