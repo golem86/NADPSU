@@ -22,6 +22,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
+  // Перевірка нової версії (?u=…) іде завжди в мережу й не потрапляє в кеш
+  if (url.origin === self.location.origin && url.searchParams.has('u')) return;
+
   // Бібліотеки Firebase мають версію в адресі й не змінюються — беремо з кешу (щоб додаток відкривався без інтернету)
   if (url.host === SDK_HOST && url.pathname.startsWith('/firebasejs/')) {
     event.respondWith(

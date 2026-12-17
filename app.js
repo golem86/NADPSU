@@ -1481,7 +1481,7 @@ R();scrollToday();
    Повернулися на вкладку — оновлюємо одразу (якщо нічого не відкрито й не вводиться); під час роботи — лише пропонуємо. */
 const APPV=(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1];
 async function chkUpd(auto){if(!APPV||!navigator.onLine)return;
- try{const t=await fetch('index.html?u='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'');const v=(t.match(/app\.js\?v=(\d+)/)||[])[1];
+ try{const t=await fetch('./?u='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'');const v=(t.match(/app\.js\?v=(\d+)/)||[])[1];
   if(!v||v===APPV)return;
   const ae=document.activeElement,busy=SH||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
   if(auto&&!busy&&sessionStorage.getItem('updTo')!==v){sessionStorage.setItem('updTo',v);location.reload();return}
