@@ -1436,7 +1436,7 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  <div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього тижня.</div>
  <button class="sec wide" onclick="DL=null;openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за тиждень (00:00 кожного дня)</button>
 `}
- if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;
+ if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())?'<b>'+esc(window.CLOUD.email().replace(/@naryad\.local$/,' (спільний код)'))+'</b> · ':''}${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;
  else if(MODE==='local')h+=`<div class="st">Спільний доступ</div><div class="hint">Зараз дані лише на цьому пристрої. Щоб інші бачили той самий графік і могли його редагувати, підключіть спільну базу — інструкція у файлі SETUP.md.</div>`;
  return h}
 function setMax(v){S.set.max=Math.max(1,Math.min(15,v|0||3));save();R()}

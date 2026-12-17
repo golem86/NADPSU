@@ -63,6 +63,7 @@ if (cfg) {
         if (!isEd(cred.user)) { await signOut(auth); const e = new Error('Цей акаунт не має доступу редактора'); e.code = 'app/not-editor'; throw e; }
         return 'ed';
       },
+      email() { return (auth.currentUser && auth.currentUser.email) || ''; },
       logout() { return signOut(auth); },
       /* попередні стани: окремі документи naryad/main/backups/{час} */
       backup(o) { return setDoc(doc(backRef, String(o.t)), o); },
