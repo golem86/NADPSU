@@ -71,10 +71,22 @@ function sgSoFar(T,d,skipLead){let tot=0,sg=0;for(const k in S.days){if(k===d||k
  sl.ids.forEach((id,j)=>{if(!id||(skipLead&&j===0))return;const p=PP(id);if(!p)return;tot++;if(isLead(p))sg++})}return[tot,sg]}
 /* скільки сержантів поставити зараз, щоб за місяць вийшла потрібна частка */
 function sgNeed(T,d,n,skipLead){const[t,g]=sgSoFar(T,d,skipLead);return Math.max(0,Math.min(n,Math.round(sgShare()*(t+n))-g))}
-function dkBad(x){for(const D of dkList()){const c=chiefOf(x,D);if(!x.s[D.id]||!c)continue;const P=x.s[D.id].ids.map(PP).filter(Boolean);if(!P.length)continue;const C=chT(D).short;
+function dkIssue(x,D){const c=chiefOf(x,D);if(!x.s[D.id]||!c)return'';const P=x.s[D.id].ids.map(PP).filter(Boolean);if(!P.length)return'';const C=chT(D).short;
  if(!isLead(c)&&P.some(isLead))return`${C} — солдат (${c.name}), а в ${D.short} є сержант: з солдатом мають бути лише солдати`;
  if(P.some(isLead)&&P.some(p=>!isLead(p)))return`У ${D.short} і солдати, і сержанти — мають бути або всі солдати, або всі сержанти`;
- const h=P.find(p=>rnk(p)>rnk(c));if(h)return`У ${D.short} ${h.name} (${RS[h.r]}) старший за званням за ${C} ${c.name} (${RS[c.r]})`}return''}
+ const h=P.find(p=>rnk(p)>rnk(c));if(h)return`У ${D.short} ${h.name} (${RS[h.r]}) старший за званням за ${C} ${c.name} (${RS[c.r]})`;return''}
+function dkBad(x){for(const D of dkList()){const m=dkIssue(x,D);if(m)return m}return''}
+/* склад наряду (напр. ДК: 1 дівчина + 2 хлопці) — перевіряємо, коли всі місця заповнені */
+const compOf=(x,T)=>{const sl=x.s[T.id];if(!sl)return'';return sl.comp&&sl.comp.length===sl.ids.length?sl.comp:(T.comp&&T.comp.length===sl.ids.length?T.comp:'')};
+function compIssue(x,T){const comp=compOf(x,T),sl=x.s[T.id];if(!comp||!sl||sl.ids.some(v=>!v))return'';
+ const P=sl.ids.map(PP).filter(Boolean);if(P.length!==sl.ids.length)return'';
+ const L=k=>({f:['дівчина','дівчини','дівчат'],m:['хлопець','хлопці','хлопців'],ch:['черговий','чергові','чергових']}[k]||[k,k,k]);
+ const txt=cnt=>CATS.filter(k=>cnt[k]).map(k=>`${cnt[k]} ${pl(cnt[k],...L(k))}`).join(' + ')||'нікого';
+ const need={},have={};comp.split('').forEach(k=>need[k]=(need[k]||0)+1);P.forEach(p=>have[p.k]=(have[p.k]||0)+1);
+ if(CATS.every(k=>(need[k]||0)===(have[k]||0)))return'';
+ /* зміна сержантів (або солдатів), а потрібних дівчат / хлопців такого рівня з допуском немає — склад неможливий, не зауваження */
+ if(T.same&&new Set(P.map(grp)).size===1){const g=grp(P[0]);if(CATS.some(k=>(need[k]||0)>active().filter(p=>p.k===k&&grp(p)===g&&can(p,T)).length))return''}
+ return`${T.short}: ${txt(have)} замість ${txt(need)}`}
 const slN=(sl,T)=>sl&&sl.n>0?sl.n:T.slots;
 const slLbl=(T,sl,j)=>isPR(T)?T.short:isCF(T)?(j===0?'ЧФ':'ПЧФ'):T.lead&&j===0?T.short+' · старший':(sl.ids.length>1?T.short+' '+(j+1):T.short);
 const gName=g=>g?'Група '+g:'Без групи';
@@ -343,9 +355,29 @@ function fillEx(x,d,st,e,u){const cnt=!e.nc,pool=active().filter(p=>e.kd.include
  for(let j=0;j<e.c;j++){if(e.ids[j])continue;let r=null;
   for(const adj of[false,true]){r=pick(pool,st,d,1,u,{cap:cnt,adj})[0];if(r)break}
   if(r){e.ids[j]=r[0].id;e.pin[j]=false;u.add(r[0].id);bump(st,r[0].id,d,cnt)}}}
+/* ЧК — завжди раніше за ДК (від ЧК залежить склад ДК), незалежно від порядку в «Налаштуваннях нарядів» */
+const ordT=L=>L.filter(isCH).concat(L.filter(T=>!isCH(T)));
 function fillDay(x,d,st){CMAP=confMap();const u=new Set(allIds(x));
- activeTypes(d,x).forEach(T=>fillType(x,d,st,T,u));
+ ordT(activeTypes(d,x)).forEach(T=>fillType(x,d,st,T,u));
  x.ex.forEach(e=>fillEx(x,d,st,e,u))}
+/* заповнити лише вказані порожні місця [ключ, індекс]; інші порожні місця дня лишаються порожніми */
+function refillAt(x,d,keys){if(!keys.length)return;const st=stats(d.slice(0,7)),u=new Set(allIds(x)),HOLD='\u0001';CMAP=confMap();
+ const want=new Set(keys.map(([k,j])=>k+'|'+j)),held=[];
+ allSlots(x).forEach(([k,j,i])=>{if(!i&&!want.has(k+'|'+j)){const s=k.startsWith('t:')?x.s[k.slice(2)]:x.ex[+k.slice(2)];s.ids[j]=HOLD;held.push([s,j])}});
+ try{const ts=ordT([...new Set(keys.filter(([k])=>k.startsWith('t:')).map(([k])=>k.slice(2)))].map(TY).filter(Boolean));
+ ts.forEach(T=>fillType(x,d,st,T,u));
+ [...new Set(keys.filter(([k])=>k.startsWith('e:')).map(([k])=>+k.slice(2)))].forEach(i=>{if(x.ex[i])fillEx(x,d,st,x.ex[i],u)})}
+ finally{held.forEach(([s,j])=>{s.ids[j]=''})}}
+/* ДК не відповідає ЧК за званнями або складом — перескладаємо «авто»-місця ДК цього дня (📌 лишаються).
+   Якщо й так не виходить — повертаємо як було (лишиться зауваження) */
+function fixDK(x,d,ex){if(d<today())return false;let ch=false;
+ for(const D of dkList()){const sl=x.s[D.id];if(!sl||!(dkIssue(x,D)||compIssue(x,D)))continue;
+  if(!sl.ids.some((v,j)=>v&&!sl.pin[j]))continue;
+  const old={ids:sl.ids.slice(),pin:sl.pin.slice()},st=stats(d.slice(0,7));CMAP=confMap();
+  sl.ids.forEach((v,j)=>{if(v&&!sl.pin[j]){unbump(st,v,d,D.cnt);sl.ids[j]=''}});
+  fillType(x,d,st,D,new Set([...allIds(x),...(ex||[])]));
+  if(dkIssue(x,D)||compIssue(x,D)||sl.ids.some(v=>!v)){sl.ids=old.ids;sl.pin=old.pin}else ch=true}
+ return ch}
 function monthDaysFrom(M){const T=today(),r=[];for(let k=1;k<=dim(M);k++){const d=M+'-'+pad(k);if(d>=T)r.push(d)}return r}
 /* сьогоднішній наряд уже заступив — перескладаємо з завтра (сьогодні — лише якщо порожньо) */
 function genDays(M){const T=today();return monthDaysFrom(M).filter(d=>d>T||!(S.days[d]&&allIds(S.days[d]).length))}
@@ -408,7 +440,10 @@ function reOne(d,tid,i){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)retur
  const st=stats(d.slice(0,7));unbump(st,old,d,T.cnt);sl.ids[i]='';sl.pin[i]=false;
  const keep=sl.ids.map((v,j)=>j!==i&&v&&!sl.pin[j]);keep.forEach((k,j)=>{if(k)sl.pin[j]=true});
  CMAP=confMap();const u=new Set(allIds(x));u.add(old);fillType(x,d,st,T,u);keep.forEach((k,j)=>{if(k)sl.pin[j]=false});
- tidy(d);save();R();const n=sl.ids[i];toast(n?`${nm(old)} → ${nm(n)}`:'Немає кого поставити замість — місце порожнє',{l:'Скасувати',f:doUndo})}
+ /* заміна одного зламала звання / склад ДК — перескладаємо ДК цілим */
+ const dk=(isCH(T)||isDK(T))&&fixDK(x,d,[old]);
+ tidy(d);save();R();const n=sl.ids[i];
+ toast(dk?(isDK(T)?`${nm(old)} замінено — ДК перескладено, щоб відповідав ЧК за званнями і складом`:`${nm(old)} → ${nm(n)} · ДК перескладено під нового ЧК`):n?`${nm(old)} → ${nm(n)}`:'Немає кого поставити замість — місце порожнє',{l:'Скасувати',f:doUndo})}
 /* чергова служба в дні: розставити / змінити ЧК і ДК разом (спершу ЧК — від нього залежить склад ДК), прибрати обидва */
 function csFill(d,c,k){if(!canEdit())return;const x=mk(d);snap();CMAP=confMap();const st=stats(d.slice(0,7));
  for(const id of[c,k]){const T=TY(id),sl=slotOf(x,T);sl.ids.forEach((v,j)=>{if(v&&!sl.pin[j]){unbump(st,v,d,T.cnt);sl.ids[j]=''}})}
@@ -509,6 +544,8 @@ function issues(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set(),IM=new Set
   const n=ix.ord[i+'|'+d];if(n>S.set.max)out.push(`${p.name} — ${n}-й наряд за місяць (ліміт ${S.set.max})`);
   if(p.gone)out.push(`${p.name} — вибув зі списку`)});
  {const b=dkBad(x);if(b)out.push(b)}
+ /* склад (дівчата / хлопці), якщо в наряді немає людей, внесених із документа */
+ S.types.forEach(T=>{const sl=x.s[T.id];if(!sl||sl.ids.some(i=>IM.has(i)))return;const m=compIssue(x,T);if(m)out.push(m)});
  S.types.forEach(T=>{if(!T.same)return;const sl=x.s[T.id];if(!sl)return;const K=sl.ids.map(PP).filter(Boolean);
   if(K.length>1&&new Set(K.map(grp)).size>1)out.push(`${T.short}: різного рівня (сержанти разом із солдатами)`)});
  S.types.forEach(T=>{const sl=x.s[T.id];if(sl&&sl.ids.some(Boolean)&&!isOn(T,d,x))out.push(`«${T.short}» цього дня не передбачено, але там стоять люди`)});
@@ -533,18 +570,23 @@ function fixPlan(d,x,ix){const dn=dnum(d),T0=today(),IM=new Set(Array.isArray(x.
  S.conf.forEach(c=>{if(gone.has(c.a)||gone.has(c.b))return;const A=first(c.a),B=first(c.b);if(!A||!B||(IM.has(c.a)&&IM.has(c.b)))return;
   const z=pinAt(x,B[0],B[1])&&!pinAt(x,A[0],A[1])?A:B;drop(z[0],z[1],z[2])});
  return{rm,ext}}
-function fixDays(ds){const T0=today(),touched=new Set();let n=0;
+function fixDays(ds){const T0=today(),K={},B=JSON.parse(JSON.stringify(S.days));let n=0;const add=(d,k)=>{(K[d]=K[d]||[]).push(k)};
  /* index() — після кожного дня заново, щоб пару «день у день» не міняти двічі */
  ds.forEach(d=>{const x=S.days[d];if(!x||d<T0)return;const P=fixPlan(d,x,index());
-  P.rm.forEach(([key,j])=>{clearSlot(x,key,j);n++;touched.add(d)});
-  P.ext.forEach(([nd,id])=>{const nx=S.days[nd];autoOf(nx,id).forEach(([key,j])=>{clearSlot(nx,key,j);n++});touched.add(nd)})});
- CMAP=confMap();[...touched].sort().forEach(d=>{const x=S.days[d];fillDay(x,d,stats(d.slice(0,7)));tidy(d)});
+  P.rm.forEach(([key,j])=>{clearSlot(x,key,j);add(d,[key,j]);n++});
+  P.ext.forEach(([nd,id])=>{const nx=S.days[nd];autoOf(nx,id).forEach(([key,j])=>{clearSlot(nx,key,j);add(nd,[key,j]);n++})})});
+ /* заповнюємо лише звільнені місця; ДК, що після цього не відповідає ЧК, — перескладаємо цілим */
+ [...new Set([...Object.keys(K),...ds])].sort().forEach(d=>{const x=S.days[d];if(!x||d<T0)return;if(K[d])refillAt(x,d,K[d]);fixDK(x,d);tidy(d)});
+ /* скільки місць змінилося насправді */
+ n=0;Object.keys(S.days).filter(d=>d>=T0).forEach(d=>{const o=B[d]?allSlots(B[d]):[],m={};o.forEach(([k,j,i])=>m[k+'|'+j]=i||'');allSlots(S.days[d]).forEach(([k,j,i])=>{if(i&&m[k+'|'+j]!==i)n++})});
  return n}
 function fixBtn(ds){if(!canEdit())return;ds=ds.split(',');snap();const n=fixDays(ds),ix=index();
  const left=ds.filter(d=>S.days[d]&&issues(d,S.days[d],ix).length).length;save();R();
  toast(n?`Замінено ${n} ${pl(n,'людину','людини','людей')}`+(left?` · ще ${left} ${pl(left,'день','дні','днів')} із зауваженнями — змініть вручну`:' ✓'):'Автоматично виправити нічого — змініть вручну',n?{l:'Скасувати',f:doUndo}:null)}
 /* дні з сьогодні з зауваженнями, які можна виправити */
-function fixable(M){const ix=index(),T0=today();return Object.keys(S.days).filter(d=>d>=T0&&(!M||d.startsWith(M))).sort().filter(d=>{const P=fixPlan(d,S.days[d],ix);return P.rm.length||P.ext.length})}
+function fixable(M){const ix=index(),T0=today();return Object.keys(S.days).filter(d=>d>=T0&&(!M||d.startsWith(M))).sort().filter(d=>{const P=fixPlan(d,S.days[d],ix);return P.rm.length||P.ext.length||dkFixable(S.days[d],d)})}
+/* ДК не відповідає ЧК (звання / склад), і в ньому є «авто»-місця, які можна перескласти */
+function dkFixable(x,d){return d>=today()&&dkList().some(D=>{const sl=x.s[D.id];return sl&&(dkIssue(x,D)||compIssue(x,D))&&sl.ids.some((v,j)=>v&&!sl.pin[j])})}
 
 /* ---------- стан інтерфейсу ---------- */
 let tab='g',SH=null,SHF=false,CF='',XO=0,UNDO=null,TT=0,TA=null;
@@ -590,7 +632,7 @@ function navU(){const u=$('undob'),d=$('redob');if(!u||!d)return;const on=CST===
  u.title=UST.length?'Назад: '+UST[UST.length-1].l:'Назад';d.title=RST.length?'Вперед: '+RST[RST.length-1].l:'Вперед'}
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
  const k=e.key.toLowerCase();if((k==='z'||k==='я')&&!e.shiftKey){e.preventDefault();undoS()}else if(k==='y'||k==='н'||((k==='z'||k==='я')&&e.shiftKey)){e.preventDefault();redoS()}});
-function snap(r){UNDO=JSON.stringify(S);UNDON=UST.length;backup(UNDO,r||'перед зміною')}
+function snap(r,pre){UNDO=pre||JSON.stringify(S);UNDON=UST.length;backup(UNDO,r||'перед зміною')}
 /* ---------- щоденні резервні копії (стан на 00:00) ----------
    Перед першою зміною за день (або при першому відкритті редактором) у базу пишеться стан,
    який був до будь-яких змін цього дня, — тобто стан на 00:00. Якщо в якийсь день ніхто нічого
@@ -845,8 +887,8 @@ function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days
   +`<div class="dnav"><button class="sec sm" onclick="openDay('${addD(d,-1)}')">‹ ${fd(addD(d,-1))}</button><button class="sec sm" onclick="openDay('${addD(d,1)}')">${fd(addD(d,1))} ›</button></div><div class="hint" style="margin:-2px 0 6px;text-align:center">Можна гортати дні пальцем вліво / вправо</div>`
   +`<button class="foldh" onclick="DOPT=!DOPT;R()" aria-expanded="${DOPT}" style="margin-bottom:4px"><span class="mu" style="font-size:13px">Кількість людей і хто може заступати</span><span class="mu" style="font-size:13px">${DOPT?'сховати ▾':'показати ▸'}</span></button>`;
  if(past)h+=`<div class="hint">Минулий день: внесіть, хто фактично заступав, — це врахується в обліку.</div>`;
- if(iss.length){const P=past?null:fixPlan(d,x,index()),fx=P&&(P.rm.length||P.ext.length);
-  h+=`<div class="warnbox"><b>Зауваження</b><ul>${iss.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>${fx?`<button class="pri" style="margin-top:6px" onclick="fixBtn('${d}')">🔧 Прибрати зауваження на цей день</button><div class="hint" style="margin:4px 0 0">Замінить лише тих, через кого зауваження${P.ext.length?' (якщо людина стоїть поруч «авто» — заміна буде в тому дні)':''}; інші місця не зміняться.</div>`:''}</div>`}
+ if(iss.length){const P=past?null:fixPlan(d,x,index()),fx=P&&(P.rm.length||P.ext.length||dkFixable(x,d));
+  h+=`<div class="warnbox"><b>Зауваження</b><ul>${iss.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>${fx?`<button class="pri" style="margin-top:6px" onclick="fixBtn('${d}')">🔧 Прибрати зауваження на цей день</button><div class="hint" style="margin:4px 0 0">Замінить лише тих, через кого зауваження${P.ext.length?' (якщо людина стоїть поруч «авто» — заміна буде в тому дні)':''}${dkFixable(x,d)?'; ДК, що не відповідає ЧК за званнями чи складом, перескладеться цілим':''}; інші місця не зміняться.</div>`:''}</div>`}
  /* ЧК + ДК (ЧК2 + ДК2) — одним розділом «Чергова служба», якщо обидва є цього дня */
  const shown=Ty=>isOn(Ty,d,x)||!!(x.s[Ty.id]&&x.s[Ty.id].ids.some(Boolean));
  const csOf=Ty=>{const C=isCH(Ty)?Ty:isDK(Ty)?S.types.find(t=>isCH(t)&&t.id===Ty.pair):null;const D=C&&dkOf(C);return C&&D&&shown(C)&&shown(D)?{C,D}:null};
@@ -908,11 +950,17 @@ function slotByKey(x,key){if(key.startsWith('t:')){const T=TY(key.slice(2));retu
 function setSlot(d,key,i,v){if(!canEdit())return;const x=mk(d),sl=slotByKey(x,key);if(!sl)return;
  /* людину поставили вручну — якщо напередодні чи наступного дня вона стоїть «авто», там її замінюємо іншою */
  const nb=v?[-1,1].map(k=>addD(d,k)).filter(nd=>nd>=today()&&S.days[nd]&&autoOf(S.days[nd],v).length):[];
- if(nb.length)snap();
- sl.ids[i]=v;sl.pin[i]=!!v;if(!v)trimPast(d,x);tidy(d);
- const ch=nb.map(nd=>{const nx=S.days[nd];autoOf(nx,v).forEach(([key2,j])=>clearSlot(nx,key2,j));fillDay(nx,nd,stats(nd.slice(0,7)));tidy(nd);return fd(nd)});
+ const pre=JSON.stringify(S);
+ sl.ids[i]=v;sl.pin[i]=!!v;if(!v)trimPast(d,x);
+ /* змінили ЧК або ДК — якщо ДК тепер не відповідає ЧК за званнями чи складом, «авто»-місця ДК перескладаються */
+ const T=key.startsWith('t:')?TY(key.slice(2)):null,dk=v&&T&&(isCH(T)||isDK(T))&&fixDK(x,d);
+ tidy(d);
+ const ch=nb.map(nd=>{const nx=S.days[nd],K=autoOf(nx,v);K.forEach(([key2,j])=>clearSlot(nx,key2,j));refillAt(nx,nd,K);fixDK(nx,nd);tidy(nd);return fd(nd)});
+ if(ch.length||dk)snap('перед зміною',pre);
  save();R();
- if(ch.length)toast(`${nm(v)}: був у графіку ${ch.join(' і ')} (вийшло б день у день) — там поставлено іншу людину`,{l:'Скасувати',f:doUndo})}
+ const msg=[];if(dk)msg.push(`ДК ${fd(d)} перескладено, щоб відповідав ЧК за званнями і складом`);
+ if(ch.length)msg.push(`${nm(v)}: був у графіку ${ch.join(' і ')} (вийшло б день у день) — там поставлено іншу людину`);
+ if(msg.length)toast(msg.join(' · '),{l:'Скасувати',f:doUndo})}
 /* місця дня, де людина стоїть автоматично (не 📌) */
 function autoOf(x,id){return allSlots(x).filter(([key,j,i])=>i===id&&!pinAt(x,key,j)).map(([key,j])=>[key,j])}
 function pinAt(x,key,j){if(key.startsWith('t:')){const s=x.s[key.slice(2)];return !!(s&&s.pin&&s.pin[j])}const e=x.ex[+key.slice(2)];return !!(e&&e.pin&&e.pin[j])}
