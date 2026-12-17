@@ -7,8 +7,11 @@ service cloud.firestore {
 
     // Дані застосунку: документ naryad/main і всі його підколекції (months/...).
     match /naryad/{document=**} {
-      // Читати може будь-хто, хто ввійшов (код редактора або код перегляду).
-      allow read: if request.auth != null;
+      // Читати можуть лише два службові акаунти (код редактора або код перегляду).
+      // Звичайна перевірка «auth != null» пускала б і будь-який сторонній акаунт,
+      // створений через публічний ключ (самореєстрація).
+      allow read: if request.auth != null
+                  && request.auth.token.email in ['editor@naryad.local', 'viewer@naryad.local'];
       // Змінювати може лише обліковий запис редактора.
       allow write: if request.auth != null
                    && request.auth.token.email == 'editor@naryad.local';
