@@ -6,7 +6,7 @@ const cfg = window.FB_CONFIG;
 if (cfg) {
   try {
     const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-    const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+    const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
     const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
     const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDoc, getDocs, deleteDoc, query, orderBy } = fs;
 
@@ -20,6 +20,10 @@ if (cfg) {
     }
 
     const EMAIL = { ed: 'editor@naryad.local', vw: 'viewer@naryad.local' };
+    /* редактори, що входять через Google (той самий список — у firestore.rules) */
+    const EDITORS = ['mr.antiboom.ua@gmail.com', 'olegkol2006@gmail.com'];
+    const isEd = (u) => !!u && ((u.email === EMAIL.ed) || (EDITORS.includes((u.email || '').toLowerCase()) && u.emailVerified !== false));
+    const auditRef = collection(db, 'audit');
     const mainDoc = doc(db, 'naryad', 'main');
     const monthsMain = collection(db, 'naryad', 'main', 'months');
     const backRef = collection(db, 'naryad', 'main', 'backups');
@@ -44,6 +48,21 @@ if (cfg) {
         }
         return null;
       },
+      /* Вхід через Google: лише для адрес зі списку редакторів */
+      async loginGoogle() {
+        const p = new GoogleAuthProvider();
+        p.setCustomParameters({ prompt: 'select_account' });
+        let cred;
+        try { cred = await signInWithPopup(auth, p); }
+        catch (e) {
+          const c = (e && e.code) || '';
+          if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment') { await signInWithRedirect(auth, p); return null; }
+          if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return null;
+          throw e;
+        }
+        if (!isEd(cred.user)) { await signOut(auth); const e = new Error('Цей акаунт не має доступу редактора'); e.code = 'app/not-editor'; throw e; }
+        return 'ed';
+      },
       logout() { return signOut(auth); },
       /* попередні стани: окремі документи naryad/main/backups/{час} */
       backup(o) { return setDoc(doc(backRef, String(o.t)), o); },
@@ -63,6 +82,11 @@ if (cfg) {
       write(ops, pub) {
         const mainRef = pub ? pubRef : mainDoc, monthsRef = pub ? pubMonthsRef : monthsMain;
         const b = writeBatch(db);
+        if (!pub && auth.currentUser) {
+          /* журнал змін: лише дописується, змінити чи видалити запис правила не дозволяють */
+          const keys = ops.slice(0, 40).map((o) => o.k + '|' + (o.id || '') + (o.val === null ? '|видалено' : ''));
+          b.set(doc(auditRef), { t: Date.now(), by: auth.currentUser.email || '', n: ops.length, keys });
+        }
         for (const o of ops) {
           const v = o.val === null ? deleteField() : o.val;
           if (o.k === 'd') {
@@ -83,7 +107,8 @@ if (cfg) {
       unsub.forEach((f) => f());
       unsub = [];
       if (!u) { window.onCloudAuth(null); return; }
-      const role = u.email === EMAIL.ed ? 'ed' : 'vw';
+      if (u.email !== EMAIL.ed && u.email !== EMAIL.vw && !isEd(u)) { signOut(auth); return; }
+      const role = isEd(u) ? 'ed' : 'vw';
       window.onCloudAuth(role);
       const src = role === 'ed' ? { m: mainDoc, ms: monthsMain } : { m: pubRef, ms: pubMonthsRef };
       let M, MO, gotM = false, gotMo = false;

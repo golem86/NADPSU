@@ -767,8 +767,9 @@ function monthNav(){const[y,m]=MONTH.split('-').map(Number);
 
 /* ---------- вхід / завантаження ---------- */
 function Boot(){
- if(CST==='login')return `<div class="card login"><b style="font-size:20px">Вхід</b><div class="hint">Введіть код, який дав адміністратор. Код редактора дозволяє змінювати графік, код перегляду — лише дивитися наряди й облік.</div>
-  <input type="password" id="code" autocomplete="current-password" placeholder="Код" onkeydown="if(event.key==='Enter')login()"><button class="pri" id="lgb" onclick="login()">Увійти</button><div class="hint" id="lge"></div></div>`;
+ if(CST==='login')return `<div class="card login"><b style="font-size:20px">Вхід</b><div class="hint">Для перегляду введіть код, який дав адміністратор. Редактори входять через свій акаунт Google.</div>
+  <input type="password" id="code" autocomplete="current-password" placeholder="Код" onkeydown="if(event.key==='Enter')login()"><button class="pri" id="lgb" onclick="login()">Увійти</button><div class="hint" id="lge"></div>
+  <div class="hint" style="margin-top:14px">Редактор:</div><button class="sec wide" id="lgg" onclick="loginG()">Увійти через Google</button></div>`;
  if(CST==='error')return `<div class="card empty"><b>Не вдалося підключитися</b><div class="hint">${esc(CERR)}</div><button class="pri" onclick="location.reload()" style="margin-top:10px">Спробувати ще раз</button>${ROLE?`<button class="sec wide" onclick="logout()">Вийти</button>`:''}</div>`;
  return `<div class="card empty"><b>Завантаження…</b><div class="hint">Підключення до спільної бази</div></div>`}
 async function login(){const c=$('code').value.trim(),e=$('lge'),b=$('lgb');if(!c){$('code').focus();return}
@@ -776,6 +777,10 @@ async function login(){const c=$('code').value.trim(),e=$('lge'),b=$('lgb');if(!
  b.disabled=true;e.textContent='Перевірка…';
  try{const r=await window.CLOUD.login(c);if(!r){e.textContent='Невірний код';b.disabled=false;$('code').select()}}
  catch(err){b.disabled=false;const k=err.code||'';e.textContent=k==='auth/network-request-failed'?'Немає інтернету':k==='auth/too-many-requests'?'Забагато спроб. Зачекайте кілька хвилин.':k==='auth/unauthorized-domain'?'Цей сайт не додано в Authorized domains у Firebase':'Помилка: '+(k||err.message)}}
+async function loginG(){const e=$('lge'),b=$('lgg');if(!window.CLOUD){e.textContent='Модуль бази ще завантажується, спробуйте за мить.';return}
+ b.disabled=true;e.textContent='';
+ try{await window.CLOUD.loginGoogle();b.disabled=false}
+ catch(err){b.disabled=false;const k=err.code||'';e.textContent=k==='app/not-editor'?'Цей акаунт Google не додано до редакторів.':k==='auth/operation-not-allowed'?'Вхід через Google ще не ввімкнено у Firebase.':k==='auth/unauthorized-domain'?'Цей сайт не додано в Authorized domains у Firebase':k==='auth/network-request-failed'?'Немає інтернету':'Помилка: '+(k||err.message)}}
 function logout(){if(window.CLOUD)window.CLOUD.logout();closeSh()}
 function Empty(){
  if(ROLE!=='ed')return `<div class="card empty"><b>Графік ще не заповнено</b><div class="hint">Адміністратор ще не вніс дані. Зазирніть пізніше.</div></div>`;
