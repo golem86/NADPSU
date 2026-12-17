@@ -470,7 +470,7 @@ const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-exp
 /* додаткові вихідні (свята): у ці дні наряди розподіляються як у суботу/неділю */
 let HOL={a:'',b:'',n:''};
 function holBox(){const T=today(),L=(S.set.hol||[]).filter(h=>h.d>=addD(T,-31));if(!HOL.a||HOL.a<T)HOL.a=T;if(!HOL.b||HOL.b<HOL.a)HOL.b=HOL.a;
- if(!FOLD.hol)return`<button class="foldh" onclick="foldTg('hol')" aria-expanded="false"><span class="st" style="margin:0">Вихідні та свята${L.length?' · '+L.length:''}</span><span class="mu" style="font-size:13px">показати ▸</span></button>`;
+ if(!FOLD.hol)return`<button class="foldh" onclick="foldTg('hol')" aria-expanded="false"><span class="st" style="margin:0">Вихідні та свята</span><span class="mu" style="font-size:13px">показати ▸</span></button>`;
  return`<button class="foldh" onclick="foldTg('hol')" aria-expanded="true"><span class="st" style="margin:0">Вихідні та свята</span><span class="mu" style="font-size:13px">сховати ▾</span></button>
  ${L.length?L.map(h=>`<div class="cf"><span><b>${fdl(h.d)}</b> ${WD[dow(h.d)]}${h.n?' · '+esc(h.n):''}</span><button class="sec sm" onclick="holDel('${h.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Додаткових вихідних немає.</div>'}
  <div class="row2" style="margin-top:8px"><input type="date" value="${HOL.a}" onchange="HOL.a=this.value;if(HOL.b<HOL.a){HOL.b=HOL.a;R()}" aria-label="З якого числа"><input type="date" value="${HOL.b}" min="${HOL.a}" onchange="HOL.b=this.value" aria-label="По яке число"></div>
