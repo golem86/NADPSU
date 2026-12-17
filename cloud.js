@@ -20,10 +20,13 @@ if (cfg) {
     }
 
     const EMAIL = { ed: 'editor@naryad.local', vw: 'viewer@naryad.local' };
-    const mainRef = doc(db, 'naryad', 'main');
-    const monthsRef = collection(db, 'naryad', 'main', 'months');
+    const mainDoc = doc(db, 'naryad', 'main');
+    const monthsMain = collection(db, 'naryad', 'main', 'months');
     const backRef = collection(db, 'naryad', 'main', 'backups');
     const dayRef = collection(db, 'naryad', 'main', 'daily');
+    /* «вітрина» для глядачів: pub/main + pub/main/months — без приміток про відсутність і налаштувань; пише лише редактор */
+    const pubRef = doc(db, 'pub', 'main');
+    const pubMonthsRef = collection(db, 'pub', 'main', 'months');
     let unsub = [];
 
     window.CLOUD = {
@@ -51,8 +54,14 @@ if (cfg) {
       daySet(d, o) { return setDoc(doc(dayRef, d), o); },
       async dayList() { const q = await getDocs(dayRef); const r = []; q.forEach((x) => r.push(x.data())); return r; },
       dayDel(d) { return deleteDoc(doc(dayRef, d)); },
+      /* поточний вміст вітрини (для порівняння перед записом) */
+      async pubRead() {
+        const s = await getDoc(pubRef); const q = await getDocs(pubMonthsRef); const MO = {}; q.forEach((d) => { MO[d.id] = d.data(); });
+        return { M: s.exists() ? s.data() : null, MO };
+      },
       /* ops: [{k:'people'|'types'|'conf'|'set'|'d', id, val}] ; val === null — видалити */
-      write(ops) {
+      write(ops, pub) {
+        const mainRef = pub ? pubRef : mainDoc, monthsRef = pub ? pubMonthsRef : monthsMain;
         const b = writeBatch(db);
         for (const o of ops) {
           const v = o.val === null ? deleteField() : o.val;
@@ -76,10 +85,11 @@ if (cfg) {
       if (!u) { window.onCloudAuth(null); return; }
       const role = u.email === EMAIL.ed ? 'ed' : 'vw';
       window.onCloudAuth(role);
+      const src = role === 'ed' ? { m: mainDoc, ms: monthsMain } : { m: pubRef, ms: pubMonthsRef };
       let M, MO, gotM = false, gotMo = false;
       const push = () => { if (gotM && gotMo) window.onCloudData(M, MO); };
-      unsub.push(onSnapshot(mainRef, (s) => { M = s.exists() ? s.data() : null; gotM = true; push(); }, (e) => window.onCloudErr(e)));
-      unsub.push(onSnapshot(monthsRef, (s) => { MO = {}; s.forEach((d) => { MO[d.id] = d.data(); }); gotMo = true; push(); }, (e) => window.onCloudErr(e)));
+      unsub.push(onSnapshot(src.m, (s) => { M = s.exists() ? s.data() : null; gotM = true; push(); }, (e) => window.onCloudErr(e)));
+      unsub.push(onSnapshot(src.ms, (s) => { MO = {}; s.forEach((d) => { MO[d.id] = d.data(); }); gotMo = true; push(); }, (e) => window.onCloudErr(e)));
     });
   } catch (e) {
     window.onCloudErr(e);

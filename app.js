@@ -212,7 +212,31 @@ function save(){
  for(const k in PREV)if(!(k in cur)){const[kk,id]=k.split('|');ops.push({k:kk,id,val:null})}
  PREV=cur;
  for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400)).catch(e=>{console.error(e);toast('Не вдалося зберегти в спільну базу: '+(e.code||e.message))});
+ pubSync();
 }
+/* «вітрина» для глядачів: редактор сам публікує очищену копію (імена, групи, наряди в межах горизонту) — без приміток про відсутність, конфліктів і налаштувань */
+const cj=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,q)=>(o[q]=x[q],o),{}):x);
+let PUBP=null,PUBL=false;
+function pubEnts(s){const m={};
+ s.people.forEach(p=>m['people|'+p.id]=cj({id:p.id,name:p.name,r:p.r,k:p.k,g:p.g,gone:p.gone}));
+ s.types.forEach(t=>m['types|'+t.id]=cj(t));
+ m['set|']=cj({vd:s.set.vd});
+ const lim=s.set.vd>0?addD(today(),s.set.vd-1):'';
+ for(const d in s.days)if(!lim||d<=lim)m['d|'+d]=cj(s.days[d]);
+ return m}
+function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.pubRead||CEMPTY)return;
+ if(PUBL)return;
+ if(!PUBP){PUBL=true;window.CLOUD.pubRead().then(r=>{const m={},M=r.M||{};
+  Object.values(M.people||{}).forEach(v=>m['people|'+v.id]=cj(v));Object.values(M.types||{}).forEach(v=>m['types|'+v.id]=cj(v));
+  if(M.set)m['set|']=cj(M.set);
+  for(const ym in r.MO){const dd=(r.MO[ym]&&r.MO[ym].d)||{};for(const k in dd)m['d|'+ym+'-'+k]=cj(dd[k])}
+  PUBP=m;PUBL=false;pubSync()}).catch(e=>{console.error(e);PUBL=false});return}
+ const cur=pubEnts(S),ops=[];
+ for(const k in cur)if(cur[k]!==PUBP[k]){const[kk,id]=k.split('|');ops.push({k:kk,id,val:JSON.parse(cur[k])})}
+ for(const k in PUBP)if(!(k in cur)){const[kk,id]=k.split('|');ops.push({k:kk,id,val:null})}
+ if(!ops.length)return;
+ PUBP=cur;
+ for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400),true).catch(e=>{console.error(e);PUBP=null;toast('Не вдалося оновити вітрину для глядачів: '+(e.code||e.message))})}
 /* колбеки з cloud.js */
 window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r)S=migrate(null);R()};
 window.onCloudData=(M,MO)=>{try{cloudData(M,MO)}catch(e){console.error(e);CERR='Не вдалося прочитати дані зі спільної бази: '+e.message;CST='error';R()}};
@@ -221,7 +245,7 @@ function cloudData(M,MO){
  CEMPTY=!M||!(M.people||M.types);
  S=migrate({people:Object.values((M&&M.people)||{}),types:Object.values((M&&M.types)||{}),conf:Object.values((M&&M.conf)||{}),set:(M&&M.set)||{},days});
  PREV=CEMPTY?{}:ents(S);LASTJ=CEMPTY?'':JSON.stringify(S);const first=CST!=='ready';CST='ready';
- if(!CEMPTY&&canEdit())ensureDay(LASTJ);safeR();if(first&&tab==='g')scrollToday()}
+ if(!CEMPTY&&canEdit()){ensureDay(LASTJ);pubSync()}safeR();if(first&&tab==='g')scrollToday()}
 window.onCloudErr=e=>{console.error(e);const c=(e&&e.code)||'';
  CERR=c==='permission-denied'?'Немає доступу до бази. Перевірте правила (Rules) у Firebase.':'Помилка зʼєднання зі спільною базою: '+(c||e.message||e);
  if(CST!=='ready'){CST='error';R()}else toast(CERR)};
