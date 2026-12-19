@@ -242,6 +242,8 @@ function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.p
 /* колбеки з cloud.js */
 window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r)S=migrate(null);R()};
 /* заявки на перегляд */
+let ACCT='req',EDL=[],EDE='',EDW='';
+window.onCloudEditors=l=>{EDL=l||[];if(SH&&SH.t==='set')safeR()};
 let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGG='',RGGL=[];
 window.onCloudAccess=st=>{ROLE='vw';CST='wait';CWAIT=st;S=migrate(null);
  if(st==='new'&&window.CLOUD&&window.CLOUD.groups)window.CLOUD.groups().then(l=>{RGGL=l||[];if(CST==='wait'&&CWAIT==='new')R()}).catch(()=>{});R()};
@@ -295,24 +297,49 @@ async function accBulk(st){if(!canEdit())return;const used=new Set(ACC.filter(a=
   try{await window.CLOUD.setAccess(e,st,ex);ok++}catch(z){skip++}}
  ACCCK.clear();R();toast((st==='approved'?'Дозволено: ':'Відхилено: ')+ok+(skip?' · пропущено: '+skip:''))}
 async function accDel(e){if(!canEdit())return;try{await window.CLOUD.delAccess(e);toast('Запис видалено')}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
-function accSec(){const L=ACC.slice().sort((a,b)=>(a.t||0)-(b.t||0)),by=s=>L.filter(x=>x.status===s);
- if(FOLD.accA===undefined)FOLD.accA=true;if(FOLD.accD===undefined)FOLD.accD=true;
+function accSec(){
+ if(FOLD.acc===undefined)FOLD.acc=true;
+ const L=ACC.slice().sort((a,b)=>(a.t||0)-(b.t||0)),by=s=>L.filter(x=>x.status===s),P=by('pending'),A=by('approved'),D=by('denied');
+ const owners=(window.CLOUD&&window.CLOUD.owners)||[];
+ let h=foldH('acc','Доступ і редактори',P.length?P.length+' '+pl(P.length,'нова заявка','нові заявки','нових заявок'):'');
+ if(FOLD.acc)return h;
  const E=x=>esc(x.email),pn=x=>{const p=x.pid&&PP(x.pid);return p?esc(accPl(p)):(x.kind==='officer'?'Офіцер':'')};
  const btn=(c,f,t,dis)=>`<button class="${c} sm"${dis?' disabled':''} onclick="${f}">${t}</button>`;
  const who=(x,extra)=>`<b>${esc(x.name||x.email)}</b><br><span class="mu">${E(x)}</span>${extra||''}`;
- const prow=x=>{const I=accInfo(x);return `<div class="cf accr" data-n="${esc(nrm(x.name+' '+x.email))}" style="align-items:flex-start"><label class="chk" style="margin:0;flex:1;align-items:flex-start"><input type="checkbox"${ACCCK.has(x.email)?' checked':''}${I.can?'':' disabled'} onchange="accTg('${E(x)}',this.checked)"><span>${who(x,`<br><span style="color:${I.col}">${I.msg}</span>${I.sel}`)}</span></label><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('pri',`accSet('${E(x)}','approved')`,'Дозволити',!I.can)}${btn('sec',`accSet('${E(x)}','denied')`,'Відхилити')}</span></div>`};
+ const dn=x=>esc(nrm(x.name+' '+x.email));
  const grpOrd=(a,b)=>a==='__off'?1:b==='__off'?-1:String(a).localeCompare(String(b),'uk',{numeric:true});
- const P=by('pending');let h=`<div class="st">Доступ до перегляду</div><div class="hint">Хто входить через Google не з адрес редакторів, подає заявку: курсант — із групою, прізвищем та ім’ям, офіцер — з прізвищем та ім’ям. Прізвище курсанта перевіряється за списком «Люди». На одного курсанта — одна пошта.</div>`;
- h+=`<input type="search" placeholder="🔍 Пошук за прізвищем чи поштою" oninput="accF(this.value)" style="margin:6px 0">`;
- if(ACCCK.size)h+=`<div class="cf" style="position:sticky;top:0;z-index:2"><span><b>Вибрано: ${ACCCK.size}</b></span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('pri',"accBulk('approved')",'Дозволити вибраних')}${btn('sec',"accBulk('denied')",'Відхилити')}${btn('sec','ACCCK.clear();R()','Зняти вибір')}</span></div>`;
- if(!P.length)h+=`<div class="hint">Нових заявок немає.</div>`;
- else{const G={};P.forEach(x=>(G[accGk(x)]=G[accGk(x)]||[]).push(x));
-  Object.keys(G).sort(grpOrd).forEach(k=>{const A=G[k],sel=A.filter(x=>accInfo(x).can),all=sel.length>0&&sel.every(x=>ACCCK.has(x.email));
-   h+=`<div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><b>${k==='__off'?'Офіцери':'Група '+esc(k)} · ${A.length}</b><label class="chk" style="margin:0"><input type="checkbox"${all?' checked':''}${sel.length?'':' disabled'} onchange="accGrp('${esc(k)}',this.checked)"> вибрати всіх (${sel.length})</label></div>`+A.map(prow).join('')})}
- const arow=x=>`<div class="cf accr" data-n="${esc(nrm(x.name+' '+x.email))}"><span>${who(x,pn(x)?'<br><span class="mu">'+pn(x)+'</span>':'')}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('sec',`accSet('${E(x)}','denied')`,'Відкликати')}</span></div>`;
- const A=by('approved');if(A.length){h+=foldH('accA','Мають доступ',A.length);if(!FOLD.accA){const G={};A.forEach(x=>(G[accGk(x)]=G[accGk(x)]||[]).push(x));Object.keys(G).sort(grpOrd).forEach(k=>{h+=`<div class="hint" style="margin-top:6px"><b>${k==='__off'?'Офіцери':'Група '+esc(k)}</b></div>`+G[k].map(arow).join('')})}}
- const D=by('denied');if(D.length){h+=foldH('accD','Відхилені',D.length);if(!FOLD.accD)h+=D.map(x=>{const I=accInfo(x);return `<div class="cf accr" data-n="${esc(nrm(x.name+' '+x.email))}"><span>${who(x)}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('pri',`accSet('${E(x)}','approved')`,'Дозволити',!I.can)}${btn('sec',`accDel('${E(x)}')`,'Видалити')}</span></div>`}).join('')}
+ const gt=k=>k==='__off'?'Офіцери':'Група '+esc(k);
+ const tb=(k,t,n)=>`<button class="${ACCT===k?'on':''}" onclick="ACCT='${k}';R()">${t}${n?' '+n:''}</button>`;
+ h+=`<div class="seg">${tb('req','Заявки',P.length)}${tb('ok','Глядачі',A.length)}${tb('no','Відхилені',D.length)}${tb('ed','Редактори',owners.length+EDL.length)}</div>`;
+ const srch=`<input type="search" placeholder="🔍 Пошук за прізвищем чи поштою" oninput="accF(this.value)" style="margin:2px 0 6px">`;
+ const grouped=(arr,rowf,head)=>{const G={};arr.forEach(x=>(G[accGk(x)]=G[accGk(x)]||[]).push(x));return Object.keys(G).sort(grpOrd).map(k=>head(k,G[k])+G[k].map(rowf).join('')).join('')};
+ if(ACCT==='req'){
+  h+=`<div class="hint">Курсант подає заявку з групою, прізвищем та ім’ям, офіцер — з прізвищем та ім’ям. Прізвище курсанта перевіряється за списком «Люди»; на одного курсанта — одна пошта.</div>`+srch;
+  if(ACCCK.size)h+=`<div class="cf" style="position:sticky;top:0;z-index:2"><span><b>Вибрано: ${ACCCK.size}</b></span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('pri',"accBulk('approved')",'Дозволити вибраних')}${btn('sec',"accBulk('denied')",'Відхилити')}${btn('sec','ACCCK.clear();R()','Зняти вибір')}</span></div>`;
+  const prow=x=>{const I=accInfo(x);return `<div class="cf accr" data-n="${dn(x)}" style="align-items:flex-start"><label class="chk" style="margin:0;flex:1;align-items:flex-start"><input type="checkbox"${ACCCK.has(x.email)?' checked':''}${I.can?'':' disabled'} onchange="accTg('${E(x)}',this.checked)"><span>${who(x,`<br><span style="color:${I.col}">${I.msg}</span>${I.sel}`)}</span></label><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('pri',`accSet('${E(x)}','approved')`,'Дозволити',!I.can)}${btn('sec',`accSet('${E(x)}','denied')`,'Відхилити')}</span></div>`};
+  h+=P.length?grouped(P,prow,(k,A2)=>{const sel=A2.filter(x=>accInfo(x).can),all=sel.length>0&&sel.every(x=>ACCCK.has(x.email));
+   return `<div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><b>${gt(k)} · ${A2.length}</b><label class="chk" style="margin:0"><input type="checkbox"${all?' checked':''}${sel.length?'':' disabled'} onchange="accGrp('${esc(k)}',this.checked)"> вибрати всіх (${sel.length})</label></div>`}):`<div class="hint">Нових заявок немає.</div>`}
+ else if(ACCT==='ok'){
+  h+=`<div class="hint">Ці люди бачать графік (лише перегляд).</div>`+(A.length?srch+grouped(A,x=>`<div class="cf accr" data-n="${dn(x)}"><span>${who(x,pn(x)?'<br><span class="mu">'+pn(x)+'</span>':'')}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('sec',`accSet('${E(x)}','denied')`,'Відкликати')}</span></div>`,(k)=>`<div class="hint" style="margin-top:8px"><b>${gt(k)}</b></div>`):`<div class="hint">Поки нікому не надано доступ.</div>`)}
+ else if(ACCT==='no'){
+  h+=`<div class="hint">Відхилені не можуть подати нову заявку, поки запис не видалено.</div>`+(D.length?srch+D.map(x=>{const I=accInfo(x);return `<div class="cf accr" data-n="${dn(x)}"><span>${who(x)}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('pri',`accSet('${E(x)}','approved')`,'Дозволити',!I.can)}${btn('sec',`accDel('${E(x)}')`,'Видалити')}</span></div>`}).join(''):`<div class="hint">Відхилених немає.</div>`)}
+ else{
+  h+=`<div class="hint">Редактор може змінювати графік, давати доступ глядачам і додавати інших редакторів. Вхід лише через Google.</div>`;
+  h+=owners.map(m=>`<div class="cf"><span><b>${esc(m)}</b><br><span class="mu">власник — прибрати не можна</span></span></div>`).join('');
+  h+=EDL.filter(m=>!owners.includes(m)).map(m=>`<div class="cf"><span><b>${esc(m)}</b><br><span class="mu">редактор</span></span><span>${btn('sec',`edDel('${esc(m)}')`,CF==='ed:'+m?'Точно прибрати?':'Прибрати')}</span></div>`).join('');
+  h+=`<div class="st" style="margin-top:12px">Дати доступ редактора</div><div class="hint">Вкажіть пошту акаунта Google. Щоб підтвердити, напишіть слово <b>ПІДТВЕРДИТИ</b> великими літерами.</div>
+  <input type="email" id="ed_e" placeholder="Пошта (Gmail)" value="${esc(EDE)}" oninput="EDE=this.value;edIn()" autocomplete="off" autocapitalize="none" style="margin:4px 0">
+  <input type="text" id="ed_w" placeholder="Напишіть: ПІДТВЕРДИТИ" value="${esc(EDW)}" oninput="EDW=this.value;edIn()" autocomplete="off" style="margin:4px 0">
+  <button class="pri wide" id="ed_b" onclick="edAdd()"${edOk()?'':' disabled'}>Дати доступ редактора</button>`}
  return h}
+const edOk=()=>EDW==='ПІДТВЕРДИТИ'&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(EDE.trim());
+function edIn(){const b=$('ed_b');if(b)b.disabled=!edOk()}
+async function edAdd(){if(!canEdit())return;if(EDW!=='ПІДТВЕРДИТИ')return toast('Напишіть слово ПІДТВЕРДИТИ великими літерами');
+ const m=EDE.trim().toLowerCase();if(!edOk())return toast('Вкажіть правильну пошту');
+ const owners=(window.CLOUD&&window.CLOUD.owners)||[];if(owners.includes(m)||EDL.includes(m))return toast('Ця пошта вже має доступ редактора');
+ try{await window.CLOUD.setEditors([...EDL,m],'+'+m);EDE='';EDW='';toast('Доступ редактора надано: '+m);R()}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
+async function edDel(m){if(!canEdit())return;if(!ask('ed:'+m))return;
+ try{await window.CLOUD.setEditors(EDL.filter(v=>v!==m),'-'+m);toast('Доступ редактора прибрано: '+m)}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
 window.onCloudData=(M,MO)=>{try{cloudData(M,MO)}catch(e){console.error(e);CERR='Не вдалося прочитати дані зі спільної бази: '+e.message;CST='error';R()}};
 function cloudData(M,MO){
  const days={};for(const m in MO){const dd=(MO[m]&&MO[m].d)||{};for(const k in dd)days[m+'-'+k]=dd[k]}

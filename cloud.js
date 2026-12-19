@@ -21,9 +21,11 @@ if (cfg) {
 
         /* редактори, що входять через Google (той самий список — у firestore.rules) */
     const EDITORS = ['mr.antiboom.ua@gmail.com', 'olegkol2006@gmail.com'];
-    const isEd = (u) => !!u && EDITORS.includes((u.email || '').toLowerCase()) && u.emailVerified !== false;
+    /* інші редактори — список у admin/editors (додає редактор у налаштуваннях) */
+    const adminRef = doc(db, 'admin', 'editors');
     void signInWithEmailAndPassword;
     const auditRef = collection(db, 'audit');
+    const isOwner = (u) => !!u && EDITORS.includes((u.email || '').toLowerCase()) && u.emailVerified !== false;
     const mainDoc = doc(db, 'naryad', 'main');
     const monthsMain = collection(db, 'naryad', 'main', 'months');
     const backRef = collection(db, 'naryad', 'main', 'backups');
@@ -47,7 +49,7 @@ if (cfg) {
           if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return null;
           throw e;
         }
-        return isEd(cred.user) ? 'ed' : 'vw';
+        return isOwner(cred.user) ? 'ed' : null;
       },
       email() { return (auth.currentUser && auth.currentUser.email) || ''; },
       /* заявки на перегляд: access/{email} — status pending | approved | denied; змінює лише редактор */
@@ -61,6 +63,14 @@ if (cfg) {
       async groups() { const s = await getDoc(doc(db, 'meta', 'groups')); return s.exists() ? (s.data().list || []) : []; },
       setGroups(list) { return setDoc(doc(db, 'meta', 'groups'), { list }); },
       delAccess(email) { return deleteDoc(doc(accessRef, email)); },
+      owners: EDITORS,
+      setEditors(list, what) {
+        const by = (auth.currentUser && auth.currentUser.email) || '';
+        const b = writeBatch(db);
+        b.set(adminRef, { list, by, t: Date.now() });
+        b.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['editors|' + what] });
+        return b.commit();
+      },
       logout() { return signOut(auth); },
       /* попередні стани: окремі документи naryad/main/backups/{час} */
       backup(o) { return setDoc(doc(backRef, String(o.t)), o); },
@@ -111,15 +121,21 @@ if (cfg) {
       ];
     };
 
-    onAuthStateChanged(auth, (u) => {
+    onAuthStateChanged(auth, async (u) => {
       unsub.forEach((f) => f());
       unsub = [];
       if (!u) { window.onCloudAuth(null); return; }
       if (!u.email || u.emailVerified === false) { signOut(auth); return; }
       const email = u.email.toLowerCase();
-      if (isEd(u)) {
+      let editor = isOwner(u);
+      if (!editor) {
+        try { const s = await getDoc(adminRef); editor = s.exists() && (s.data().list || []).includes(email); } catch (e) { editor = false; }
+        if (auth.currentUser !== u) return;
+      }
+      if (editor) {
         window.onCloudAuth('ed');
         unsub.push(...startData({ m: mainDoc, ms: monthsMain }));
+        unsub.push(onSnapshot(adminRef, (s) => { if (window.onCloudEditors) window.onCloudEditors(s.exists() ? (s.data().list || []) : []); }, () => {}));
         unsub.push(onSnapshot(accessRef, (s) => { const L = []; s.forEach((d) => L.push(d.data())); if (window.onCloudAccessList) window.onCloudAccessList(L); }, () => {}));
         return;
       }
