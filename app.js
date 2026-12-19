@@ -247,7 +247,7 @@ let MELOCK=false;
 window.onCloudMe=pid=>{ME=String(pid||'');MELOCK=!!ME;R()};
 let ACCT='req',EDL=[],EDI=[],EDE='',EDW='';
 window.onCloudEditors=(l,i)=>{EDL=l||[];EDI=i||[];if(SH&&SH.t==='set')safeR()};
-let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGG='',RGGL=[],RGR='';
+let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGP='',RGG='',RGGL=[],RGR='';
 const RKC=['Солдат','Мол. сержант','Сержант','Ст. сержант','Гол. сержант'],RKO=['Молодший лейтенант','Лейтенант','Старший лейтенант','Капітан','Майор','Підполковник','Полковник'];
 window.onCloudAccess=st=>{ROLE='vw';CST='wait';CWAIT=st;S=migrate(null);
  if(st==='new'&&window.CLOUD&&window.CLOUD.groups)window.CLOUD.groups().then(l=>{RGGL=l||[];if(CST==='wait'&&CWAIT==='new')R()}).catch(()=>{});R()};
@@ -264,16 +264,20 @@ function regHtml(){const em=(window.CLOUD&&window.CLOUD.email&&window.CLOUD.emai
  <select id="rg_r" onchange="RGR=this.value"><option value="">Військове звання</option>${(RGK==='cadet'?RKC:RKO).map(r=>`<option${RGR===r?' selected':''}>${esc(r)}</option>`).join('')}</select>
  ${RGK==='cadet'?(RGGL.length?`<select id="rg_g" onchange="RGG=this.value"><option value="">Оберіть групу</option>${RGGL.map(g=>`<option${RGG===g?' selected':''}>${esc(g)}</option>`).join('')}</select>`:`<input id="rg_g" inputmode="numeric" placeholder="Група" value="${esc(RGG)}" oninput="RGG=this.value">`):''}
  <input id="rg_n" placeholder="Прізвище та ім'я" value="${esc(RGN)}" oninput="RGN=this.value" autocomplete="off" onkeydown="if(event.key==='Enter')regSend()">
+ <input id="rg_p" placeholder="По батькові" value="${esc(RGP)}" oninput="RGP=this.value" autocomplete="off" onkeydown="if(event.key==='Enter')regSend()">
  <button class="pri wide" id="rg_b" onclick="regSend()">Надіслати заявку</button><div class="hint" id="rg_e"></div><button class="sec wide" onclick="logout()">Вийти</button></div>`}
-async function regSend(){const e=$('rg_e'),b=$('rg_b'),nm=RGN.trim().replace(/\s+/g,' ');
+async function regSend(){const e=$('rg_e'),b=$('rg_b'),nm=RGN.trim().replace(/\s+/g,' '),pt=RGP.trim().replace(/\s+/g,' ');
  if(nm.split(' ').length<2){e.textContent='Вкажіть прізвище та ім’я';return}
+ if(pt.length<2||pt.includes(' ')){e.textContent='Вкажіть по батькові';return}
  if(!RGR){e.textContent='Оберіть військове звання';return}
  if(RGK==='cadet'&&!String(RGG).trim()){e.textContent='Оберіть групу';return}
  b.disabled=true;e.textContent='Надсилання…';
- try{await window.CLOUD.submitRequest({rank:RGR,kind:RGK,grp:RGK==='cadet'?String(RGG).trim():'',name:nm})}
+ try{await window.CLOUD.submitRequest({rank:RGR,kind:RGK,grp:RGK==='cadet'?String(RGG).trim():'',name:nm,pat:pt})}
  catch(x){b.disabled=false;e.textContent='Не вдалося: '+(x.code||x.message)}}
 /* перевірка прізвища за списком людей */
 const nrm=s=>String(s||'').toLowerCase().replace(/[’ʼ`]/g,"'").replace(/\s+/g,' ').trim();
+/* «Прізвище І.П.» з прізвища, імені й по батькові */
+function accNm(x){const t=String(x.name||'').trim().split(/\s+/).filter(Boolean);if(!t.length)return'';const i=[t.slice(1).join(' ')[0],String(x.pat||'')[0]].filter(Boolean).map(c=>c.toUpperCase()+'.').join('');return t[0]+(i?' '+i:'')}
 function accCand(x){const t=nrm(x.name).split(' ').filter(Boolean);if(!t.length)return[];
  return S.people.map(p=>{const pp=nrm(p.name).split(' ').filter(Boolean),sur=pp[0]||'';if(!sur||!t.includes(sur))return null;
   const rest=t.filter(w=>w!==sur),ini=(pp[1]||'').replace(/\./g,'')[0]||'';
@@ -314,8 +318,8 @@ function accSec(){
  if(FOLD.acc)return h;
  const E=x=>esc(x.email),pn=x=>{const p=x.pid&&PP(x.pid);return p?esc(accPl(p)):(x.kind==='officer'?'Офіцер':'')};
  const btn=(c,f,t,dis)=>`<button class="${c} sm"${dis?' disabled':''} onclick="${f}">${t}</button>`;
- const who=(x,extra)=>`<b>${esc(x.name||x.email)}</b>${x.rank?` · ${esc(x.rank)}`:''}<br><span class="mu">${E(x)}</span>${extra||''}`;
- const dn=x=>esc(nrm(x.name+' '+x.email));
+ const who=(x,extra)=>`<b>${esc(accNm(x)||x.email)}</b>${x.rank?` · ${esc(x.rank)}`:''}<br><span class="mu">${E(x)}</span>${extra||''}`;
+ const dn=x=>esc(nrm(x.name+' '+(x.pat||'')+' '+x.email));
  const grpOrd=(a,b)=>a==='__off'?1:b==='__off'?-1:String(a).localeCompare(String(b),'uk',{numeric:true});
  const gt=k=>k==='__off'?'Офіцери':'Група '+esc(k);
  const tb=(k,t,n)=>`<button class="${ACCT===k?'on':''}" onclick="ACCT='${k}';R()">${t}${n?' '+n:''}</button>`;
@@ -333,7 +337,7 @@ function accSec(){
  else{
   h+=`<div class="hint">Редактор може змінювати графік, давати доступ глядачам і додавати інших редакторів. Вхід лише через Google.</div>`;
   h+=owners.map(m=>`<div class="cf"><span><b>${esc(m)}</b><br><span class="mu">власник — прибрати не можна</span></span></div>`).join('');
-  h+=EDL.filter(m=>!owners.includes(m)).map(m=>`<div class="cf"><span><b>${esc(m)}</b><br><span class="mu">редактор</span></span><span>${btn('sec',`edDel('${esc(m)}')`,CF==='ed:'+m?'Точно прибрати?':'Прибрати')}</span></div>`).join('');
+  h+=EDL.filter(m=>!owners.includes(m)).map(m=>{const r=EDI.find(i=>i.email===m);return `<div class="cf"><span><b>${esc(r&&r.name?accNm(r):m)}</b><br><span class="mu">${r&&r.name?esc(m)+' · ':''}редактор</span></span><span>${btn('sec',`edDel('${esc(m)}')`,CF==='ed:'+m?'Точно прибрати?':'Прибрати')}</span></div>`}).join('');
   h+=`<div class="st" style="margin-top:12px">Дати доступ редактора</div><div class="hint">Вкажіть пошту акаунта Google. Щоб підтвердити, напишіть слово <b>ПІДТВЕРДИТИ</b> великими літерами.</div>
   <input type="email" id="ed_e" placeholder="Пошта (Gmail)" value="${esc(EDE)}" oninput="EDE=this.value;edIn()" autocomplete="off" autocapitalize="none" style="margin:4px 0">
   <input type="text" id="ed_w" placeholder="Напишіть: ПІДТВЕРДИТИ" value="${esc(EDW)}" oninput="EDW=this.value;edIn()" autocomplete="off" style="margin:4px 0">
@@ -346,13 +350,13 @@ async function edAdd(){if(!canEdit())return;if(EDW!=='ПІДТВЕРДИТИ')re
  const owners=(window.CLOUD&&window.CLOUD.owners)||[];if(owners.includes(m)||EDL.includes(m))return toast('Ця пошта вже має доступ редактора');
  /* стає редактором — зникає зі списку глядачів; дані заявки зберігаємо, щоб повернути, якщо доступ редактора заберуть */
  const ex=ACC.find(x=>x.email===m),info=EDI.filter(i=>i.email!==m);
- if(ex)info.push({email:m,name:ex.name||'',kind:ex.kind||'',grp:ex.grp||'',rank:ex.rank||'',pid:ex.pid||''});
+ if(ex)info.push({email:m,name:ex.name||'',pat:ex.pat||'',kind:ex.kind||'',grp:ex.grp||'',rank:ex.rank||'',pid:ex.pid||''});
  try{await window.CLOUD.editorsChange({list:[...EDL,m],info,delAccess:ex?m:'',what:'+'+m});EDE='';EDW='';toast('Доступ редактора надано: '+m+(ex?' (прибрано зі списку глядачів)':''));R()}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
 async function edDel(m){if(!canEdit())return;if(!ask('ed:'+m))return;
  /* перестає бути редактором — з’являється серед глядачів (перегляд) */
  const rec=EDI.find(i=>i.email===m)||{},by=(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())||'';
  const pid=rec.pid&&!ACC.some(a=>a.pid===rec.pid&&a.status==='approved')?rec.pid:'';
- const back={email:m,name:rec.name||'',status:'approved',kind:rec.kind||'officer',grp:rec.grp||'',rank:rec.rank||'',pid,by,t:Date.now(),t2:Date.now()};
+ const back={email:m,name:rec.name||'',pat:rec.pat||'',status:'approved',kind:rec.kind||'officer',grp:rec.grp||'',rank:rec.rank||'',pid,by,t:Date.now(),t2:Date.now()};
  try{await window.CLOUD.editorsChange({list:EDL.filter(v=>v!==m),info:EDI.filter(i=>i.email!==m),setAccess:back,what:'-'+m});toast('Доступ редактора прибрано, залишився перегляд: '+m)}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
 window.onCloudData=(M,MO)=>{try{cloudData(M,MO)}catch(e){console.error(e);CERR='Не вдалося прочитати дані зі спільної бази: '+e.message;CST='error';R()}};
 function cloudData(M,MO){

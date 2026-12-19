@@ -57,7 +57,7 @@ if (cfg) {
       /* заявка нового користувача: {kind:'cadet'|'officer', grp, name} */
       submitRequest(o) {
         const email = (auth.currentUser.email || '').toLowerCase();
-        return setDoc(doc(accessRef, email), { email, name: String(o.name || '').slice(0, 100), status: 'pending', t: Date.now(), kind: o.kind === 'officer' ? 'officer' : 'cadet', grp: String(o.grp || '').slice(0, 12), rank: String(o.rank || '').slice(0, 40) });
+        return setDoc(doc(accessRef, email), { email, name: String(o.name || '').slice(0, 100), status: 'pending', t: Date.now(), kind: o.kind === 'officer' ? 'officer' : 'cadet', grp: String(o.grp || '').slice(0, 12), rank: String(o.rank || '').slice(0, 40), pat: String(o.pat || '').slice(0, 40) });
       },
       /* список груп для форми заявки (публікує редактор) */
       async groups() { const s = await getDoc(doc(db, 'meta', 'groups')); return s.exists() ? (s.data().list || []) : []; },

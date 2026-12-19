@@ -48,11 +48,12 @@ service cloud.firestore {
     match /access/{email} {
       allow read: if isEditor() || (isGoogle() && request.auth.token.email == email);
       allow create: if isGoogle() && request.auth.token.email == email
-                    && request.resource.data.keys().hasOnly(['email', 'name', 'status', 't', 'kind', 'grp', 'rank'])
+                    && request.resource.data.keys().hasOnly(['email', 'name', 'status', 't', 'kind', 'grp', 'rank', 'pat'])
                     && request.resource.data.kind in ['cadet', 'officer']
                     && request.resource.data.name is string && request.resource.data.name.size() >= 3 && request.resource.data.name.size() <= 100
                     && request.resource.data.grp is string && request.resource.data.grp.size() <= 12
                     && (!('rank' in request.resource.data) || (request.resource.data.rank is string && request.resource.data.rank.size() <= 40))
+                    && (!('pat' in request.resource.data) || (request.resource.data.pat is string && request.resource.data.pat.size() <= 40))
                     && request.resource.data.email == email
                     && request.resource.data.status == 'pending';
       allow create: if isEditor();
