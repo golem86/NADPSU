@@ -19,10 +19,10 @@ if (cfg) {
       db = initializeFirestore(app, {});
     }
 
-    const EMAIL = { ed: 'editor@naryad.local', vw: 'viewer@naryad.local' };
+    const EMAIL = { vw: 'viewer@naryad.local' };
     /* редактори, що входять через Google (той самий список — у firestore.rules) */
     const EDITORS = ['mr.antiboom.ua@gmail.com', 'olegkol2006@gmail.com'];
-    const isEd = (u) => !!u && ((u.email === EMAIL.ed) || (EDITORS.includes((u.email || '').toLowerCase()) && u.emailVerified !== false));
+    const isEd = (u) => !!u && EDITORS.includes((u.email || '').toLowerCase()) && u.emailVerified !== false;
     const auditRef = collection(db, 'audit');
     const mainDoc = doc(db, 'naryad', 'main');
     const monthsMain = collection(db, 'naryad', 'main', 'months');
@@ -36,7 +36,7 @@ if (cfg) {
     window.CLOUD = {
       /* Повертає 'ed' | 'vw' | null (невірний код). Кидає помилку при проблемах з мережею тощо. */
       async login(code) {
-        for (const r of ['ed', 'vw']) {
+        for (const r of ['vw']) {
           try {
             await signInWithEmailAndPassword(auth, EMAIL[r], code);
             return r;
@@ -108,7 +108,7 @@ if (cfg) {
       unsub.forEach((f) => f());
       unsub = [];
       if (!u) { window.onCloudAuth(null); return; }
-      if (u.email !== EMAIL.ed && u.email !== EMAIL.vw && !isEd(u)) { signOut(auth); return; }
+      if (u.email !== EMAIL.vw && !isEd(u)) { signOut(auth); return; }
       const role = isEd(u) ? 'ed' : 'vw';
       window.onCloudAuth(role);
       const src = role === 'ed' ? { m: mainDoc, ms: monthsMain } : { m: pubRef, ms: pubMonthsRef };
