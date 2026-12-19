@@ -250,7 +250,9 @@ window.onCloudEditors=l=>{EDL=l||[];if(SH&&SH.t==='set')safeR()};
 let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGG='',RGGL=[];
 window.onCloudAccess=st=>{ROLE='vw';CST='wait';CWAIT=st;S=migrate(null);
  if(st==='new'&&window.CLOUD&&window.CLOUD.groups)window.CLOUD.groups().then(l=>{RGGL=l||[];if(CST==='wait'&&CWAIT==='new')R()}).catch(()=>{});R()};
-window.onCloudAccessList=L=>{ACC=L||[];accBadge();if(SH&&SH.t==='set')safeR()};
+window.onCloudAccessList=L=>{ACC=L||[];
+ /* відхилені записи більше не зберігаємо — прибираємо старі, людина зможе подати заявку заново */
+ if(canEdit())ACC.filter(x=>x.status==='denied').forEach(x=>window.CLOUD.delAccess(x.email).catch(()=>{}));ACC=ACC.filter(x=>x.status!=='denied');accBadge();if(SH&&SH.t==='set')safeR()};
 function accBadge(){const b=document.querySelector('button[aria-label="Налаштування"]');if(!b)return;let d=b.querySelector('.accdot');const n=ROLE==='ed'?ACC.filter(x=>x.status==='pending').length:0;
  if(n&&!d){b.style.position='relative';d=document.createElement('i');d.className='accdot';d.style.cssText='position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px var(--bg,#fff)';b.appendChild(d)}
  else if(!n&&d)d.remove()}
@@ -293,16 +295,16 @@ function accGrp(k,on){ACC.filter(x=>x.status==='pending'&&accGk(x)===k).forEach(
 function accF(v){const q=nrm(v);document.querySelectorAll('.accr').forEach(e=>e.hidden=!!q&&!e.dataset.n.includes(q))}
 async function accSet(e,st){if(!canEdit())return;const x=ACC.find(a=>a.email===e);if(!x)return;const ex={};
  if(st==='approved'){const I=accInfo(x);if(!I.can)return toast('Спершу виберіть курсанта зі списку');ex.pid=I.pid;ex.kind=x.kind||'cadet'}else ex.pid='';
- try{await window.CLOUD.setAccess(e,st,ex);ACCCK.delete(e);toast(st==='approved'?'Доступ до перегляду надано':'Доступ закрито')}catch(z){toast('Не вдалося: '+(z.code||z.message))}}
+ try{if(st==='approved')await window.CLOUD.setAccess(e,st,ex);else await window.CLOUD.delAccess(e);ACCCK.delete(e);toast(st==='approved'?'Доступ до перегляду надано':'Заявку відхилено, доступ закрито')}catch(z){toast('Не вдалося: '+(z.code||z.message))}}
 async function accBulk(st){if(!canEdit())return;const used=new Set(ACC.filter(a=>a.status==='approved'&&a.pid).map(a=>a.pid));let ok=0,skip=0;
  for(const e of [...ACCCK]){const x=ACC.find(a=>a.email===e);if(!x){continue}const ex={};
   if(st==='approved'){const I=accInfo(x);if(!I.can||(I.pid&&used.has(I.pid))){skip++;continue}if(I.pid)used.add(I.pid);ex.pid=I.pid;ex.kind=x.kind||'cadet'}else ex.pid='';
-  try{await window.CLOUD.setAccess(e,st,ex);ok++}catch(z){skip++}}
+  try{if(st==='approved')await window.CLOUD.setAccess(e,st,ex);else await window.CLOUD.delAccess(e);ok++}catch(z){skip++}}
  ACCCK.clear();R();toast((st==='approved'?'Дозволено: ':'Відхилено: ')+ok+(skip?' · пропущено: '+skip:''))}
 async function accDel(e){if(!canEdit())return;try{await window.CLOUD.delAccess(e);toast('Запис видалено')}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
 function accSec(){
  if(FOLD.acc===undefined)FOLD.acc=true;
- const L=ACC.slice().sort((a,b)=>(a.t||0)-(b.t||0)),by=s=>L.filter(x=>x.status===s),P=by('pending'),A=by('approved'),D=by('denied');
+ const L=ACC.slice().sort((a,b)=>(a.t||0)-(b.t||0)),by=s=>L.filter(x=>x.status===s),P=by('pending'),A=by('approved');
  const owners=(window.CLOUD&&window.CLOUD.owners)||[];
  let h=foldH('acc','Доступ і редактори',P.length?P.length+' '+pl(P.length,'нова заявка','нові заявки','нових заявок'):'');
  if(FOLD.acc)return h;
@@ -313,7 +315,7 @@ function accSec(){
  const grpOrd=(a,b)=>a==='__off'?1:b==='__off'?-1:String(a).localeCompare(String(b),'uk',{numeric:true});
  const gt=k=>k==='__off'?'Офіцери':'Група '+esc(k);
  const tb=(k,t,n)=>`<button class="${ACCT===k?'on':''}" onclick="ACCT='${k}';R()">${t}${n?' '+n:''}</button>`;
- h+=`<div class="seg">${tb('req','Заявки',P.length)}${tb('ok','Глядачі',A.length)}${tb('no','Відхилені',D.length)}${tb('ed','Редактори',owners.length+EDL.length)}</div>`;
+ h+=`<div class="seg">${tb('req','Заявки',P.length)}${tb('ok','Глядачі',A.length)}${tb('ed','Редактори',owners.length+EDL.length)}</div>`;
  const srch=`<input type="search" placeholder="🔍 Пошук за прізвищем чи поштою" oninput="accF(this.value)" style="margin:2px 0 6px">`;
  const grouped=(arr,rowf,head)=>{const G={};arr.forEach(x=>(G[accGk(x)]=G[accGk(x)]||[]).push(x));return Object.keys(G).sort(grpOrd).map(k=>head(k,G[k])+G[k].map(rowf).join('')).join('')};
  if(ACCT==='req'){
@@ -324,8 +326,6 @@ function accSec(){
    return `<div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><b>${gt(k)} · ${A2.length}</b><label class="chk" style="margin:0"><input type="checkbox"${all?' checked':''}${sel.length?'':' disabled'} onchange="accGrp('${esc(k)}',this.checked)"> вибрати всіх (${sel.length})</label></div>`}):`<div class="hint">Нових заявок немає.</div>`}
  else if(ACCT==='ok'){
   h+=`<div class="hint">Ці люди бачать графік (лише перегляд).</div>`+(A.length?srch+grouped(A,x=>`<div class="cf accr" data-n="${dn(x)}"><span>${who(x,pn(x)?'<br><span class="mu">'+pn(x)+'</span>':'')}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('sec',`accSet('${E(x)}','denied')`,'Відкликати')}</span></div>`,(k)=>`<div class="hint" style="margin-top:8px"><b>${gt(k)}</b></div>`):`<div class="hint">Поки нікому не надано доступ.</div>`)}
- else if(ACCT==='no'){
-  h+=`<div class="hint">Відхилені не можуть подати нову заявку, поки запис не видалено.</div>`+(D.length?srch+D.map(x=>{const I=accInfo(x);return `<div class="cf accr" data-n="${dn(x)}"><span>${who(x)}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('pri',`accSet('${E(x)}','approved')`,'Дозволити',!I.can)}${btn('sec',`accDel('${E(x)}')`,'Видалити')}</span></div>`}).join(''):`<div class="hint">Відхилених немає.</div>`)}
  else{
   h+=`<div class="hint">Редактор може змінювати графік, давати доступ глядачам і додавати інших редакторів. Вхід лише через Google.</div>`;
   h+=owners.map(m=>`<div class="cf"><span><b>${esc(m)}</b><br><span class="mu">власник — прибрати не можна</span></span></div>`).join('');
@@ -1534,9 +1534,6 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  <label class="fld"><span>Графік наперед</span><select onchange="setVd(this.value)" style="width:auto">${[0,1,2,3,4,5,6,7,10,14,21,30].map(n=>`<option value="${n}"${(S.set.vd||0)===n?' selected':''}>${n?n+' '+pl(n,'день','дні','днів'):'усі дні'}</option>`).join('')}</select></label>
  <div class="hint">${S.set.vd?`Зараз глядачі бачать дні до <b>${fdl(visTo())}</b> включно (рахуючи від сьогодні). Минулі дні видно завжди.`:'Глядачі бачать увесь складений графік.'} Редактор завжди бачить усе.</div>
  <div class="card" style="margin-top:8px">${confBox()}</div>
- <div class="st">Минулі наряди</div>
- <button class="sec wide" onclick="openSh({t:'imp'})" style="margin:0 0 4px">📝 Внести наряди з тексту (дк, чк, ПР)</button>
- <div class="hint">Вставте список з документа: хто в які дні заступав. ПР — поза ротою, рахується в обліку.</div>
  <div class="st">Резервна копія</div>
  <div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього тижня.</div>
  <button class="sec wide" onclick="DL=null;openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за тиждень (00:00 кожного дня)</button>
