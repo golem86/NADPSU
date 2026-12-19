@@ -271,6 +271,7 @@ function accCand(x){const t=nrm(x.name).split(' ').filter(Boolean);if(!t.length)
   return{p,ok:iOk&&gOk&&!p.gone}}).filter(Boolean).sort((a,b)=>(b.ok-a.ok))}
 const accPl=p=>p.name+(p.g?' ('+p.g+')':'');
 function accInfo(x){
+ if(!x.kind||!String(x.name||'').trim())return{can:false,col:'#dc2626',msg:'✗ Заявка без даних (курсант/офіцер, прізвище) — відхиліть або видаліть, людина подасть нову',pid:'',sel:''};
  if(x.kind==='officer')return{can:true,col:'#6b7280',msg:'Офіцер — перевірте особисто',pid:'',sel:''};
  const C=accCand(x),oks=C.filter(c=>c.ok),pick=ACCSEL[x.email];
  let ch=pick?C.find(c=>c.p.id===pick):(oks.length===1?oks[0]:null);
