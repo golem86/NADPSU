@@ -47,10 +47,19 @@ service cloud.firestore {
     match /access/{email} {
       allow read: if isEditor() || (isGoogle() && request.auth.token.email == email);
       allow create: if isGoogle() && request.auth.token.email == email
-                    && request.resource.data.keys().hasOnly(['email', 'name', 'status', 't'])
+                    && request.resource.data.keys().hasOnly(['email', 'name', 'status', 't', 'kind', 'grp'])
+                    && request.resource.data.kind in ['cadet', 'officer']
+                    && request.resource.data.name is string && request.resource.data.name.size() >= 3 && request.resource.data.name.size() <= 100
+                    && request.resource.data.grp is string && request.resource.data.grp.size() <= 12
                     && request.resource.data.email == email
                     && request.resource.data.status == 'pending';
       allow update, delete: if isEditor();
+    }
+
+    // Список груп для форми заявки: читає будь-який акаунт Google, пише редактор.
+    match /meta/{id} {
+      allow read: if isGoogle();
+      allow write: if isEditor();
     }
   }
 }

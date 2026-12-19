@@ -224,7 +224,9 @@ function pubEnts(s){const m={};
  const lim=s.set.vd>0?addD(today(),s.set.vd-1):'';
  for(const d in s.days)if(!lim||d<=lim)m['d|'+d]=cj(s.days[d]);
  return m}
-function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.pubRead||CEMPTY)return;
+let PUBG='';
+function pubGroups(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.setGroups)return;const g=[...new Set(S.people.filter(p=>!p.gone&&p.g).map(p=>String(p.g)))].sort((x,y)=>x.localeCompare(y,'uk',{numeric:true})),j=g.join('|');if(j===PUBG)return;PUBG=j;window.CLOUD.setGroups(g).catch(z=>{console.error(z);PUBG=''})}
+function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.pubRead||CEMPTY)return;pubGroups();
  if(PUBL)return;
  if(!PUBP){PUBL=true;window.CLOUD.pubRead().then(r=>{const m={},M=r.M||{};
   Object.values(M.people||{}).forEach(v=>m['people|'+v.id]=cj(v));Object.values(M.types||{}).forEach(v=>m['types|'+v.id]=cj(v));
@@ -240,22 +242,75 @@ function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.p
 /* колбеки з cloud.js */
 window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r)S=migrate(null);R()};
 /* заявки на перегляд */
-let CWAIT='',ACC=[];
-window.onCloudAccess=st=>{ROLE='vw';CST='wait';CWAIT=st;S=migrate(null);R()};
+let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGG='',RGGL=[];
+window.onCloudAccess=st=>{ROLE='vw';CST='wait';CWAIT=st;S=migrate(null);
+ if(st==='new'&&window.CLOUD&&window.CLOUD.groups)window.CLOUD.groups().then(l=>{RGGL=l||[];if(CST==='wait'&&CWAIT==='new')R()}).catch(()=>{});R()};
 window.onCloudAccessList=L=>{ACC=L||[];accBadge();if(SH&&SH.t==='set')safeR()};
 function accBadge(){const b=document.querySelector('button[aria-label="Налаштування"]');if(!b)return;let d=b.querySelector('.accdot');const n=ROLE==='ed'?ACC.filter(x=>x.status==='pending').length:0;
  if(n&&!d){b.style.position='relative';d=document.createElement('i');d.className='accdot';d.style.cssText='position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px var(--bg,#fff)';b.appendChild(d)}
  else if(!n&&d)d.remove()}
-async function accSet(e,st){if(!canEdit())return;try{await window.CLOUD.setAccess(e,st);toast(st==='approved'?'Доступ до перегляду надано':'Доступ закрито')}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
+/* форма заявки (для нового користувача) */
+function regHtml(){const em=(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())||'';
+ return `<div class="card login"><b style="font-size:20px">Заявка на перегляд</b><div class="hint">Вкажіть, хто ви — адміністратор перевірить і підтвердить доступ.<br><b>${esc(em)}</b></div>
+ <div class="seg"><button class="${RGK==='cadet'?'on':''}" onclick="RGK='cadet';R()">Курсант</button><button class="${RGK==='officer'?'on':''}" onclick="RGK='officer';R()">Офіцер</button></div>
+ ${RGK==='cadet'?(RGGL.length?`<select id="rg_g" onchange="RGG=this.value"><option value="">Оберіть групу</option>${RGGL.map(g=>`<option${RGG===g?' selected':''}>${esc(g)}</option>`).join('')}</select>`:`<input id="rg_g" inputmode="numeric" placeholder="Група" value="${esc(RGG)}" oninput="RGG=this.value">`):''}
+ <input id="rg_n" placeholder="Прізвище та ім'я" value="${esc(RGN)}" oninput="RGN=this.value" autocomplete="off" onkeydown="if(event.key==='Enter')regSend()">
+ <button class="pri wide" id="rg_b" onclick="regSend()">Надіслати заявку</button><div class="hint" id="rg_e"></div><button class="sec wide" onclick="logout()">Вийти</button></div>`}
+async function regSend(){const e=$('rg_e'),b=$('rg_b'),nm=RGN.trim().replace(/\s+/g,' ');
+ if(nm.split(' ').length<2){e.textContent='Вкажіть прізвище та ім’я';return}
+ if(RGK==='cadet'&&!String(RGG).trim()){e.textContent='Оберіть групу';return}
+ b.disabled=true;e.textContent='Надсилання…';
+ try{await window.CLOUD.submitRequest({kind:RGK,grp:RGK==='cadet'?String(RGG).trim():'',name:nm})}
+ catch(x){b.disabled=false;e.textContent='Не вдалося: '+(x.code||x.message)}}
+/* перевірка прізвища за списком людей */
+const nrm=s=>String(s||'').toLowerCase().replace(/[’ʼ`]/g,"'").replace(/\s+/g,' ').trim();
+function accCand(x){const t=nrm(x.name).split(' ').filter(Boolean);if(!t.length)return[];
+ return S.people.map(p=>{const pp=nrm(p.name).split(' ').filter(Boolean),sur=pp[0]||'';if(!sur||!t.includes(sur))return null;
+  const rest=t.filter(w=>w!==sur),ini=(pp[1]||'').replace(/\./g,'')[0]||'';
+  const iOk=!ini||!rest.length||rest.some(w=>w[0]===ini),gOk=!x.grp||String(p.g)===String(x.grp);
+  return{p,ok:iOk&&gOk&&!p.gone}}).filter(Boolean).sort((a,b)=>(b.ok-a.ok))}
+const accPl=p=>p.name+(p.g?' ('+p.g+')':'');
+function accInfo(x){
+ if(x.kind==='officer')return{can:true,col:'#6b7280',msg:'Офіцер — перевірте особисто',pid:'',sel:''};
+ const C=accCand(x),oks=C.filter(c=>c.ok),pick=ACCSEL[x.email];
+ let ch=pick?C.find(c=>c.p.id===pick):(oks.length===1?oks[0]:null);
+ const sel=C.length>1||(C.length&&!ch)?`<br><select onchange="accPick('${esc(x.email)}',this.value)" style="margin-top:4px"><option value="">Оберіть зі списку…</option>${C.map(c=>`<option value="${esc(c.p.id)}"${ch&&ch.p.id===c.p.id?' selected':''}>${esc(accPl(c.p))}</option>`).join('')}</select>`:'';
+ if(!C.length)return{can:false,col:'#dc2626',msg:'✗ Такого прізвища немає в списку курсантів',pid:'',sel:''};
+ if(!ch)return{can:false,col:'#b45309',msg:oks.length>1?'⚠ Кілька збігів — оберіть курсанта':'⚠ Прізвище є, але група чи ім’я не збігаються — перевірте',pid:'',sel};
+ const dup=ACC.find(a=>a.email!==x.email&&a.pid&&a.pid===ch.p.id&&a.status==='approved');
+ if(dup)return{can:false,col:'#dc2626',msg:'⚠ '+esc(accPl(ch.p))+' уже має пошту '+esc(dup.email),pid:ch.p.id,sel};
+ return{can:true,col:ch.ok?'#16a34a':'#b45309',msg:(ch.ok?'✓ Є в списку: ':'⚠ Вибрано вручну: ')+esc(accPl(ch.p)),pid:ch.p.id,sel}}
+function accPick(e,id){ACCSEL[e]=id;R()}
+function accTg(e,on){on?ACCCK.add(e):ACCCK.delete(e);R()}
+const accGk=x=>x.kind==='officer'?'__off':(x.grp||'—');
+function accGrp(k,on){ACC.filter(x=>x.status==='pending'&&accGk(x)===k).forEach(x=>{if(on&&accInfo(x).can)ACCCK.add(x.email);else ACCCK.delete(x.email)});R()}
+function accF(v){const q=nrm(v);document.querySelectorAll('.accr').forEach(e=>e.hidden=!!q&&!e.dataset.n.includes(q))}
+async function accSet(e,st){if(!canEdit())return;const x=ACC.find(a=>a.email===e);if(!x)return;const ex={};
+ if(st==='approved'){const I=accInfo(x);if(!I.can)return toast('Спершу виберіть курсанта зі списку');ex.pid=I.pid;ex.kind=x.kind||'cadet'}else ex.pid='';
+ try{await window.CLOUD.setAccess(e,st,ex);ACCCK.delete(e);toast(st==='approved'?'Доступ до перегляду надано':'Доступ закрито')}catch(z){toast('Не вдалося: '+(z.code||z.message))}}
+async function accBulk(st){if(!canEdit())return;const used=new Set(ACC.filter(a=>a.status==='approved'&&a.pid).map(a=>a.pid));let ok=0,skip=0;
+ for(const e of [...ACCCK]){const x=ACC.find(a=>a.email===e);if(!x){continue}const ex={};
+  if(st==='approved'){const I=accInfo(x);if(!I.can||(I.pid&&used.has(I.pid))){skip++;continue}if(I.pid)used.add(I.pid);ex.pid=I.pid;ex.kind=x.kind||'cadet'}else ex.pid='';
+  try{await window.CLOUD.setAccess(e,st,ex);ok++}catch(z){skip++}}
+ ACCCK.clear();R();toast((st==='approved'?'Дозволено: ':'Відхилено: ')+ok+(skip?' · пропущено: '+skip:''))}
 async function accDel(e){if(!canEdit())return;try{await window.CLOUD.delAccess(e);toast('Запис видалено')}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
-function accSec(){const L=ACC.slice().sort((x,y)=>(x.t||0)-(y.t||0)),by=s=>L.filter(x=>x.status===s);
- const row=(x,b)=>`<div class="cf"><span><b>${esc(x.name||x.email)}</b><br><span class="mu">${esc(x.email)}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">${b}</span></div>`;
- const ok=x=>`<button class="pri sm" onclick="accSet('${esc(x.email)}','approved')">Дозволити</button>`,no=x=>`<button class="sec sm" onclick="accSet('${esc(x.email)}','denied')">Відхилити</button>`,rv=x=>`<button class="sec sm" onclick="accSet('${esc(x.email)}','denied')">Відкликати</button>`,dl=x=>`<button class="sec sm" onclick="accDel('${esc(x.email)}')">Видалити</button>`;
- const P=by('pending'),A=by('approved'),D=by('denied');
- let h=`<div class="st">Доступ до перегляду</div><div class="hint">Хто входить через Google не з адрес редакторів, подає заявку. Тут ви її підтверджуєте — після цього людина бачить графік.</div>`;
- h+=P.length?P.map(x=>row(x,ok(x)+no(x))).join(''):`<div class="hint">Нових заявок немає.</div>`;
- if(A.length)h+=`<div class="hint" style="margin-top:8px"><b>Мають доступ (${A.length})</b></div>`+A.map(x=>row(x,rv(x))).join('');
- if(D.length)h+=`<div class="hint" style="margin-top:8px"><b>Відхилені (${D.length})</b></div>`+D.map(x=>row(x,ok(x)+dl(x))).join('');
+function accSec(){const L=ACC.slice().sort((a,b)=>(a.t||0)-(b.t||0)),by=s=>L.filter(x=>x.status===s);
+ if(FOLD.accA===undefined)FOLD.accA=true;if(FOLD.accD===undefined)FOLD.accD=true;
+ const E=x=>esc(x.email),pn=x=>{const p=x.pid&&PP(x.pid);return p?esc(accPl(p)):(x.kind==='officer'?'Офіцер':'')};
+ const btn=(c,f,t,dis)=>`<button class="${c} sm"${dis?' disabled':''} onclick="${f}">${t}</button>`;
+ const who=(x,extra)=>`<b>${esc(x.name||x.email)}</b><br><span class="mu">${E(x)}</span>${extra||''}`;
+ const prow=x=>{const I=accInfo(x);return `<div class="cf accr" data-n="${esc(nrm(x.name+' '+x.email))}" style="align-items:flex-start"><label class="chk" style="margin:0;flex:1;align-items:flex-start"><input type="checkbox"${ACCCK.has(x.email)?' checked':''}${I.can?'':' disabled'} onchange="accTg('${E(x)}',this.checked)"><span>${who(x,`<br><span style="color:${I.col}">${I.msg}</span>${I.sel}`)}</span></label><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('pri',`accSet('${E(x)}','approved')`,'Дозволити',!I.can)}${btn('sec',`accSet('${E(x)}','denied')`,'Відхилити')}</span></div>`};
+ const grpOrd=(a,b)=>a==='__off'?1:b==='__off'?-1:String(a).localeCompare(String(b),'uk',{numeric:true});
+ const P=by('pending');let h=`<div class="st">Доступ до перегляду</div><div class="hint">Хто входить через Google не з адрес редакторів, подає заявку: курсант — із групою, прізвищем та ім’ям, офіцер — з прізвищем та ім’ям. Прізвище курсанта перевіряється за списком «Люди». На одного курсанта — одна пошта.</div>`;
+ h+=`<input type="search" placeholder="🔍 Пошук за прізвищем чи поштою" oninput="accF(this.value)" style="margin:6px 0">`;
+ if(ACCCK.size)h+=`<div class="cf" style="position:sticky;top:0;z-index:2"><span><b>Вибрано: ${ACCCK.size}</b></span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('pri',"accBulk('approved')",'Дозволити вибраних')}${btn('sec',"accBulk('denied')",'Відхилити')}${btn('sec','ACCCK.clear();R()','Зняти вибір')}</span></div>`;
+ if(!P.length)h+=`<div class="hint">Нових заявок немає.</div>`;
+ else{const G={};P.forEach(x=>(G[accGk(x)]=G[accGk(x)]||[]).push(x));
+  Object.keys(G).sort(grpOrd).forEach(k=>{const A=G[k],sel=A.filter(x=>accInfo(x).can),all=sel.length>0&&sel.every(x=>ACCCK.has(x.email));
+   h+=`<div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px"><b>${k==='__off'?'Офіцери':'Група '+esc(k)} · ${A.length}</b><label class="chk" style="margin:0"><input type="checkbox"${all?' checked':''}${sel.length?'':' disabled'} onchange="accGrp('${esc(k)}',this.checked)"> вибрати всіх (${sel.length})</label></div>`+A.map(prow).join('')})}
+ const arow=x=>`<div class="cf accr" data-n="${esc(nrm(x.name+' '+x.email))}"><span>${who(x,pn(x)?'<br><span class="mu">'+pn(x)+'</span>':'')}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('sec',`accSet('${E(x)}','denied')`,'Відкликати')}</span></div>`;
+ const A=by('approved');if(A.length){h+=foldH('accA','Мають доступ',A.length);if(!FOLD.accA){const G={};A.forEach(x=>(G[accGk(x)]=G[accGk(x)]||[]).push(x));Object.keys(G).sort(grpOrd).forEach(k=>{h+=`<div class="hint" style="margin-top:6px"><b>${k==='__off'?'Офіцери':'Група '+esc(k)}</b></div>`+G[k].map(arow).join('')})}}
+ const D=by('denied');if(D.length){h+=foldH('accD','Відхилені',D.length);if(!FOLD.accD)h+=D.map(x=>{const I=accInfo(x);return `<div class="cf accr" data-n="${esc(nrm(x.name+' '+x.email))}"><span>${who(x)}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('pri',`accSet('${E(x)}','approved')`,'Дозволити',!I.can)}${btn('sec',`accDel('${E(x)}')`,'Видалити')}</span></div>`}).join('')}
  return h}
 window.onCloudData=(M,MO)=>{try{cloudData(M,MO)}catch(e){console.error(e);CERR='Не вдалося прочитати дані зі спільної бази: '+e.message;CST='error';R()}};
 function cloudData(M,MO){
@@ -785,6 +840,7 @@ function monthNav(){const[y,m]=MONTH.split('-').map(Number);
 
 /* ---------- вхід / завантаження ---------- */
 function Boot(){
+ if(CST==='wait'&&CWAIT==='new')return regHtml();
  if(CST==='wait')return `<div class="card empty"><b>${CWAIT==='denied'?'Доступ не надано':'Заявку надіслано'}</b><div class="hint">${CWAIT==='denied'?'Адміністратор не підтвердив доступ для цього акаунта.':'Ваша заявка розглядається. Коли адміністратор її підтвердить, графік відкриється тут автоматично.'}<br><b>${esc((window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())||'')}</b></div><button class="sec wide" onclick="logout()" style="margin-top:10px">Вийти</button></div>`;
  if(CST==='login')return `<div class="card login"><b style="font-size:20px">Вхід</b><div class="hint">Увійдіть через свій акаунт Google. Адреси редакторів відкривають редагування графіка, решта акаунтів — лише перегляд.</div>
   <button class="pri wide" id="lgg" onclick="loginG()">Увійти через Google</button><div class="hint" id="lge"></div></div>`;

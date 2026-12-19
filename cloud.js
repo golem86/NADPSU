@@ -51,7 +51,15 @@ if (cfg) {
       },
       email() { return (auth.currentUser && auth.currentUser.email) || ''; },
       /* заявки на перегляд: access/{email} — status pending | approved | denied; змінює лише редактор */
-      setAccess(email, status) { return setDoc(doc(accessRef, email), { status, by: (auth.currentUser && auth.currentUser.email) || '', t2: Date.now() }, { merge: true }); },
+      setAccess(email, status, extra) { return setDoc(doc(accessRef, email), Object.assign({ status, by: (auth.currentUser && auth.currentUser.email) || '', t2: Date.now() }, extra || {}), { merge: true }); },
+      /* заявка нового користувача: {kind:'cadet'|'officer', grp, name} */
+      submitRequest(o) {
+        const email = (auth.currentUser.email || '').toLowerCase();
+        return setDoc(doc(accessRef, email), { email, name: String(o.name || '').slice(0, 100), status: 'pending', t: Date.now(), kind: o.kind === 'officer' ? 'officer' : 'cadet', grp: String(o.grp || '').slice(0, 12) });
+      },
+      /* список груп для форми заявки (публікує редактор) */
+      async groups() { const s = await getDoc(doc(db, 'meta', 'groups')); return s.exists() ? (s.data().list || []) : []; },
+      setGroups(list) { return setDoc(doc(db, 'meta', 'groups'), { list }); },
       delAccess(email) { return deleteDoc(doc(accessRef, email)); },
       logout() { return signOut(auth); },
       /* попередні стани: окремі документи naryad/main/backups/{час} */
@@ -123,8 +131,7 @@ if (cfg) {
       unsub.push(onSnapshot(aref, async (s) => {
         if (!s.exists()) {
           stopData();
-          try { await setDoc(aref, { email, name: String(u.displayName || '').slice(0, 100), status: 'pending', t: Date.now() }); }
-          catch (e) { window.onCloudErr(e); }
+          window.onCloudAccess('new');
           return;
         }
         const st = s.data().status;
