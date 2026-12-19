@@ -248,7 +248,7 @@ window.onCloudMe=pid=>{ME=String(pid||'');MELOCK=!!ME;R()};
 let ACCT='req',EDL=[],EDE='',EDW='';
 window.onCloudEditors=l=>{EDL=l||[];if(SH&&SH.t==='set')safeR()};
 let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGG='',RGGL=[],RGR='';
-const RKC=['Солдат','Мол. сержант','Сержант','Ст. сержант','Гол. сержант'],RKO=['Молодший лейтенант','Лейтенант','Старший лейтенант','Капітан','Майор','Підполковник','Полковник','Прапорщик','Старший прапорщик','Майстер-прапорщик','Генерал-майор','Генерал-лейтенант','Генерал-полковник'];
+const RKC=['Солдат','Мол. сержант','Сержант','Ст. сержант','Гол. сержант'],RKO=['Молодший лейтенант','Лейтенант','Старший лейтенант','Капітан','Майор','Підполковник','Полковник'];
 window.onCloudAccess=st=>{ROLE='vw';CST='wait';CWAIT=st;S=migrate(null);
  if(st==='new'&&window.CLOUD&&window.CLOUD.groups)window.CLOUD.groups().then(l=>{RGGL=l||[];if(CST==='wait'&&CWAIT==='new')R()}).catch(()=>{});R()};
 window.onCloudAccessList=L=>{ACC=L||[];
