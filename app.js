@@ -240,8 +240,11 @@ function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.p
  PUBP=cur;
  for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400),true).catch(e=>{console.error(e);PUBP=null;toast('Не вдалося оновити вітрину для глядачів: '+(e.code||e.message))})}
 /* колбеки з cloud.js */
-window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r)S=migrate(null);R()};
+window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false}R()};
 /* заявки на перегляд */
+let MELOCK=false;
+/* хто я: для глядача береться з його заявки (пошта прив’язана до людини зі списку) */
+window.onCloudMe=pid=>{ME=String(pid||'');MELOCK=!!ME;R()};
 let ACCT='req',EDL=[],EDE='',EDW='';
 window.onCloudEditors=l=>{EDL=l||[];if(SH&&SH.t==='set')safeR()};
 let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGG='',RGGL=[];
@@ -916,10 +919,10 @@ function setupWarn(){const w=[],a=active();
   if(P.length&&P.length*mx<k*T.slots&&need<=capAll)w.push(`«${T.name}»: на місяць потрібно ${k*T.slots}, а ${P.length} × ${mx} = ${P.length*mx} — частина місць лишиться порожньою.`)});
  return w}
 function meCard(){const p=ME&&PP(ME);
- if(!p)return canEdit()?'':`<div class="card mehi"><b>👋 Виберіть, хто ви</b><div class="hint" style="margin:2px 0 8px">Тоді ваші наряди підсвітяться, і можна буде дивитися лише свої.</div><input id="mes" type="search" placeholder="🔍 Введіть прізвище" autocomplete="off" oninput="meList()" style="width:100%"><div class="menu" id="mel" style="margin-top:6px">${meItems('')}</div></div>`;
+ if(!p)return'';
  const T=today(),L=Object.keys(S.days).filter(d=>d>=T&&vis(d)&&allIds(S.days[d]).includes(ME)).sort().slice(0,6);
  const lab=d=>{const x=S.days[d],s=allSlots(x).find(z=>z[2]===ME);return s?s[4]:''};
- return `<div class="card me"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(p.name)}</b><button class="sec sm" onclick="setMe('')">Змінити</button></div>
+ return `<div class="card me"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(p.name)}</b>${MELOCK?'':'<button class="sec sm" onclick="setMe(\'\')">Змінити</button>'}</div>
  <div class="hint">${L.length?'Найближчі наряди: '+L.map(d=>`<b>${fd(d)}</b> ${WD[dow(d)]} (${esc(lab(d))})`).join(', '):'Найближчих нарядів немає.'}</div>
  <div class="seg" style="margin-top:8px"><button class="${MINE?'':'on'}" onclick="setMine(0)">Увесь графік</button><button class="${MINE?'on':''}" onclick="setMine(1)">Лише мої наряди</button></div>
 </div>`}

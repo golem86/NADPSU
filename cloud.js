@@ -152,7 +152,8 @@ if (cfg) {
         }
         const st = s.data().status;
         if (st === 'approved') {
-          if (!dataUn.length) { window.onCloudAuth('vw'); dataUn = startData({ m: pubRef, ms: pubMonthsRef }); }
+          if (!dataUn.length) { window.onCloudAuth('vw'); window.onCloudMe(s.data().pid || ''); dataUn = startData({ m: pubRef, ms: pubMonthsRef }); }
+          else window.onCloudMe(s.data().pid || '');
         } else {
           stopData();
           window.onCloudAccess(st === 'denied' ? 'denied' : 'pending');
