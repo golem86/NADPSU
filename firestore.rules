@@ -6,14 +6,17 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Редактори входять лише через Google (список адрес — той самий, що в cloud.js, EDITORS).
-    // Старий спільний код редактора вимкнено.
+    // Вхід лише через Google; спільні коди (editor@/viewer@naryad.local) вимкнено.
     function isEditor() {
       return request.auth != null
         && request.auth.token.email in ['mr.antiboom.ua@gmail.com', 'olegkol2006@gmail.com']
         && request.auth.token.email_verified == true;
     }
     function isViewer() {
-      return request.auth != null && request.auth.token.email == 'viewer@naryad.local';
+      // будь-який підтверджений акаунт Google (перегляд лише вітрини pub)
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
     }
 
     // Основна база: читає й змінює лише редактор.

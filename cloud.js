@@ -19,10 +19,10 @@ if (cfg) {
       db = initializeFirestore(app, {});
     }
 
-    const EMAIL = { vw: 'viewer@naryad.local' };
-    /* редактори, що входять через Google (той самий список — у firestore.rules) */
+        /* редактори, що входять через Google (той самий список — у firestore.rules) */
     const EDITORS = ['mr.antiboom.ua@gmail.com', 'olegkol2006@gmail.com'];
     const isEd = (u) => !!u && EDITORS.includes((u.email || '').toLowerCase()) && u.emailVerified !== false;
+    void signInWithEmailAndPassword;
     const auditRef = collection(db, 'audit');
     const mainDoc = doc(db, 'naryad', 'main');
     const monthsMain = collection(db, 'naryad', 'main', 'months');
@@ -34,21 +34,7 @@ if (cfg) {
     let unsub = [];
 
     window.CLOUD = {
-      /* Повертає 'ed' | 'vw' | null (невірний код). Кидає помилку при проблемах з мережею тощо. */
-      async login(code) {
-        for (const r of ['vw']) {
-          try {
-            await signInWithEmailAndPassword(auth, EMAIL[r], code);
-            return r;
-          } catch (e) {
-            const c = e && e.code || '';
-            if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-login-credentials' || c === 'auth/invalid-password') continue;
-            throw e;
-          }
-        }
-        return null;
-      },
-      /* Вхід через Google: лише для адрес зі списку редакторів */
+      /* Вхід через Google: адреси зі списку EDITORS — редактор, будь-яка інша адреса Google — перегляд */
       async loginGoogle() {
         const p = new GoogleAuthProvider();
         p.setCustomParameters({ prompt: 'select_account' });
@@ -60,8 +46,7 @@ if (cfg) {
           if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return null;
           throw e;
         }
-        if (!isEd(cred.user)) { await signOut(auth); const e = new Error('Цей акаунт не має доступу редактора'); e.code = 'app/not-editor'; throw e; }
-        return 'ed';
+        return isEd(cred.user) ? 'ed' : 'vw';
       },
       email() { return (auth.currentUser && auth.currentUser.email) || ''; },
       logout() { return signOut(auth); },
@@ -108,7 +93,7 @@ if (cfg) {
       unsub.forEach((f) => f());
       unsub = [];
       if (!u) { window.onCloudAuth(null); return; }
-      if (u.email !== EMAIL.vw && !isEd(u)) { signOut(auth); return; }
+      if (!u.email || u.emailVerified === false) { signOut(auth); return; }
       const role = isEd(u) ? 'ed' : 'vw';
       window.onCloudAuth(role);
       const src = role === 'ed' ? { m: mainDoc, ms: monthsMain } : { m: pubRef, ms: pubMonthsRef };

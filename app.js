@@ -767,9 +767,8 @@ function monthNav(){const[y,m]=MONTH.split('-').map(Number);
 
 /* ---------- вхід / завантаження ---------- */
 function Boot(){
- if(CST==='login')return `<div class="card login"><b style="font-size:20px">Вхід</b><div class="hint">Для перегляду введіть код, який дав адміністратор. Редактори входять через свій акаунт Google.</div>
-  <input type="password" id="code" autocomplete="current-password" placeholder="Код" onkeydown="if(event.key==='Enter')login()"><button class="pri" id="lgb" onclick="login()">Увійти</button><div class="hint" id="lge"></div>
-  <div class="hint" style="margin-top:14px">Редактор:</div><button class="sec wide" id="lgg" onclick="loginG()">Увійти через Google</button></div>`;
+ if(CST==='login')return `<div class="card login"><b style="font-size:20px">Вхід</b><div class="hint">Увійдіть через свій акаунт Google. Адреси редакторів відкривають редагування графіка, решта акаунтів — лише перегляд.</div>
+  <button class="pri wide" id="lgg" onclick="loginG()">Увійти через Google</button><div class="hint" id="lge"></div></div>`;
  if(CST==='error')return `<div class="card empty"><b>Не вдалося підключитися</b><div class="hint">${esc(CERR)}</div><button class="pri" onclick="location.reload()" style="margin-top:10px">Спробувати ще раз</button>${ROLE?`<button class="sec wide" onclick="logout()">Вийти</button>`:''}</div>`;
  return `<div class="card empty"><b>Завантаження…</b><div class="hint">Підключення до спільної бази</div></div>`}
 async function login(){const c=$('code').value.trim(),e=$('lge'),b=$('lgb');if(!c){$('code').focus();return}
