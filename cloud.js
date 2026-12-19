@@ -31,6 +31,7 @@ if (cfg) {
     /* «вітрина» для глядачів: pub/main + pub/main/months — без приміток про відсутність і налаштувань; пише лише редактор */
     const pubRef = doc(db, 'pub', 'main');
     const pubMonthsRef = collection(db, 'pub', 'main', 'months');
+    const accessRef = collection(db, 'access');
     let unsub = [];
 
     window.CLOUD = {
@@ -49,6 +50,9 @@ if (cfg) {
         return isEd(cred.user) ? 'ed' : 'vw';
       },
       email() { return (auth.currentUser && auth.currentUser.email) || ''; },
+      /* заявки на перегляд: access/{email} — status pending | approved | denied; змінює лише редактор */
+      setAccess(email, status) { return setDoc(doc(accessRef, email), { status, by: (auth.currentUser && auth.currentUser.email) || '', t2: Date.now() }, { merge: true }); },
+      delAccess(email) { return deleteDoc(doc(accessRef, email)); },
       logout() { return signOut(auth); },
       /* попередні стани: окремі документи naryad/main/backups/{час} */
       backup(o) { return setDoc(doc(backRef, String(o.t)), o); },
@@ -89,18 +93,48 @@ if (cfg) {
       }
     };
 
+    /* підписка на дані: редактор — основна база, глядач — вітрина */
+    const startData = (src) => {
+      let M, MO, gotM = false, gotMo = false;
+      const push = () => { if (gotM && gotMo) window.onCloudData(M, MO); };
+      return [
+        onSnapshot(src.m, (s) => { M = s.exists() ? s.data() : null; gotM = true; push(); }, (e) => window.onCloudErr(e)),
+        onSnapshot(src.ms, (s) => { MO = {}; s.forEach((d) => { MO[d.id] = d.data(); }); gotMo = true; push(); }, (e) => window.onCloudErr(e))
+      ];
+    };
+
     onAuthStateChanged(auth, (u) => {
       unsub.forEach((f) => f());
       unsub = [];
       if (!u) { window.onCloudAuth(null); return; }
       if (!u.email || u.emailVerified === false) { signOut(auth); return; }
-      const role = isEd(u) ? 'ed' : 'vw';
-      window.onCloudAuth(role);
-      const src = role === 'ed' ? { m: mainDoc, ms: monthsMain } : { m: pubRef, ms: pubMonthsRef };
-      let M, MO, gotM = false, gotMo = false;
-      const push = () => { if (gotM && gotMo) window.onCloudData(M, MO); };
-      unsub.push(onSnapshot(src.m, (s) => { M = s.exists() ? s.data() : null; gotM = true; push(); }, (e) => window.onCloudErr(e)));
-      unsub.push(onSnapshot(src.ms, (s) => { MO = {}; s.forEach((d) => { MO[d.id] = d.data(); }); gotMo = true; push(); }, (e) => window.onCloudErr(e)));
+      const email = u.email.toLowerCase();
+      if (isEd(u)) {
+        window.onCloudAuth('ed');
+        unsub.push(...startData({ m: mainDoc, ms: monthsMain }));
+        unsub.push(onSnapshot(accessRef, (s) => { const L = []; s.forEach((d) => L.push(d.data())); if (window.onCloudAccessList) window.onCloudAccessList(L); }, () => {}));
+        return;
+      }
+      /* інший акаунт Google: подає заявку, перегляд відкривається після схвалення редактором */
+      const aref = doc(accessRef, email);
+      let dataUn = [];
+      const stopData = () => { dataUn.forEach((f) => f()); dataUn = []; };
+      unsub.push(stopData);
+      unsub.push(onSnapshot(aref, async (s) => {
+        if (!s.exists()) {
+          stopData();
+          try { await setDoc(aref, { email, name: String(u.displayName || '').slice(0, 100), status: 'pending', t: Date.now() }); }
+          catch (e) { window.onCloudErr(e); }
+          return;
+        }
+        const st = s.data().status;
+        if (st === 'approved') {
+          if (!dataUn.length) { window.onCloudAuth('vw'); dataUn = startData({ m: pubRef, ms: pubMonthsRef }); }
+        } else {
+          stopData();
+          window.onCloudAccess(st === 'denied' ? 'denied' : 'pending');
+        }
+      }, (e) => window.onCloudErr(e)));
     });
   } catch (e) {
     window.onCloudErr(e);

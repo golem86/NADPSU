@@ -12,11 +12,16 @@ service cloud.firestore {
         && request.auth.token.email in ['mr.antiboom.ua@gmail.com', 'olegkol2006@gmail.com']
         && request.auth.token.email_verified == true;
     }
-    function isViewer() {
-      // будь-який підтверджений акаунт Google (перегляд лише вітрини pub)
+    function isGoogle() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && request.auth.token.email_verified == true;
+    }
+    // Глядач: акаунт Google, заявку якого схвалив редактор (access/{email}.status == 'approved').
+    function isViewer() {
+      return isGoogle()
+        && exists(/databases/$(database)/documents/access/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/access/$(request.auth.token.email)).data.status == 'approved';
     }
 
     // Основна база: читає й змінює лише редактор.
@@ -35,6 +40,17 @@ service cloud.firestore {
       allow read: if isEditor();
       allow create: if isEditor() && request.resource.data.by == request.auth.token.email;
       allow update, delete: if false;
+    }
+
+    // Заявки на перегляд: людина може лише подати власну заявку (pending) і прочитати її;
+    // схвалювати, відхиляти й видаляти може лише редактор.
+    match /access/{email} {
+      allow read: if isEditor() || (isGoogle() && request.auth.token.email == email);
+      allow create: if isGoogle() && request.auth.token.email == email
+                    && request.resource.data.keys().hasOnly(['email', 'name', 'status', 't'])
+                    && request.resource.data.email == email
+                    && request.resource.data.status == 'pending';
+      allow update, delete: if isEditor();
     }
   }
 }

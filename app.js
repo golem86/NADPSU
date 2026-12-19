@@ -239,6 +239,24 @@ function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.p
  for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400),true).catch(e=>{console.error(e);PUBP=null;toast('Не вдалося оновити вітрину для глядачів: '+(e.code||e.message))})}
 /* колбеки з cloud.js */
 window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r)S=migrate(null);R()};
+/* заявки на перегляд */
+let CWAIT='',ACC=[];
+window.onCloudAccess=st=>{ROLE='vw';CST='wait';CWAIT=st;S=migrate(null);R()};
+window.onCloudAccessList=L=>{ACC=L||[];accBadge();if(SH&&SH.t==='set')safeR()};
+function accBadge(){const b=document.querySelector('button[aria-label="Налаштування"]');if(!b)return;let d=b.querySelector('.accdot');const n=ROLE==='ed'?ACC.filter(x=>x.status==='pending').length:0;
+ if(n&&!d){b.style.position='relative';d=document.createElement('i');d.className='accdot';d.style.cssText='position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px var(--bg,#fff)';b.appendChild(d)}
+ else if(!n&&d)d.remove()}
+async function accSet(e,st){if(!canEdit())return;try{await window.CLOUD.setAccess(e,st);toast(st==='approved'?'Доступ до перегляду надано':'Доступ закрито')}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
+async function accDel(e){if(!canEdit())return;try{await window.CLOUD.delAccess(e);toast('Запис видалено')}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
+function accSec(){const L=ACC.slice().sort((x,y)=>(x.t||0)-(y.t||0)),by=s=>L.filter(x=>x.status===s);
+ const row=(x,b)=>`<div class="cf"><span><b>${esc(x.name||x.email)}</b><br><span class="mu">${esc(x.email)}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">${b}</span></div>`;
+ const ok=x=>`<button class="pri sm" onclick="accSet('${esc(x.email)}','approved')">Дозволити</button>`,no=x=>`<button class="sec sm" onclick="accSet('${esc(x.email)}','denied')">Відхилити</button>`,rv=x=>`<button class="sec sm" onclick="accSet('${esc(x.email)}','denied')">Відкликати</button>`,dl=x=>`<button class="sec sm" onclick="accDel('${esc(x.email)}')">Видалити</button>`;
+ const P=by('pending'),A=by('approved'),D=by('denied');
+ let h=`<div class="st">Доступ до перегляду</div><div class="hint">Хто входить через Google не з адрес редакторів, подає заявку. Тут ви її підтверджуєте — після цього людина бачить графік.</div>`;
+ h+=P.length?P.map(x=>row(x,ok(x)+no(x))).join(''):`<div class="hint">Нових заявок немає.</div>`;
+ if(A.length)h+=`<div class="hint" style="margin-top:8px"><b>Мають доступ (${A.length})</b></div>`+A.map(x=>row(x,rv(x))).join('');
+ if(D.length)h+=`<div class="hint" style="margin-top:8px"><b>Відхилені (${D.length})</b></div>`+D.map(x=>row(x,ok(x)+dl(x))).join('');
+ return h}
 window.onCloudData=(M,MO)=>{try{cloudData(M,MO)}catch(e){console.error(e);CERR='Не вдалося прочитати дані зі спільної бази: '+e.message;CST='error';R()}};
 function cloudData(M,MO){
  const days={};for(const m in MO){const dd=(MO[m]&&MO[m].d)||{};for(const k in dd)days[m+'-'+k]=dd[k]}
@@ -767,6 +785,7 @@ function monthNav(){const[y,m]=MONTH.split('-').map(Number);
 
 /* ---------- вхід / завантаження ---------- */
 function Boot(){
+ if(CST==='wait')return `<div class="card empty"><b>${CWAIT==='denied'?'Доступ не надано':'Заявку надіслано'}</b><div class="hint">${CWAIT==='denied'?'Адміністратор не підтвердив доступ для цього акаунта.':'Ваша заявка розглядається. Коли адміністратор її підтвердить, графік відкриється тут автоматично.'}<br><b>${esc((window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())||'')}</b></div><button class="sec wide" onclick="logout()" style="margin-top:10px">Вийти</button></div>`;
  if(CST==='login')return `<div class="card login"><b style="font-size:20px">Вхід</b><div class="hint">Увійдіть через свій акаунт Google. Адреси редакторів відкривають редагування графіка, решта акаунтів — лише перегляд.</div>
   <button class="pri wide" id="lgg" onclick="loginG()">Увійти через Google</button><div class="hint" id="lge"></div></div>`;
  if(CST==='error')return `<div class="card empty"><b>Не вдалося підключитися</b><div class="hint">${esc(CERR)}</div><button class="pri" onclick="location.reload()" style="margin-top:10px">Спробувати ще раз</button>${ROLE?`<button class="sec wide" onclick="logout()">Вийти</button>`:''}</div>`;
@@ -1435,6 +1454,7 @@ function sheetSet(){const ed=canEdit(),ready=CST==='ready';
  <div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього тижня.</div>
  <button class="sec wide" onclick="DL=null;openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за тиждень (00:00 кожного дня)</button>
 `}
+ if(MODE==='cloud'&&ed)h+=accSec();
  if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())?'<b>'+esc(window.CLOUD.email().replace(/@naryad\.local$/,' (спільний код)'))+'</b> · ':''}${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;
  else if(MODE==='local')h+=`<div class="st">Спільний доступ</div><div class="hint">Зараз дані лише на цьому пристрої. Щоб інші бачили той самий графік і могли його редагувати, підключіть спільну базу — інструкція у файлі SETUP.md.</div>`;
  return h}
