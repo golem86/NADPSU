@@ -247,7 +247,8 @@ let MELOCK=false;
 window.onCloudMe=pid=>{ME=String(pid||'');MELOCK=!!ME;R()};
 let ACCT='req',EDL=[],EDE='',EDW='';
 window.onCloudEditors=l=>{EDL=l||[];if(SH&&SH.t==='set')safeR()};
-let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGG='',RGGL=[];
+let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGG='',RGGL=[],RGR='';
+const RKC=['Солдат','Мол. сержант','Сержант','Ст. сержант','Гол. сержант'],RKO=['Молодший лейтенант','Лейтенант','Старший лейтенант','Капітан','Майор','Підполковник','Полковник','Прапорщик','Старший прапорщик','Майстер-прапорщик','Генерал-майор','Генерал-лейтенант','Генерал-полковник'];
 window.onCloudAccess=st=>{ROLE='vw';CST='wait';CWAIT=st;S=migrate(null);
  if(st==='new'&&window.CLOUD&&window.CLOUD.groups)window.CLOUD.groups().then(l=>{RGGL=l||[];if(CST==='wait'&&CWAIT==='new')R()}).catch(()=>{});R()};
 window.onCloudAccessList=L=>{ACC=L||[];
@@ -259,15 +260,17 @@ function accBadge(){const b=document.querySelector('button[aria-label="Нала�
 /* форма заявки (для нового користувача) */
 function regHtml(){const em=(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())||'';
  return `<div class="card login"><b style="font-size:20px">Заявка на перегляд</b><div class="hint">Вкажіть, хто ви — адміністратор перевірить і підтвердить доступ.<br><b>${esc(em)}</b></div>
- <div class="seg"><button class="${RGK==='cadet'?'on':''}" onclick="RGK='cadet';R()">Курсант</button><button class="${RGK==='officer'?'on':''}" onclick="RGK='officer';R()">Офіцер</button></div>
+ <div class="seg"><button class="${RGK==='cadet'?'on':''}" onclick="RGK='cadet';RGR='';R()">Курсант</button><button class="${RGK==='officer'?'on':''}" onclick="RGK='officer';RGR='';R()">Офіцер</button></div>
+ <select id="rg_r" onchange="RGR=this.value"><option value="">Військове звання</option>${(RGK==='cadet'?RKC:RKO).map(r=>`<option${RGR===r?' selected':''}>${esc(r)}</option>`).join('')}</select>
  ${RGK==='cadet'?(RGGL.length?`<select id="rg_g" onchange="RGG=this.value"><option value="">Оберіть групу</option>${RGGL.map(g=>`<option${RGG===g?' selected':''}>${esc(g)}</option>`).join('')}</select>`:`<input id="rg_g" inputmode="numeric" placeholder="Група" value="${esc(RGG)}" oninput="RGG=this.value">`):''}
  <input id="rg_n" placeholder="Прізвище та ім'я" value="${esc(RGN)}" oninput="RGN=this.value" autocomplete="off" onkeydown="if(event.key==='Enter')regSend()">
  <button class="pri wide" id="rg_b" onclick="regSend()">Надіслати заявку</button><div class="hint" id="rg_e"></div><button class="sec wide" onclick="logout()">Вийти</button></div>`}
 async function regSend(){const e=$('rg_e'),b=$('rg_b'),nm=RGN.trim().replace(/\s+/g,' ');
  if(nm.split(' ').length<2){e.textContent='Вкажіть прізвище та ім’я';return}
+ if(!RGR){e.textContent='Оберіть військове звання';return}
  if(RGK==='cadet'&&!String(RGG).trim()){e.textContent='Оберіть групу';return}
  b.disabled=true;e.textContent='Надсилання…';
- try{await window.CLOUD.submitRequest({kind:RGK,grp:RGK==='cadet'?String(RGG).trim():'',name:nm})}
+ try{await window.CLOUD.submitRequest({rank:RGR,kind:RGK,grp:RGK==='cadet'?String(RGG).trim():'',name:nm})}
  catch(x){b.disabled=false;e.textContent='Не вдалося: '+(x.code||x.message)}}
 /* перевірка прізвища за списком людей */
 const nrm=s=>String(s||'').toLowerCase().replace(/[’ʼ`]/g,"'").replace(/\s+/g,' ').trim();
@@ -287,7 +290,8 @@ function accInfo(x){
  if(!ch)return{can:false,col:'#b45309',msg:oks.length>1?'⚠ Кілька збігів — оберіть курсанта':'⚠ Прізвище є, але група чи ім’я не збігаються — перевірте',pid:'',sel};
  const dup=ACC.find(a=>a.email!==x.email&&a.pid&&a.pid===ch.p.id&&a.status==='approved');
  if(dup)return{can:false,col:'#dc2626',msg:'⚠ '+esc(accPl(ch.p))+' уже має пошту '+esc(dup.email),pid:ch.p.id,sel};
- return{can:true,col:ch.ok?'#16a34a':'#b45309',msg:(ch.ok?'✓ Є в списку: ':'⚠ Вибрано вручну: ')+esc(accPl(ch.p)),pid:ch.p.id,sel}}
+ const rk=x.rank&&RN[ch.p.r]&&x.rank!==RN[ch.p.r]?' · ⚠ у списку звання «'+esc(RN[ch.p.r])+'»':'';
+ return{can:true,col:ch.ok&&!rk?'#16a34a':'#b45309',msg:(ch.ok?'✓ Є в списку: ':'⚠ Вибрано вручну: ')+esc(accPl(ch.p))+rk,pid:ch.p.id,sel}}
 function accPick(e,id){ACCSEL[e]=id;R()}
 function accTg(e,on){on?ACCCK.add(e):ACCCK.delete(e);R()}
 const accGk=x=>x.kind==='officer'?'__off':(x.grp||'—');
@@ -310,7 +314,7 @@ function accSec(){
  if(FOLD.acc)return h;
  const E=x=>esc(x.email),pn=x=>{const p=x.pid&&PP(x.pid);return p?esc(accPl(p)):(x.kind==='officer'?'Офіцер':'')};
  const btn=(c,f,t,dis)=>`<button class="${c} sm"${dis?' disabled':''} onclick="${f}">${t}</button>`;
- const who=(x,extra)=>`<b>${esc(x.name||x.email)}</b><br><span class="mu">${E(x)}</span>${extra||''}`;
+ const who=(x,extra)=>`<b>${esc(x.name||x.email)}</b>${x.rank?` · ${esc(x.rank)}`:''}<br><span class="mu">${E(x)}</span>${extra||''}`;
  const dn=x=>esc(nrm(x.name+' '+x.email));
  const grpOrd=(a,b)=>a==='__off'?1:b==='__off'?-1:String(a).localeCompare(String(b),'uk',{numeric:true});
  const gt=k=>k==='__off'?'Офіцери':'Група '+esc(k);
