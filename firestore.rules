@@ -55,6 +55,7 @@ service cloud.firestore {
                     && (!('rank' in request.resource.data) || (request.resource.data.rank is string && request.resource.data.rank.size() <= 40))
                     && request.resource.data.email == email
                     && request.resource.data.status == 'pending';
+      allow create: if isEditor();
       allow update, delete: if isEditor();
     }
 

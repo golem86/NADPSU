@@ -64,11 +64,16 @@ if (cfg) {
       setGroups(list) { return setDoc(doc(db, 'meta', 'groups'), { list }); },
       delAccess(email) { return deleteDoc(doc(accessRef, email)); },
       owners: EDITORS,
-      setEditors(list, what) {
+      /* зміна списку редакторів + одночасно доступ до перегляду:
+         o.delAccess — прибрати запис глядача (людина стала редактором);
+         o.setAccess — створити запис глядача (людину прибрано з редакторів) */
+      editorsChange(o) {
         const by = (auth.currentUser && auth.currentUser.email) || '';
         const b = writeBatch(db);
-        b.set(adminRef, { list, by, t: Date.now() });
-        b.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['editors|' + what] });
+        b.set(adminRef, { list: o.list, info: o.info || [], by, t: Date.now() });
+        if (o.delAccess) b.delete(doc(accessRef, o.delAccess));
+        if (o.setAccess) b.set(doc(accessRef, o.setAccess.email), o.setAccess);
+        b.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['editors|' + o.what] });
         return b.commit();
       },
       logout() { return signOut(auth); },
@@ -135,7 +140,7 @@ if (cfg) {
       if (editor) {
         window.onCloudAuth('ed');
         unsub.push(...startData({ m: mainDoc, ms: monthsMain }));
-        unsub.push(onSnapshot(adminRef, (s) => { if (window.onCloudEditors) window.onCloudEditors(s.exists() ? (s.data().list || []) : []); }, () => {}));
+        unsub.push(onSnapshot(adminRef, (s) => { const L = s.exists() ? (s.data().list || []) : []; if (!isOwner(u) && !L.includes(email)) { location.reload(); return; } if (window.onCloudEditors) window.onCloudEditors(L, s.exists() ? (s.data().info || []) : []); }, () => {}));
         unsub.push(onSnapshot(accessRef, (s) => { const L = []; s.forEach((d) => L.push(d.data())); if (window.onCloudAccessList) window.onCloudAccessList(L); }, () => {}));
         return;
       }
@@ -147,6 +152,8 @@ if (cfg) {
       unsub.push(onSnapshot(aref, async (s) => {
         if (!s.exists()) {
           stopData();
+          /* якщо людину щойно зробили редактором — перезавантажити, щоб відкрився редактор */
+          try { const ad = await getDoc(adminRef); if ((ad.data().list || []).includes(email)) { location.reload(); return; } } catch (e) { /* не редактор */ }
           window.onCloudAccess('new');
           return;
         }

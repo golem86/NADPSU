@@ -245,8 +245,8 @@ window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r){S=migrate(null);ME=
 let MELOCK=false;
 /* хто я: для глядача береться з його заявки (пошта прив’язана до людини зі списку) */
 window.onCloudMe=pid=>{ME=String(pid||'');MELOCK=!!ME;R()};
-let ACCT='req',EDL=[],EDE='',EDW='';
-window.onCloudEditors=l=>{EDL=l||[];if(SH&&SH.t==='set')safeR()};
+let ACCT='req',EDL=[],EDI=[],EDE='',EDW='';
+window.onCloudEditors=(l,i)=>{EDL=l||[];EDI=i||[];if(SH&&SH.t==='set')safeR()};
 let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGG='',RGGL=[],RGR='';
 const RKC=['Солдат','Мол. сержант','Сержант','Ст. сержант','Гол. сержант'],RKO=['Молодший лейтенант','Лейтенант','Старший лейтенант','Капітан','Майор','Підполковник','Полковник'];
 window.onCloudAccess=st=>{ROLE='vw';CST='wait';CWAIT=st;S=migrate(null);
@@ -344,9 +344,16 @@ function edIn(){const b=$('ed_b');if(b)b.disabled=!edOk()}
 async function edAdd(){if(!canEdit())return;if(EDW!=='ПІДТВЕРДИТИ')return toast('Напишіть слово ПІДТВЕРДИТИ великими літерами');
  const m=EDE.trim().toLowerCase();if(!edOk())return toast('Вкажіть правильну пошту');
  const owners=(window.CLOUD&&window.CLOUD.owners)||[];if(owners.includes(m)||EDL.includes(m))return toast('Ця пошта вже має доступ редактора');
- try{await window.CLOUD.setEditors([...EDL,m],'+'+m);EDE='';EDW='';toast('Доступ редактора надано: '+m);R()}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
+ /* стає редактором — зникає зі списку глядачів; дані заявки зберігаємо, щоб повернути, якщо доступ редактора заберуть */
+ const ex=ACC.find(x=>x.email===m),info=EDI.filter(i=>i.email!==m);
+ if(ex)info.push({email:m,name:ex.name||'',kind:ex.kind||'',grp:ex.grp||'',rank:ex.rank||'',pid:ex.pid||''});
+ try{await window.CLOUD.editorsChange({list:[...EDL,m],info,delAccess:ex?m:'',what:'+'+m});EDE='';EDW='';toast('Доступ редактора надано: '+m+(ex?' (прибрано зі списку глядачів)':''));R()}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
 async function edDel(m){if(!canEdit())return;if(!ask('ed:'+m))return;
- try{await window.CLOUD.setEditors(EDL.filter(v=>v!==m),'-'+m);toast('Доступ редактора прибрано: '+m)}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
+ /* перестає бути редактором — з’являється серед глядачів (перегляд) */
+ const rec=EDI.find(i=>i.email===m)||{},by=(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())||'';
+ const pid=rec.pid&&!ACC.some(a=>a.pid===rec.pid&&a.status==='approved')?rec.pid:'';
+ const back={email:m,name:rec.name||'',status:'approved',kind:rec.kind||'officer',grp:rec.grp||'',rank:rec.rank||'',pid,by,t:Date.now(),t2:Date.now()};
+ try{await window.CLOUD.editorsChange({list:EDL.filter(v=>v!==m),info:EDI.filter(i=>i.email!==m),setAccess:back,what:'-'+m});toast('Доступ редактора прибрано, залишився перегляд: '+m)}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
 window.onCloudData=(M,MO)=>{try{cloudData(M,MO)}catch(e){console.error(e);CERR='Не вдалося прочитати дані зі спільної бази: '+e.message;CST='error';R()}};
 function cloudData(M,MO){
  const days={};for(const m in MO){const dd=(MO[m]&&MO[m].d)||{};for(const k in dd)days[m+'-'+k]=dd[k]}
