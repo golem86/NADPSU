@@ -218,9 +218,9 @@ function save(){
 const cj=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,q)=>(o[q]=x[q],o),{}):x);
 let PUBP=null,PUBL=false;
 function pubEnts(s){const m={};
- s.people.forEach(p=>m['people|'+p.id]=cj({id:p.id,name:p.name,r:p.r,k:p.k,g:p.g,gone:p.gone}));
+ s.people.forEach(p=>m['people|'+p.id]=cj({id:p.id,name:p.name,r:p.r,k:p.k,g:p.g,gone:p.gone,t:p.t}));
  s.types.forEach(t=>m['types|'+t.id]=cj(t));
- m['set|']=cj({vd:s.set.vd});
+ m['set|']=cj({vd:s.set.vd,max:s.set.max,goff:s.set.goff,hol:s.set.hol});
  const lim=s.set.vd>0?addD(today(),s.set.vd-1):'';
  for(const d in s.days)if(!lim||d<=lim)m['d|'+d]=cj(s.days[d]);
  return m}
@@ -848,14 +848,14 @@ function scrollToday(){setTimeout(()=>{const e=$('d_'+today());if(e)e.scrollInto
 function R(){
  const r=document.documentElement;if(THEME==='auto')r.removeAttribute('data-theme');else r.dataset.theme=THEME;
  const ready=CST==='ready',ed=ROLE==='ed';
- if(tab==='s'){tab='t';STM='sum'}if((ready&&!ed&&tab!=='g')||!['g','p','t'].includes(tab))tab='g';
+ if(tab==='s'){tab='t';STM='sum'}if((ready&&!ed&&!['g','t'].includes(tab))||!['g','p','t'].includes(tab))tab='g';
  const rc=$('role');navU();
  rc.textContent=MODE==='cloud'&&ready?(navigator.onLine?(ed?'редактор':'перегляд'):'офлайн'):'';
  rc.className='rolec'+(navigator.onLine?'':' off');
- document.querySelector('.tabs').hidden=!ready||!ed;
- $('t_p').hidden=!ed;$('t_t').hidden=!ed;
+ document.querySelector('.tabs').hidden=!ready;
+ $('t_p').hidden=!ed;$('t_t').hidden=false;
  const app=$('app');
- app.className=ed?'':'ro';
+ app.className=(ed?'':'ro')+(tab==='t'?' wide':'');
  app.innerHTML=!ready?Boot():CEMPTY&&MODE==='cloud'?Empty():tab==='g'?G():tab==='p'?Pp():tab==='t'?St():Ss();
  ['g','p','t'].forEach(k=>$('t_'+k).classList.toggle('on',tab===k));
  const sh=$('sh');
@@ -1516,13 +1516,16 @@ function Ss(inner){const t=stats(MONTH),m=+MONTH.slice(5),max=S.set.max,ed=canEd
  const cmp=(a,b)=>SSK==='n'?SSD*byName(a,b):SSK==='g'?SSD*(a.g||'').localeCompare(b.g||'')||byName(a,b):SSD*(val(a)-val(b))||byName(a,b);
  const th=(k,l)=>`<th onclick="ssBy('${k}')" style="cursor:pointer;user-select:none;white-space:nowrap"${SSK===k?' aria-sort="'+(SSD>0?'ascending':'descending')+'"':''}>${l}${SSK===k?(SSD>0?' ▲':' ▼'):''}</th>`;
  const cur=SSK+'|'+SSD;
+ const pm=(()=>{let[y0,m0]=MONTH.split('-').map(Number);m0--;if(m0<1){m0=12;y0--}return y0+'-'+pad(m0)})(),tp=stats(pm),tdn=dnum(today());
  let h=(inner?'':monthNav())+`<div class="stseg"><button class="${SSA?'':'on'}" onclick="SSA=false;if(SSK==='g')SSK='n',SSD=1;R()">По групах</button><button class="${SSA?'on':''}" onclick="SSA=true;R()">Весь курс</button></div><div class="stbar"><select onchange="const v=this.value.split('|');SSK=v[0];SSD=+v[1];R()" aria-label="Сортування" style="width:100%">${SSO.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('')}${SSO.some(o=>o[0]===cur)?'':`<option selected>Своє сортування</option>`}</select></div><div class="hint">«${MN[m-1]}» — наряди за вибраний місяць (включно із запланованими). «Вих.» — у суботу чи неділю за весь час. Наряди, що «не рахуються», тут не враховано. Натисніть на назву колонки, щоб сортувати за нею.</div>`;
+ h+='<div class="stgrid">';
  for(const g of SSA?[null]:groups()){const L=(SSA?active():active().filter(p=>p.g===g)).sort(cmp);if(!L.length)continue;
   const tots=L.map(p=>t[p.id].tot),mn=Math.min(...tots),mx=Math.max(...tots);
-  h+=`<h3>${SSA?`Весь курс · ${L.length} ${pl(L.length,'людина','людини','людей')}`:esc(gName(g))}</h3><table><tr>${th('n','Прізвище')}${SSA?th('g','Група'):''}${th('mo',MN[m-1].slice(0,3)+'.')}${th('we','Вих. (всього)')}${th('tot','Всього')}${th('last','Ост.')}</tr>`;
+  h+=`<div class="stgc"><h3>${SSA?`Весь курс · ${L.length} ${pl(L.length,'людина','людини','людей')}`:esc(gName(g))}</h3><table><tr>${th('n','Прізвище')}${SSA?th('g','Група'):''}${th('mo',MN[m-1].slice(0,3)+'.')}${th('we','Вих. (всього)')}${th('tot','Всього')}${th('last','Ост.')}<th class="dk">Мин. міс.</th><th class="dk">Без наряду, дн.</th></tr>`;
   const avg=L.reduce((z,p)=>z+t[p.id].mo,0)/L.length;
-  L.forEach(p=>{const a=t[p.id],cl=a.mo>max||a.mo-avg>=1.5?'hi':avg-a.mo>=1.5?'lo':'';h+=`<tr${ed?` onclick="openSh({t:'p',id:'${p.id}'})" style="cursor:pointer"`:''}${p.id===ME?' class="me"':''}><td>${esc(p.name)} <span class="rk">${RS[p.r]}</span></td>${SSA?`<td class="mu">${esc(p.g||'—')}</td>`:''}<td${cl?` class="${cl}"`:''}>${a.mo}</td><td>${a.we}</td><td>${a.tot}</td><td class="mu">${a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'—'}</td></tr>`});
-  h+=`</table><div class="hint">У середньому ${avg.toFixed(1).replace('.',',')} за місяць: <b class="dng">червоним</b> — помітно більше, <b style="color:#5b9bff">синім</b> — помітно менше. Усього нарядів: від ${mn} до ${mx}${mx-mn<=1?' — рівномірно ✓':' — ті, в кого менше, будуть ставитися частіше'}</div>`}
+  L.forEach(p=>{const a=t[p.id],cl=a.mo>max||a.mo-avg>=1.5?'hi':avg-a.mo>=1.5?'lo':'';h+=`<tr${ed?` onclick="openSh({t:'p',id:'${p.id}'})" style="cursor:pointer"`:''}${p.id===ME?' class="me"':''}><td>${esc(p.name)} <span class="rk">${RS[p.r]}</span></td>${SSA?`<td class="mu">${esc(p.g||'—')}</td>`:''}<td${cl?` class="${cl}"`:''}>${a.mo}</td><td>${a.we}</td><td>${a.tot}</td><td class="mu">${a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'—'}</td><td class="dk">${tp[p.id]?tp[p.id].mo:0}</td><td class="dk">${a.last&&tdn-a.last>=0?tdn-a.last:'—'}</td></tr>`});
+  h+=`</table><div class="hint">У середньому ${avg.toFixed(1).replace('.',',')} за місяць: <b class="dng">червоним</b> — помітно більше, <b style="color:#5b9bff">синім</b> — помітно менше. Усього нарядів: від ${mn} до ${mx}${mx-mn<=1?' — рівномірно ✓':' — ті, в кого менше, будуть ставитися частіше'}</div></div>`}
+ h+='</div>';
  if(!active().length)h+=`<div class="card empty"><div class="hint">Людей ще не додано.</div></div>`;
  return h}
 
