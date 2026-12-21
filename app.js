@@ -322,7 +322,7 @@ function regHtml(){const em=(window.CLOUD&&window.CLOUD.email&&window.CLOUD.emai
  <select id="rg_r" onchange="RGR=this.value"><option value="">Військове звання</option>${(RGK==='cadet'?RKC:RKO).map(r=>`<option${RGR===r?' selected':''}>${esc(r)}</option>`).join('')}</select>
  ${RGK==='cadet'?(RGGL.length?`<select id="rg_g" onchange="RGG=this.value"><option value="">Оберіть групу</option>${RGGL.map(g=>`<option${RGG===g?' selected':''}>${esc(g)}</option>`).join('')}</select>`:`<input id="rg_g" inputmode="numeric" placeholder="Група" value="${esc(RGG)}" oninput="RGG=this.value">`):''}
  <input id="rg_n" placeholder="Прізвище, ім’я та по батькові" value="${esc(RGN)}" oninput="RGN=this.value" autocomplete="name" onkeydown="if(event.key==='Enter')regSend()">
- <button class="pri wide" id="rg_b" onclick="regSend()">Надіслати заявку</button><div class="hint" id="rg_e"></div><button class="sec wide" onclick="logout()">Вийти</button></div>`}
+ <button class="pri wide" id="rg_b" onclick="regSend()">Надіслати заявку</button><div class="hint" id="rg_e"></div><button class="wide out" onclick="logout()">Вийти</button></div>`}
 /* «Прізвище Ім’я По батькові» → ім’я окремо, по батькові окремо (так зберігається заявка) */
 function fioSplit(s){const w=String(s||'').trim().split(/\s+/).filter(Boolean);if(w.length<3)return null;const n=w.length>3&&/^(огли|оглу|кизи)$/i.test(w[w.length-1])?2:1;return{name:w.slice(0,-n).join(' '),pat:w.slice(-n).join(' ')}}
 async function regSend(){const e=$('rg_e'),b=$('rg_b'),F=fioSplit(RGN);
@@ -973,7 +973,7 @@ function Boot(){
  if(CST==='wait')return `<div class="card empty"><b>${CWAIT==='denied'?'Доступ не надано':'Заявку надіслано'}</b><div class="hint">${CWAIT==='denied'?'Адміністратор не підтвердив доступ для цього акаунта.':'Ваша заявка розглядається. Коли адміністратор її підтвердить, графік відкриється тут автоматично.'}<br><b>${esc((window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())||'')}</b></div><button class="sec wide" onclick="logout()" style="margin-top:10px">Вийти</button></div>`;
  if(CST==='login')return `<div class="card login"><b style="font-size:20px">Вхід</b><div class="hint">Увійдіть через свій акаунт Google. Редакторам одразу відкриється редагування. Решта заповнює коротку заявку й бачить графік після підтвердження адміністратором.</div>
   <button class="pri wide" id="lgg" onclick="loginG()">Увійти через Google</button><div class="hint" id="lge"></div></div>`;
- if(CST==='error')return `<div class="card empty"><b>Не вдалося підключитися</b><div class="hint">${esc(CERR)}</div><button class="pri" onclick="location.reload()" style="margin-top:10px">Спробувати ще раз</button>${ROLE?`<button class="sec wide" onclick="logout()">Вийти</button>`:''}</div>`;
+ if(CST==='error')return `<div class="card empty"><b>Не вдалося підключитися</b><div class="hint">${esc(CERR)}</div><button class="pri" onclick="location.reload()" style="margin-top:10px">Спробувати ще раз</button>${ROLE?`<button class="wide out" onclick="logout()">Вийти</button>`:''}</div>`;
  return `<div class="card empty"><b>Завантаження…</b><div class="hint">Підключення до спільної бази</div></div>`}
 async function login(){const c=$('code').value.trim(),e=$('lge'),b=$('lgb');if(!c){$('code').focus();return}
  if(!window.CLOUD){e.textContent='Модуль бази ще завантажується, спробуйте за мить.';return}
@@ -1672,7 +1672,7 @@ function setSec(k){let h='';
  <button class="sec wide" onclick="DL=null;BKD=BKW='';openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за тиждень (00:00 кожного дня)</button>`;
  if(MODE==='cloud'&&ROLE)h+=meHtml();
  h+=`<div class="st">Тема</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
- if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())?'<b>'+esc(window.CLOUD.email().replace(/@naryad\.local$/,' (спільний код)'))+'</b> · ':''}${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;
+ if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())?'<b>'+esc(window.CLOUD.email().replace(/@naryad\.local$/,' (спільний код)'))+'</b> · ':''}${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="wide out" onclick="logout()">Вийти</button>`;
  else if(MODE==='local')h+=`<div class="st">Спільний доступ</div><div class="hint">Зараз дані лише на цьому пристрої. Щоб інші бачили той самий графік і могли його редагувати, підключіть спільну базу — інструкція у файлі SETUP.md.</div>`;
  return h}
 function setMax(v){S.set.max=Math.max(1,Math.min(15,v|0||3));save();R()}
