@@ -152,6 +152,24 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu);
 table.sst{overflow:visible}
 table.sst th{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:2;background:var(--card);box-shadow:0 1px 0 var(--bd)}
 table.sst tr:first-child th:first-child{border-top-left-radius:14px}table.sst tr:first-child th:last-child{border-top-right-radius:14px}
+.dk{display:none}
+/* статистика на комп'ютері: ширша сторінка, групи в дві колонки, зручніші таблиці; на телефоні нічого не змінюється */
+@media(min-width:900px){
+body:has(#app.stpg){max-width:1240px}
+#app.stpg .stgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:0 22px;align-items:start}
+#app.stpg table{font-size:15px}
+#app.stpg td,#app.stpg th{padding:10px 10px;font-variant-numeric:tabular-nums}
+#app.stpg th{font-size:12px}
+#app.stpg tr:nth-child(even) td{background:rgba(127,127,160,.06)}
+#app.stpg tr:hover td{background:var(--acs)}
+#app.stpg .dk{display:table-cell}
+#app.stpg .sgp{display:grid;grid-template-columns:300px 1fr;align-items:center;gap:12px;padding:5px 0}
+#app.stpg .sgn{margin:0;font-size:14px}
+#app.stpg .sgp .sgr span{height:26px}
+#app.stpg .sgd{margin-left:312px}
+#app.stpg .sgd span{height:30px;flex-direction:column;font-size:12px;letter-spacing:0}
+#app.stpg .sgd small{display:block}
+}
 </style>
 </head>
 <body spellcheck="false">
@@ -167,8 +185,8 @@ table.sst tr:first-child th:first-child{border-top-left-radius:14px}table.sst tr
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=187"></script>
-<script src="app.js?v=187"></script>
-<script type="module" src="cloud.js?v=187"></script>
+<script src="config.js?v=188"></script>
+<script src="app.js?v=188"></script>
+<script type="module" src="cloud.js?v=188"></script>
 </body>
 </html>
