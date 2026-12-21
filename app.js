@@ -932,7 +932,7 @@ function T_(t){tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday()}
 let skipPop=false;
 function openSh(o){const was=!!SH;WK=WW='';if(o&&o.t==='set'&&!(SH&&SH.t==='set'))SETT=o.tab||(ACC.some(x=>x.status==='pending')?'acc':supN()?'sup':'');if(o&&o.t==='types'&&!(SH&&SH.t==='types'))TOPEN.clear();SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
 function closeSh(){if(!SH)return;SH=null;CF='';if(history.state&&history.state.sh){skipPop=true;history.back()}R()}
-addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}if(SH){SH=null;CF='';R()}});
+addEventListener('popstate',()=>{pkClose();if(skipPop){skipPop=false;return}if(SH){SH=null;CF='';R()}});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSh()});
 addEventListener('online',()=>R());addEventListener('offline',()=>R());
 const openDay=d=>{if(isDate(d)&&canEdit())openSh({t:'d',d})};
@@ -1301,7 +1301,22 @@ function setT(id,f,v){const T=TY(id);if(!T)return;
 function permBlock(T){const a=active();let n=a.filter(p=>can(p,T)).length,G=groups(),B=baseT(T);
  if(isCF(T)){const m=a.filter(p=>canPF(p,T)).length;n=n+'</b> як '+esc(cfS(T))+' і <b>'+m+'</b> як '+pfS(T)+'<b>'}
  if(B!==T)return`<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length} — ті самі люди, що й у «${esc(B.name)}» (${esc(B.short)}). Окремо не налаштовується: змінюйте допуски в ${esc(B.short)}.</div>`;
- return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. Окремо для кожного — у картці людини (вкладка «Люди»). Щоб група якийсь час не заступала — вкладка «Графік» → «Налаштування графіка» → «Хто не заступає».</div>`}
+ return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. ${pmKeys(T).length?'Допуск можна змінити тут або':'Окремо для кожного —'} у картці людини (вкладка «Люди»). Щоб група якийсь час не заступала — вкладка «Графік» → «Налаштування графіка» → «Хто не заступає».</div>${pmKeys(T).map(([k,s])=>`<div class="pmr"><b>${esc(s)}</b><button class="sec sm" onclick="pmOpen('${ejs(k)}','${ejs(s)}',true)">🔍 Додати людину</button><button class="sec sm" onclick="pmOpen('${ejs(k)}','${ejs(s)}',false)">Допущені (${pmHas(T,k).length})</button></div>`).join('')}`}
+/* допуски прямо в налаштуваннях наряду: для ЧК, ЧФ + ПЧФ, ЧГ + ПЧГ, ПЧЧ. k — ключ допуску в p.t (помічник — «id~p») */
+const pmKeys=T=>isCF(T)?[[T.id,cfS(T)],[T.id+'~p',pfS(T)]]:isCH(T)||isPV(T)?[[T.id,T.short]]:[];
+const pmOk=(T,p)=>!T.sex||p.k===T.sex;
+const pmHas=(T,k)=>active().filter(p=>pmOk(T,p)&&p.t.includes(k)).sort(byName);
+/* вікно з пошуком: add — кому ще не дали допуск, інакше — хто вже має. Натиснення одразу змінює допуск, повторне — повертає */
+function pmOpen(k,lab,add){if(!canEdit())return;const T=TY(k.replace(/~p$/,''));if(!T)return;pkClose();
+ const had=new Set(pmHas(T,k).map(p=>p.id)),ids=active().filter(p=>pmOk(T,p)&&had.has(p.id)!==add).sort(byName).map(p=>p.id),ttl=esc((add?'Додати до ':'Допущені: ')+lab);
+ const o=document.createElement('div');o.id='pk';o.className='pk';
+ o.innerHTML=`<div class="pkb" role="dialog" aria-label="${ttl}"><div class="pkh"><b>${ttl}</b><button class="sec sm" style="width:auto" onclick="pkClose()">Готово</button></div>${ids.length?'<input type="search" id="pkq" placeholder="Пошук за прізвищем або групою…" autocomplete="off">':''}<div class="pkl" id="pkl"></div></div>`;
+ document.body.appendChild(o);o.addEventListener('click',e=>{if(e.target===o)pkClose()});
+ const draw=()=>{const q=nrm(($('pkq')||{}).value),L=ids.map(PP).filter(p=>p&&(!q||nrm(p.name+' '+p.g).includes(q)));
+  $('pkl').innerHTML=L.map(p=>{const on=p.t.includes(k);return`<button class="pki pmi${add&&on?' on':!add&&!on?' cut':''}" data-v="${esc(p.id)}"><span>${esc(p.name)} <span class="mu">· ${RS[p.r]||''}${p.g?' · '+esc(p.g):''}${gOff(T,p.g)?' · група не заступає':''}</span></span><b class="${!add&&on?'no':'go'}">${add?(on?'✓ Допущено':'Додати'):(on?'Прибрати':'Повернути')}</b></button>`}).join('')||`<div class="hint" style="padding:10px">${ids.length?'Нікого не знайдено':add?'Допуск уже мають усі, хто може заступати':'Поки нікого не допущено. Натисніть «Додати людину».'}</div>`};
+ $('pkl').addEventListener('click',e=>{const b=e.target.closest('.pki'),p=b&&PP(b.dataset.v);if(!p)return;snap();setPerm(p,k,!p.t.includes(k));save();R();const s=$('pkl').scrollTop;draw();$('pkl').scrollTop=s});
+ o.addEventListener('keydown',e=>{if(e.key==='Escape')pkClose()});
+ draw();pkFit();if($('pkq')){$('pkq').addEventListener('input',draw);if(add)$('pkq').focus({preventScroll:true})}}
 function setPerm(p,tid,on){p.t=p.t.filter(i=>i!==tid);if(on)p.t.push(tid)}
 /* група: якщо всі вже допущені — зняти всім, інакше — допустити всіх */
 /* кнопка групи: вмикає / вимикає всю групу для наряду, не змінюючи допусків окремих людей */
