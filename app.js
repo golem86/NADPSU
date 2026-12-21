@@ -272,7 +272,7 @@ const supMs=(L,ed)=>`<div class="sup">${L.map(x=>`<div class="${x.ed===ed?'me':'
 const supErr='<div class="hint">Технічна підтримка зараз недоступна. Перевірте інтернет і оновіть сторінку.</div>';
 function supSec(){if(!SUP)return supErr;
  if(ROLE!=='ed'){const m=Math.max(0,...SUP.filter(x=>x.ed).map(x=>x.t));if(m>(+localStorage.getItem(LS_SUP)||0)){localStorage.setItem(LS_SUP,m);setTimeout(accBadge,0)}
-  return`<div class="hint">Напишіть, що не працює або що потрібно виправити. Відповідь з’явиться тут.</div>${SUP.length?supMs(SUP,false):''}
+  return`${SUP.length?supMs(SUP,false):''}
   <textarea id="sup_t" rows="3" maxlength="${SUPMAX}" placeholder="Опишіть проблему" oninput="SUPT=this.value;$('sup_b').disabled=!SUPT.trim()">${esc(SUPT)}</textarea>
   <button class="pri" id="sup_b" style="margin-top:8px" onclick="supSend()"${SUPT.trim()?'':' disabled'}>Надіслати</button>`}
  const T=supTh();if(!T.length)return'<div class="hint">Звернень ще немає. Глядачі пишуть сюди зі своїх налаштувань.</div>';
