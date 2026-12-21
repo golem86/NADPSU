@@ -41,6 +41,17 @@ html{overflow-x:clip}
 #hero[hidden]{display:none}#hero{position:relative;width:100vw;margin:0 0 6px calc(50% - 50vw);height:104px;background:linear-gradient(var(--top),var(--s2));overflow:hidden;pointer-events:none}#hero svg{position:absolute;left:50%;top:0;height:100%;aspect-ratio:1200/170;transform:translateX(-50%);overflow:visible}.skp svg{display:block;width:100%;height:100%}@media(min-width:720px){#hero{height:140px}}
 :root[data-skin] .top{box-shadow:0 0 0 100vmax var(--top);clip-path:inset(0 -100vmax)}.top .ttl{color:var(--topT)}
 .fl{animation:fl 9s linear infinite}@keyframes fl{from{transform:translate(0,-14px)}to{transform:translate(26px,184px)}}.lt{animation:lt 2.4s ease-in-out infinite}@keyframes lt{50%{opacity:.45}}.skp .fl,.skp .lt{animation:none}.skp .fl{display:none}@media(prefers-reduced-motion:reduce){.fl{display:none}.lt{animation:none}}
+/* новорічна: сніг по сторінці, шапка на назві, сніг на кнопках, смуга-льодяник, відлік */
+:root[data-skin="ny"] body{background:none}:root[data-skin="ny"] #hero{height:150px}:root[data-skin="ny"] #hero svg{height:calc(100% - 30px)}
+.nyt{position:absolute;left:0;right:0;bottom:0;height:31px;line-height:32px;text-align:center;font-weight:750;font-size:15px;color:var(--ac);background:var(--bg)}
+.sn{animation:sn 32s linear infinite}@keyframes sn{from{transform:translate(1700px,24px) scale(-1,1)}25%{transform:translate(1100px,2px) scale(-1,1)}50%{transform:translate(500px,20px) scale(-1,1)}75%{transform:translate(-100px,0) scale(-1,1)}to{transform:translate(-700px,18px) scale(-1,1)}}.skp .sn{display:none}
+#snow{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}#snow i{position:absolute;top:-14px;width:var(--z);height:var(--z);border-radius:50%;background:#a9c6df;opacity:.38;animation:snw 14s linear infinite}@keyframes snw{50%{transform:translate(24px,52vh)}to{transform:translate(-8px,106vh)}}
+:root[data-skin="ny"] .top .ttl{position:relative}:root[data-skin="ny"] .top .ttl::before{content:"";position:absolute;left:-9px;top:-9px;width:23px;height:18px;transform:rotate(-16deg);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M7 24Q9 4 26 4Q36 6 37 19Q30 11 27 13L32 24z' fill='%23e63946'/%3E%3Crect x='3' y='22' width='32' height='8' rx='4' fill='%23fff'/%3E%3Ccircle cx='36' cy='20' r='4' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat}
+:root[data-skin="ny"] .pri:not(#tdbtn){background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='12'%3E%3Cpath d='M0 0H120V4C112 4 110 9 102 9S92 4 84 4S74 8 64 8S54 4 46 4S36 10 26 10S14 4 0 4z' fill='%23fff'/%3E%3C/svg%3E") 0 -1px/120px 11px repeat-x,var(--ac)}
+:root[data-skin="ny"] .tabs{border-top:0;padding-top:8px}:root[data-skin="ny"] .tabs::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:repeating-linear-gradient(-55deg,#d1273a 0 9px,#fff 9px 18px)}
+:root[data-skin="ny"] .day.td{box-shadow:0 0 0 2px #e0a92a}
+:root[data-skin="ny"] [id$="-12-31"] .dd::after,:root[data-skin="ny"] [id$="-12-25"] .dd::after,:root[data-skin="ny"] [id$="-01-01"] .dd::after{content:"🎄";display:block;font-size:18px}:root[data-skin="ny"] [id$="-12-25"] .dd::after{content:"⭐"}:root[data-skin="ny"] [id$="-01-01"] .dd::after{content:"🎉"}
+@media(min-width:720px){:root[data-skin="ny"] #hero{height:200px}}@media(prefers-reduced-motion:reduce){#snow{display:none}.sn{animation:none;transform:translate(960px,6px) scale(-1,1)}}@media print{#snow{display:none}}
 /* НАДПСУ: фото корпусу під зеленим серпанком, емблема, жовта смуга — як на сайті академії */
 :root[data-skin="nadpsu"] #hero{height:150px;border-bottom:4px solid var(--gl);background:linear-gradient(90deg,var(--top) 34%,rgba(var(--tr),.9) 54%,transparent 82%),linear-gradient(var(--nv),var(--nv)),url(nadpsu-m.webp) 100% 35%/cover}
 .nd{height:100%;max-width:680px;margin:0 auto;padding:0 14px;display:flex;align-items:center;gap:14px;color:#fff}.nd img{height:112px;width:auto;filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}.nd b{display:block;font-size:30px;line-height:1.05;font-weight:800;letter-spacing:.5px;text-shadow:0 1px 6px rgba(0,30,0,.55)}.nd small{display:block;font-size:13.5px;line-height:1.25;margin-top:4px;max-width:130px;text-shadow:0 1px 4px rgba(0,30,0,.7)}
@@ -231,8 +242,8 @@ body:has(#app.stpg){max-width:1240px}
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=220"></script>
-<script src="app.js?v=220"></script>
-<script type="module" src="cloud.js?v=220"></script>
+<script src="config.js?v=221"></script>
+<script src="app.js?v=221"></script>
+<script type="module" src="cloud.js?v=221"></script>
 </body>
 </html>
