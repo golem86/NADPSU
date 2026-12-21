@@ -615,9 +615,9 @@ function foldTg(k){
  if(k==='gs'||(k in GSEC&&!!FOLD[k]===GSEC[k]))for(const q in GSEC)if(q!==k)FOLD[q]=GSEC[q];
  FOLD[k]=!FOLD[k];CF='';if(!FOLD.gs||!FOLD.abs)MS=null;R()}
 /* один пункт на вкладці «Графік», у якому зібрано всі інші */
-function gsBox(){const op=!!FOLD.gs,off=offNow();
+function gsBox(){const op=!!FOLD.gs;
  let h=`<button class="foldh" onclick="foldTg('gs')" aria-expanded="${op}"><span class="st" style="margin:0">⚙ Налаштування графіка</span><span class="mu" style="font-size:13px">${op?'сховати ▾':'показати ▸'}</span></button>`;
- if(!op)return h+`<div class="hint" style="margin:4px 0 0">${off?`Зараз не заступають: <b>${off}</b> · `:''}відсутності, наряд на кілька днів, вихідні, друк, види нарядів</div>`;
+ if(!op)return h;
  return h+`<div class="gs">${[absBox(),rangeBox(),holBox(),gmBox(),`<button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`].filter(Boolean).map(b=>`<div>${b}</div>`).join('')}</div>`}
 const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-expanded="${!FOLD[k]}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${note||''} ${FOLD[k]?'▸':'▾'}</span></button>`;
 /* додаткові вихідні (свята): у ці дні наряди розподіляються як у суботу/неділю */
