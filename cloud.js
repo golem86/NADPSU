@@ -8,7 +8,7 @@ if (cfg) {
     const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
     const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
     const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDoc, getDocs, deleteDoc, query, orderBy, where, limit, serverTimestamp } = fs;
+    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDoc, getDocs, deleteDoc, query, orderBy, where, limit, serverTimestamp, runTransaction } = fs;
 
     const app = initializeApp(cfg);
     const auth = getAuth(app);
@@ -59,6 +59,18 @@ if (cfg) {
         return isOwner(cred.user) ? 'ed' : null;
       },
       email() { return (auth.currentUser && auth.currentUser.email) || ''; },
+      /* ім'я в акаунті Google — запасний варіант для профілю */
+      gname() { return (auth.currentUser && auth.currentUser.displayName) || ''; },
+      /* власник вписує своє ім'я: змінюється лише його запис в info, список редакторів не чіпаємо */
+      saveMyName(name, pat) {
+        const by = (auth.currentUser.email || '').toLowerCase();
+        return runTransaction(db, async (tr) => {
+          const s = await tr.get(adminRef), D = s.exists() ? s.data() : {};
+          const old = (D.info || []).find((i) => i.email === by) || {};
+          tr.set(adminRef, { list: D.list || [], info: [...(D.info || []).filter((i) => i.email !== by), Object.assign({}, old, { email: by, name, pat })], by, t: Date.now() });
+          tr.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['editors|ім’я в профілі'] });
+        });
+      },
       /* заявки на перегляд: access/{email} — status pending | approved | denied; змінює лише редактор */
       setAccess(email, status, extra) { return setDoc(doc(accessRef, email), Object.assign({ status, by: (auth.currentUser && auth.currentUser.email) || '', t2: Date.now() }, extra || {}), { merge: true }); },
       /* заявка нового користувача: {kind:'cadet'|'officer', grp, name} */
@@ -176,8 +188,8 @@ if (cfg) {
         }
         const st = s.data().status;
         if (st === 'approved') {
-          if (!dataUn.length) { window.onCloudAuth('vw'); window.onCloudMe(s.data().pid || ''); dataUn = startData({ m: pubRef, ms: pubMonthsRef }); dataUn.push(supWatch(query(supRef, where('u', '==', email)))); }
-          else window.onCloudMe(s.data().pid || '');
+          if (!dataUn.length) { window.onCloudAuth('vw'); window.onCloudMe(s.data().pid || '', s.data()); dataUn = startData({ m: pubRef, ms: pubMonthsRef }); dataUn.push(supWatch(query(supRef, where('u', '==', email)))); }
+          else window.onCloudMe(s.data().pid || '', s.data());
         } else {
           stopData();
           window.onCloudAccess(st === 'denied' ? 'denied' : 'pending');

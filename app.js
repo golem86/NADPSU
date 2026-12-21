@@ -254,7 +254,7 @@ function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.p
  PUBP=cur;
  for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400),true).catch(e=>{console.error(e);PUBP=null;toast('Не вдалося оновити вітрину для глядачів: '+(e.code||e.message))})}
 /* колбеки з cloud.js */
-window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false;SUP=[];SUPT='';SUPR={};SUPO=''}R()};
+window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false;SUP=[];SUPT='';SUPR={};SUPO='';MYR=null;PFN='';PFO=false}R()};
 /* ---------- технічна підтримка ----------
    SUP — повідомлення {id,u,ed,tx,t,ok}: глядач отримує лише свої, редактор — усі; null — недоступно.
    SUPT — чернетка глядача, SUPR — чернетки відповідей, SUPO — чия переписка відкрита в редактора */
@@ -291,7 +291,18 @@ function supClose(u){if(!canEdit())return;const h=supTh().find(x=>x.u===u);if(!h
 /* заявки на перегляд */
 let MELOCK=false;
 /* хто я: для глядача береться з його заявки (пошта прив’язана до людини зі списку) */
-window.onCloudMe=pid=>{ME=String(pid||'');MELOCK=!!ME;R()};
+window.onCloudMe=(pid,rec)=>{ME=String(pid||'');MELOCK=!!ME;MYR=rec||null;R()};
+/* профіль: хто увійшов. Ім'я — із заявки (глядач) або зі списку редакторів; далі — людина зі списку, далі — ім'я акаунта Google */
+let MYR=null,PFN='',PFO=false,PFB=false;
+function meHtml(){const C=window.CLOUD||{},em=String((C.email&&C.email())||'').toLowerCase(),r=(ROLE==='ed'?EDI.find(i=>i.email===em):MYR)||{},p=PP(r.pid||ME),n=accNm(r)||(p&&p.name)||'',g=n||(C.gname&&C.gname())||'';
+ const own=ROLE==='ed'&&isOwn(),form=own&&(PFO||!n),sub=[r.rank,r.grp&&'група '+r.grp].filter(Boolean).map(esc).join(' · ');
+ return`${g?`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span style="min-width:0"><b style="font-size:19px">${esc(g)}</b>${sub?`<br><span class="mu">${sub}</span>`:''}</span>${own&&n&&!PFO?`<button class="sec sm" onclick="PFO=true;PFN='${ejs([r.name,r.pat].filter(Boolean).join(' '))}';R()">Змінити</button>`:''}</div>`:''}${form?`<label class="fld" style="display:block"><span>Прізвище, ім’я та по батькові</span><input id="pf_n" style="width:100%" maxlength="140" autocomplete="name" value="${esc(PFN)}" oninput="PFN=this.value" onkeydown="if(event.key==='Enter')pfSave()"></label><div class="row" style="display:flex;gap:8px;margin:8px 0 12px"><button class="pri" style="flex:1" onclick="pfSave()"${PFB?' disabled':''}>Зберегти</button>${PFO?`<button class="sec" onclick="PFO=false;PFN='';R()">Скасувати</button>`:''}</div>`:''}`}
+async function pfSave(){if(PFB||!canEdit()||!isOwn())return;const F=fioSplit(PFN);
+ if(!F||F.pat.length<2)return toast('Вкажіть повністю: прізвище, ім’я та по батькові');
+ if(F.name.length>100||F.pat.length>40)return toast('Занадто довге ім’я — перевірте, чи все правильно');
+ PFB=true;R();
+ try{await window.CLOUD.saveMyName(F.name,F.pat);PFO=false;PFN='';toast('Збережено ✓')}catch(e){console.error(e);toast('Не вдалося зберегти: '+(e.code||e.message))}
+ PFB=false;R()}
 let ACCT='req',EDL=[],EDI=[],EDE='',EDW='';
 window.onCloudEditors=(l,i)=>{EDL=l||[];EDI=i||[];if(SH&&SH.t==='set')safeR()};
 let CWAIT='',ACC=[],ACCCK=new Set(),ACCSEL={},RGK='cadet',RGN='',RGG='',RGGL=[],RGR='';
@@ -1647,7 +1658,7 @@ function setTb(k){SETT=SETT===k?'':k;CF='';WK=WW='';R();const e=$('sb'),b=$('set
  const y=b.getBoundingClientRect().top-e.getBoundingClientRect().top;if(y<0||y>e.clientHeight*.6)e.scrollTop+=y-12}
 function sheetSet(){const ed=canEdit(),np=ACC.filter(x=>x.status==='pending').length,hd=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`;
  const ns=supN(),SP=MODE==='cloud'?[['sup','Технічна підтримка']]:[];
- const TB=ed?[['ppl','Додати людей'],['rul','Правила складання'],...(MODE==='cloud'?[['acc','Доступ']]:[]),['bk','Резервні копії'],['me','Профіль'],...SP]:[['me','Профіль'],...SP];
+ const TB=ed?[['me','Профіль'],['ppl','Додати людей'],['rul','Правила складання'],...(MODE==='cloud'?[['acc','Доступ']]:[]),['bk','Резервні копії'],...SP]:[['me','Профіль'],...SP];
  return hd+`<div class="gs sets">${TB.map(([id,t])=>{const op=id===SETT;return`<div id="set_${id}"><button class="foldh" onclick="setTb('${id}')" aria-expanded="${op}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${id==='acc'&&np?`<b class="bdg">${np} ${pl(np,'заявка','заявки','заявок')}</b> `:''}${id==='sup'&&ns&&!(op&&!ed)?`<b class="bdg">${ed?ns+' '+pl(ns,'нове','нові','нових'):'є відповідь'}</b> `:''}${op?'сховати ▾':'показати ▸'}</span></button>${op?`<div>${setSec(id)}</div>`:''}</div>`}).join('')}</div>`}
 function setSec(k){let h='';
  if(k==='sup')return supSec();
@@ -1659,6 +1670,7 @@ function setSec(k){let h='';
  <div class="hint">${S.set.vd?`Зараз глядачі бачать дні до <b>${fdl(visTo())}</b> включно (рахуючи від сьогодні). Минулі дні видно завжди.`:'Глядачі бачать увесь складений графік.'} Редактор завжди бачить усе.</div>`+accSec();
  if(k==='bk')return h+`<div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього тижня.</div>
  <button class="sec wide" onclick="DL=null;BKD=BKW='';openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за тиждень (00:00 кожного дня)</button>`;
+ if(MODE==='cloud'&&ROLE)h+=meHtml();
  h+=`<div class="st">Тема</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
  if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())?'<b>'+esc(window.CLOUD.email().replace(/@naryad\.local$/,' (спільний код)'))+'</b> · ':''}${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;
  else if(MODE==='local')h+=`<div class="st">Спільний доступ</div><div class="hint">Зараз дані лише на цьому пристрої. Щоб інші бачили той самий графік і могли його редагувати, підключіть спільну базу — інструкція у файлі SETUP.md.</div>`;
