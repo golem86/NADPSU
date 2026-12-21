@@ -2172,9 +2172,9 @@ document.addEventListener('click',e=>{const t=e.target;
 var ARN=null;
 function arenaFx(on){
  if(on&&matchMedia('(prefers-reduced-motion: reduce)').matches)on=false;
- if(!on){if(ARN){cancelAnimationFrame(ARN.raf);ARN.c.remove();ARN.sp.remove();removeEventListener('pointermove',ARN.mv);removeEventListener('pointerdown',ARN.dn);removeEventListener('resize',ARN.rs);ARN=null}return}
+ if(!on){if(ARN){cancelAnimationFrame(ARN.raf);ARN.c.remove();ARN.sp.remove();ARN.wl.remove();ARN.wr.remove();removeEventListener('pointermove',ARN.mv);removeEventListener('pointerdown',ARN.dn);removeEventListener('resize',ARN.rs);ARN=null}return}
  if(ARN||!document.body)return;
- const c=document.createElement('canvas'),sp=document.createElement('div');c.id='arfx';sp.id='arsp';c.setAttribute('aria-hidden','true');sp.setAttribute('aria-hidden','true');document.body.prepend(sp,c);
+ const c=document.createElement('canvas'),sp=document.createElement('div'),wl=document.createElement('div'),wr=document.createElement('div');c.id='arfx';sp.id='arsp';wl.className='arw arwl';wr.className='arw arwr';for(const e of [c,sp,wl,wr])e.setAttribute('aria-hidden','true');document.body.prepend(wl,wr,sp,c);
  const x=c.getContext('2d');let W=0,H=0;
  const rs=()=>{const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)};rs();
  const spr=rgb=>{const s=document.createElement('canvas');s.width=s.height=20;const g=s.getContext('2d'),gr=g.createRadialGradient(10,10,0,10,10,10);gr.addColorStop(0,`rgba(${rgb},1)`);gr.addColorStop(.45,`rgba(${rgb},.6)`);gr.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=gr;g.fillRect(0,0,20,20);return s};
@@ -2182,7 +2182,7 @@ function arenaFx(on){
  let cur=0,mx=-999,my=-999,px=0,py=0,has=false,lt=performance.now();
  const spawn=(X,Y,b,vx=0,vy=0)=>{for(let i=0;i<N;i++){cur=(cur+1)%N;const p=P[cur];if(!p.a){p.a=true;p.x=X??Math.random()*W;p.y=Y??H+10;p.s=b?Math.random()*13+6:Math.random()*10+5;p.vx=b?(Math.random()-.5)*340+vx*7:(Math.random()-.5)*60;p.vy=b?(Math.random()-.5)*340+vy*7:-(Math.random()*110+35);p.l=1;p.d=b?Math.random()*1.9+1.2:Math.random()*.25+.1;p.i=Math.random()>.3?0:1;return}}};
  for(let i=0;i<N*.6;i++){spawn();P[cur].y=Math.random()*H;P[cur].l=Math.random()}
- const mv=e=>{if(e.pointerType!=='mouse')return;if(!has){has=true;px=e.clientX;py=e.clientY;sp.style.opacity='1'}mx=e.clientX;my=e.clientY;tr.push(mx,my);if(tr.length>56)tr.splice(0,2);sp.style.transform=`translate3d(${mx-220}px,${my-220}px,0)`;spawn(mx,my,true,mx-px,my-py);px=mx;py=my};
+ const mv=e=>{if(e.pointerType!=='mouse')return;if(!has){has=true;px=e.clientX;py=e.clientY;sp.style.opacity='1'}mx=e.clientX;my=e.clientY;tr.push(mx,my);if(tr.length>56)tr.splice(0,2);sp.style.transform=`translate3d(${mx-220}px,${my-220}px,0)`;const nx=mx*2/W-1,ny=my*2/H-1;wl.style.transform=`translate3d(${(nx*-26).toFixed(1)}px,${(ny*-16).toFixed(1)}px,0)`;wr.style.transform=`translate3d(${(nx*-34).toFixed(1)}px,${(ny*-20).toFixed(1)}px,0)`;spawn(mx,my,true,mx-px,my-py);px=mx;py=my};
  const dn=e=>{sw.push({x:e.clientX,y:e.clientY,r:6,a:.9});for(let i=0;i<16;i++)spawn(e.clientX,e.clientY,true)};
  addEventListener('pointermove',mv,{passive:true});addEventListener('pointerdown',dn,{passive:true});addEventListener('resize',rs,{passive:true});
  const fr=t=>{if(!ARN)return;ARN.raf=requestAnimationFrame(fr);const dt=Math.min((t-lt)/1000,.05);lt=t;if(document.hidden)return;x.clearRect(0,0,W,H);
@@ -2192,6 +2192,6 @@ function arenaFx(on){
   x.globalAlpha=.35;x.strokeStyle='#ff123d';x.lineWidth=1;x.stroke();
   x.lineWidth=2;for(let i=sw.length-1;i>=0;i--){const w=sw[i];x.globalAlpha=Math.max(w.a,0);x.beginPath();x.arc(w.x,w.y,w.r,0,6.283);x.strokeStyle='#ff123d';x.stroke();w.r+=440*dt;w.a-=2.1*dt;if(w.a<=0)sw.splice(i,1)}
   x.globalAlpha=1};
- ARN={c,sp,mv,dn,rs,raf:0};ARN.raf=requestAnimationFrame(fr);
+ ARN={c,sp,wl,wr,mv,dn,rs,raf:0};ARN.raf=requestAnimationFrame(fr);
 }
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
