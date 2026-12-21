@@ -469,9 +469,10 @@ function tidy(d){const x=S.days[d];if(!x)return;
 function confMap(){const m={};S.conf.forEach(c=>{(m[c.a]||(m[c.a]=new Set())).add(c.b);(m[c.b]||(m[c.b]=new Set())).add(c.a)});return m}
 
 /* ---------- облік (статистика) ---------- */
-function stats(M){
+/* done — лише наряди, що вже відбулися (дні до сьогодні); підбір людей рахує разом із запланованими */
+function stats(M,done){const T0=today();
  const t={};S.people.forEach(p=>t[p.id]={tot:0,we:0,mo:0,days:new Set(),last:0,cd:[],wd:[]});
- for(const d in S.days){const x=S.days[d],dn=dnum(d),w=we(d),inM=d.startsWith(M);
+ for(const d in S.days){if(done&&d>=T0)continue;const x=S.days[d],dn=dnum(d),w=we(d),inM=d.startsWith(M);
   new Set(allIds(x)).forEach(i=>{const a=t[i];if(a)a.days.add(dn)});
   new Set(cntIds(x)).forEach(i=>{const a=t[i];if(!a)return;a.tot++;a.cd.push(dn);if(w){a.we++;a.wd.push(dn)}if(inM)a.mo++;if(dn>a.last)a.last=dn})}
  return t}
@@ -1651,20 +1652,20 @@ let stLeg=[];
 let SSK='n',SSD=1,SSA=false;/* SSA — увесь курс однією таблицею замість окремих груп */
 const SSO=[['n|1','За алфавітом'],['mo|-1','Найбільше за місяць'],['mo|1','Найменше за місяць'],['tot|-1','Найбільше всього'],['tot|1','Найменше всього'],['we|-1','Найбільше у вихідні'],['last|1','Найдовше без наряду'],['last|-1','Найнедавніше в наряді']];
 function ssBy(k){if(SSK===k)SSD=-SSD;else{SSK=k;SSD=k==='n'||k==='g'||k==='last'?1:-1}R()}
-function Ss(inner){const t=stats(MONTH),m=+MONTH.slice(5),max=S.set.max,ed=canEdit();
+function Ss(inner){const t=stats(MONTH,true),m=+MONTH.slice(5),max=S.set.max,ed=canEdit();
  const val=p=>{const a=t[p.id];return SSK==='mo'?a.mo:SSK==='we'?a.we:SSK==='tot'?a.tot:SSK==='last'?(a.last||0):0};
  const cmp=(a,b)=>SSK==='n'?SSD*byName(a,b):SSK==='g'?SSD*(a.g||'').localeCompare(b.g||'')||byName(a,b):SSD*(val(a)-val(b))||byName(a,b);
  const th=(k,l)=>`<th onclick="ssBy('${k}')" style="cursor:pointer;user-select:none;white-space:nowrap"${SSK===k?' aria-sort="'+(SSD>0?'ascending':'descending')+'"':''}>${l}${SSK===k?(SSD>0?' ▲':' ▼'):''}</th>`;
  const cur=SSK+'|'+SSD;
- const pm=(()=>{let[y0,m0]=MONTH.split('-').map(Number);m0--;if(m0<1){m0=12;y0--}return y0+'-'+pad(m0)})(),tp=stats(pm),tdn=dnum(today());
- let h=(inner?'':monthNav())+`<div class="stseg"><button class="${SSA?'':'on'}" onclick="SSA=false;if(SSK==='g')SSK='n',SSD=1;R()">По групах</button><button class="${SSA?'on':''}" onclick="SSA=true;R()">Весь курс</button></div><div class="stbar"><select onchange="const v=this.value.split('|');SSK=v[0];SSD=+v[1];R()" aria-label="Сортування" style="width:100%">${SSO.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('')}${SSO.some(o=>o[0]===cur)?'':`<option selected>Своє сортування</option>`}</select></div><div class="hint">«${MN[m-1]}» — наряди за вибраний місяць (включно із запланованими${ed||!S.set.vd?'':', які вже видно'}). «Вих.» — у суботу чи неділю за весь час. Наряди, що «не рахуються», тут не враховано. Натисніть на назву колонки, щоб сортувати за нею.</div>`;
+ const pm=(()=>{let[y0,m0]=MONTH.split('-').map(Number);m0--;if(m0<1){m0=12;y0--}return y0+'-'+pad(m0)})(),tp=stats(pm,true),tdn=dnum(today());
+ let h=(inner?'':monthNav())+`<div class="stseg"><button class="${SSA?'':'on'}" onclick="SSA=false;if(SSK==='g')SSK='n',SSD=1;R()">По групах</button><button class="${SSA?'on':''}" onclick="SSA=true;R()">Весь курс</button></div><div class="stbar"><select onchange="const v=this.value.split('|');SSK=v[0];SSD=+v[1];R()" aria-label="Сортування" style="width:100%">${SSO.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('')}${SSO.some(o=>o[0]===cur)?'':`<option selected>Своє сортування</option>`}</select></div><div class="hint">Рахуються лише наряди, які вже відбулися, — по ${fdl(addD(today(),-1))} включно. Сьогоднішній і заплановані сюди не входять. «${MN[m-1].slice(0,3)}.» — за вибраний місяць. «Вих.» — у суботу чи неділю за весь час. Наряди, що «не рахуються», тут не враховано. Натисніть на назву колонки, щоб сортувати за нею.</div>`;
  h+='<div class="stgrid">';
  for(const g of SSA?[null]:groups()){const L=(SSA?active():active().filter(p=>p.g===g)).sort(cmp);if(!L.length)continue;
   const tots=L.map(p=>t[p.id].tot),mn=Math.min(...tots),mx=Math.max(...tots);
   h+=`<div class="stgc"><h3>${SSA?`Весь курс · ${L.length} ${pl(L.length,'людина','людини','людей')}`:esc(gName(g))}</h3><table class="sst"><tr>${th('n','Прізвище')}${SSA?th('g','Група'):''}${th('mo',MN[m-1].slice(0,3)+'.')}${th('we','Вих. (всього)')}${th('tot','Всього')}${th('last','Ост.')}<th class="dk">Мин. міс.</th><th class="dk">Без наряду, дн.</th></tr>`;
   const avg=L.reduce((z,p)=>z+t[p.id].mo,0)/L.length;
   L.forEach(p=>{const a=t[p.id],cl=a.mo>max||a.mo-avg>=1.5?'hi':avg-a.mo>=1.5?'lo':'';h+=`<tr${ed?` onclick="openSh({t:'p',id:'${p.id}'})" style="cursor:pointer"`:''}${p.id===ME?' class="me"':''}><td>${esc(p.name)} <span class="rk">${RS[p.r]}</span></td>${SSA?`<td class="mu">${esc(p.g||'—')}</td>`:''}<td${cl?` class="${cl}"`:''}>${a.mo}</td><td>${a.we}</td><td>${a.tot}</td><td class="mu">${a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'—'}</td><td class="dk">${tp[p.id]?tp[p.id].mo:0}</td><td class="dk">${(x=>x>0?tdn-x:'—')(Math.max(0,...a.cd.filter(v=>v<=tdn)))}</td></tr>`});
-  h+=`</table><div class="hint">У середньому ${avg.toFixed(1).replace('.',',')} за місяць: <b class="dng">червоним</b> — помітно більше, <b style="color:#5b9bff">синім</b> — помітно менше. Усього нарядів: від ${mn} до ${mx}${mx-mn<=1?' — рівномірно ✓':' — ті, в кого менше, будуть ставитися частіше'}</div></div>`}
+  h+=`</table><div class="hint">У середньому ${avg.toFixed(1).replace('.',',')} за місяць: <b class="dng">червоним</b> — помітно більше, <b style="color:#5b9bff">синім</b> — помітно менше. Усього нарядів: від ${mn} до ${mx}${mx-mn<=1?' — рівномірно ✓':''}</div></div>`}
  h+='</div>';
  if(!active().length)h+=`<div class="card empty"><div class="hint">Людей ще не додано.</div></div>`;
  return h}
