@@ -1647,7 +1647,7 @@ function setTb(k){SETT=SETT===k?'':k;CF='';WK=WW='';R();const e=$('sb'),b=$('set
  const y=b.getBoundingClientRect().top-e.getBoundingClientRect().top;if(y<0||y>e.clientHeight*.6)e.scrollTop+=y-12}
 function sheetSet(){const ed=canEdit(),np=ACC.filter(x=>x.status==='pending').length,hd=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`;
  const ns=supN(),SP=MODE==='cloud'?[['sup','Технічна підтримка']]:[];
- const TB=ed?[['ppl','Додати людей'],['rul','Правила складання'],...(MODE==='cloud'?[['acc','Доступ']]:[]),...SP,['bk','Резервні копії'],['me','Профіль']]:[...SP,['me','Профіль']];
+ const TB=ed?[['ppl','Додати людей'],['rul','Правила складання'],...(MODE==='cloud'?[['acc','Доступ']]:[]),['bk','Резервні копії'],['me','Профіль'],...SP]:[['me','Профіль'],...SP];
  return hd+`<div class="gs sets">${TB.map(([id,t])=>{const op=id===SETT;return`<div id="set_${id}"><button class="foldh" onclick="setTb('${id}')" aria-expanded="${op}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${id==='acc'&&np?`<b class="bdg">${np} ${pl(np,'заявка','заявки','заявок')}</b> `:''}${id==='sup'&&ns&&!(op&&!ed)?`<b class="bdg">${ed?ns+' '+pl(ns,'нове','нові','нових'):'є відповідь'}</b> `:''}${op?'сховати ▾':'показати ▸'}</span></button>${op?`<div>${setSec(id)}</div>`:''}</div>`}).join('')}</div>`}
 function setSec(k){let h='';
  if(k==='sup')return supSec();
