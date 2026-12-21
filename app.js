@@ -337,24 +337,26 @@ function accSec(){
  else if(ACCT==='ok'){
   h+=`<div class="hint">Ці люди бачать графік (лише перегляд).</div>`+(A.length?srch+grouped(A,x=>`<div class="cf accr" data-n="${dn(x)}"><span>${who(x,pn(x)?'<br><span class="mu">'+pn(x)+'</span>':'')}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('sec',`accSet('${ejs(x.email)}','denied')`,'Відкликати')}</span></div>`,(k)=>`<div class="hint" style="margin-top:8px"><b>${gt(k)}</b></div>`):`<div class="hint">Поки нікому не надано доступ.</div>`)}
  else{
-  h+=`<div class="hint">Редактор може змінювати графік, давати доступ глядачам і додавати інших редакторів. Вхід лише через Google.</div>`;
+  h+=`<div class="hint">Редактор може змінювати графік і давати доступ глядачам. Додавати й прибирати редакторів можуть лише власники.</div>`;
   h+=owners.map(m=>`<div class="cf"><span><b>${esc(m)}</b><br><span class="mu">власник — прибрати не можна</span></span></div>`).join('');
-  h+=EDL.filter(m=>!owners.includes(m)).map(m=>{const r=EDI.find(i=>i.email===m);return `<div class="cf"><span><b>${esc(r&&r.name?accNm(r):m)}</b><br><span class="mu">${r&&r.name?esc(m)+' · ':''}редактор</span></span><span>${btn('sec',`edDel('${ejs(m)}')`,CF==='ed:'+m?'Точно прибрати?':'Прибрати')}</span></div>`}).join('');
-  h+=`<div class="st" style="margin-top:12px">Дати доступ редактора</div><div class="hint">Вкажіть пошту акаунта Google. Щоб підтвердити, напишіть слово <b>ПІДТВЕРДИТИ</b> великими літерами.</div>
+  h+=EDL.filter(m=>!owners.includes(m)).map(m=>{const r=EDI.find(i=>i.email===m);return `<div class="cf"><span><b>${esc(r&&r.name?accNm(r):m)}</b><br><span class="mu">${r&&r.name?esc(m)+' · ':''}редактор</span></span>${isOwn()?`<span>${btn('sec',`edDel('${ejs(m)}')`,CF==='ed:'+m?'Точно прибрати?':'Прибрати')}</span>`:''}</div>`}).join('');
+  if(isOwn())h+=`<div class="st" style="margin-top:12px">Дати доступ редактора</div><div class="hint">Вкажіть пошту акаунта Google. Щоб підтвердити, напишіть слово <b>ПІДТВЕРДИТИ</b> великими літерами.</div>
   <input type="email" id="ed_e" placeholder="Пошта (Gmail)" value="${esc(EDE)}" oninput="EDE=this.value;edIn()" autocomplete="off" autocapitalize="none" style="margin:4px 0">
   <input type="text" id="ed_w" placeholder="Напишіть: ПІДТВЕРДИТИ" value="${esc(EDW)}" oninput="EDW=this.value;edIn()" autocomplete="off" style="margin:4px 0">
   <button class="pri wide" id="ed_b" onclick="edAdd()"${edOk()?'':' disabled'}>Дати доступ редактора</button>`}
  return h}
+/* додавати й прибирати редакторів можуть лише власники (те саме перевіряють правила бази) */
+const isOwn=()=>{const C=window.CLOUD;return!!(C&&C.owners&&C.email&&C.owners.includes(String(C.email()||'').toLowerCase()))};
 const edOk=()=>EDW==='ПІДТВЕРДИТИ'&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(EDE.trim());
 function edIn(){const b=$('ed_b');if(b)b.disabled=!edOk()}
-async function edAdd(){if(!canEdit())return;if(EDW!=='ПІДТВЕРДИТИ')return toast('Напишіть слово ПІДТВЕРДИТИ великими літерами');
+async function edAdd(){if(!canEdit())return;if(!isOwn())return toast('Додавати редакторів може лише власник');if(EDW!=='ПІДТВЕРДИТИ')return toast('Напишіть слово ПІДТВЕРДИТИ великими літерами');
  const m=EDE.trim().toLowerCase();if(!edOk())return toast('Вкажіть правильну пошту');
  const owners=(window.CLOUD&&window.CLOUD.owners)||[];if(owners.includes(m)||EDL.includes(m))return toast('Ця пошта вже має доступ редактора');
  /* стає редактором — зникає зі списку глядачів; дані заявки зберігаємо, щоб повернути, якщо доступ редактора заберуть */
  const ex=ACC.find(x=>x.email===m),info=EDI.filter(i=>i.email!==m);
  if(ex)info.push({email:m,name:ex.name||'',pat:ex.pat||'',kind:ex.kind||'',grp:ex.grp||'',rank:ex.rank||'',pid:ex.pid||''});
  try{await window.CLOUD.editorsChange({list:[...EDL,m],info,delAccess:ex?m:'',what:'+'+m});EDE='';EDW='';toast('Доступ редактора надано: '+m+(ex?' (прибрано зі списку глядачів)':''));R()}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
-async function edDel(m){if(!canEdit())return;if(!ask('ed:'+m))return;
+async function edDel(m){if(!canEdit())return;if(!isOwn())return toast('Прибирати редакторів може лише власник');if(!ask('ed:'+m))return;
  /* перестає бути редактором — з’являється серед глядачів (перегляд) */
  const rec=EDI.find(i=>i.email===m)||{},by=(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())||'';
  const pid=rec.pid&&!ACC.some(a=>a.pid===rec.pid&&a.status==='approved')?rec.pid:'';
@@ -850,10 +852,19 @@ function toast(msg,act,ic){const el=$('toast');TA=act?act.f:null;
  el.innerHTML=`${ic?`<span class="tic">${ic}</span>`:''}<span>${esc(msg)}</span>${act?`<button onclick="const f=TA;hideToast();f&&f()">${esc(act.l)}</button>`:''}`;
  el.classList.add('show');clearTimeout(TT);TT=setTimeout(hideToast,act?8000:3800)}
 function hideToast(){$('toast').classList.remove('show');TA=null}
+/* підтвердження словом ПІДТВЕРДИТИ для важливих дій: WK — яка дія відкрита, WW — що вписано */
+let WK='',WW='';
+const wOk=()=>WW.trim()==='ПІДТВЕРДИТИ';
+function wAsk(k){WK=WK===k?'':k;WW='';R();const e=$('w_i');if(e){e.scrollIntoView({block:'center'});e.focus()}}
+const wBox=(title,txt,btn,act)=>`<div class="warnbox"><b>${title}</b><div style="margin:4px 0 8px">${txt} Щоб підтвердити, напишіть <b>ПІДТВЕРДИТИ</b> великими літерами.</div>
+ <input type="text" id="w_i" placeholder="Напишіть: ПІДТВЕРДИТИ" value="${esc(WW)}" oninput="WW=this.value;$('w_b').disabled=!wOk()" autocomplete="off" style="width:100%">
+ <button class="pri" id="w_b" style="margin-top:8px" onclick="${act}"${wOk()?'':' disabled'}>${btn}</button></div>`;
+/* чи можна виконувати дію k; після перевірки поле закривається */
+function wDone(k){if(WK!==k||!wOk()){toast('Напишіть слово ПІДТВЕРДИТИ великими літерами');return false}WK=WW='';return true}
 function ask(k){if(CF===k){CF='';return true}CF=k;R();return false}
 function T_(t){tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday()}
 let skipPop=false;
-function openSh(o){const was=!!SH;if(o&&o.t==='set'&&!(SH&&SH.t==='set'))SETT=o.tab||(ACC.some(x=>x.status==='pending')?'acc':SETT);if(o&&o.t==='types'&&!(SH&&SH.t==='types'))TOPEN.clear();SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
+function openSh(o){const was=!!SH;WK=WW='';if(o&&o.t==='set'&&!(SH&&SH.t==='set'))SETT=o.tab||(ACC.some(x=>x.status==='pending')?'acc':SETT);if(o&&o.t==='types'&&!(SH&&SH.t==='types'))TOPEN.clear();SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
 function closeSh(){if(!SH)return;SH=null;CF='';if(history.state&&history.state.sh){skipPop=true;history.back()}R()}
 addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}if(SH){SH=null;CF='';R()}});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSh()});
@@ -1409,8 +1420,8 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  <button class="sec wide" onclick="addOff('${id}')">＋ Додати період</button>
  <div class="st">Наряди</div>${pDuties(id)}
  <div class="st">Інше</div>`;
- h+=p.gone?`<button class="sec wide" onclick="restore('${id}')">Повернути до списку</button><button class="sec wide dng" onclick="purge('${id}')">${CF==='pg'+id?'Точно? Наряди цієї людини зникнуть з історії':'Видалити назавжди'}</button>`
-  :`<button class="sec wide dng" onclick="retire('${id}')">${CF==='rt'+id?'Точно? Натисніть ще раз':'Вибув — прибрати зі списку'}</button><div class="hint">Минулі наряди лишаться в картці та обліку; з майбутніх людину буде знято.</div>`;
+ h+=p.gone?`<button class="sec wide" onclick="restore('${id}')">Повернути до списку</button><button class="sec wide dng" onclick="wAsk('pg${id}')">${WK==='pg'+id?'Скасувати':'Видалити назавжди'}</button>${WK==='pg'+id?wBox('Видалити назавжди: '+esc(p.name)+'?','Усі наряди цієї людини зникнуть з історії.','Видалити назавжди',`purge('${id}')`):''}`
+  :`<button class="sec wide dng" onclick="wAsk('rt${id}')">${WK==='rt'+id?'Скасувати':'Вибув — прибрати зі списку'}</button>${WK==='rt'+id?wBox(esc(p.name)+' вибув?','Людину буде прибрано зі списку і знято з майбутніх нарядів.','Прибрати зі списку',`retire('${id}')`):''}<div class="hint">Минулі наряди лишаться в картці та обліку; з майбутніх людину буде знято.</div>`;
  return h}
 /* усі наряди людини (минулі й заплановані), від найновіших */
 function pDuties(id){const T=today(),L=Object.keys(S.days).filter(d=>allIds(S.days[d]).includes(id)).sort().reverse();
@@ -1451,10 +1462,10 @@ function setHold(id){const p=PP(id),e=$('hl_n'),T=today();p.hold={from:T,note:e?
  if(ds.length)toast(`${p.name} уже стоїть у графіку на ${ds.length} ${pl(ds.length,'день','дні','днів')}`,{l:'Замінити',f:()=>{snap();ds.forEach(d=>removeFrom(S.days[d],id));refillDays(ds);save();R();toast('Замінено',{l:'Скасувати',f:doUndo})}});
  else toast(`${p.name}: не заступає безстроково`)}
 function unHold(id){const p=PP(id);p.hold=null;save();R();toast(`${p.name} знову може заступати`)}
-function retire(id){if(!ask('rt'+id))return;snap();const p=PP(id),ds=futureDaysWith(id);p.gone=true;ds.forEach(d=>removeFrom(S.days[d],id));save();closeSh();
+function retire(id){if(!canEdit()||!wDone('rt'+id))return;snap();const p=PP(id),ds=futureDaysWith(id);p.gone=true;ds.forEach(d=>removeFrom(S.days[d],id));save();closeSh();
  toast(ds.length?`${p.name}: знято з ${ds.length} ${pl(ds.length,'майбутнього наряду','майбутніх нарядів','майбутніх нарядів')}`:`${p.name} — у списку вибулих`,ds.length?{l:'Заповнити замість',f:()=>{refillDays(ds);save();R();toast('Заповнено')}}:{l:'Скасувати',f:doUndo})}
 function restore(id){PP(id).gone=false;save();R();toast('Повернуто до списку')}
-function purge(id){if(!ask('pg'+id))return;snap();S.people=S.people.filter(p=>p.id!==id);S.conf=S.conf.filter(c=>c.a!==id&&c.b!==id);
+function purge(id){if(!canEdit()||!wDone('pg'+id))return;snap();S.people=S.people.filter(p=>p.id!==id);S.conf=S.conf.filter(c=>c.a!==id&&c.b!==id);
  for(const d in S.days){removeFrom(S.days[d],id);tidy(d)}save();closeSh();toast('Видалено',{l:'Скасувати',f:doUndo})}
 
 /* --- конфлікт інтересів --- */

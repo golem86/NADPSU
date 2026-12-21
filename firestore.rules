@@ -7,9 +7,14 @@ service cloud.firestore {
 
     // Редактори входять лише через Google (список адрес — той самий, що в cloud.js, EDITORS).
     // Вхід лише через Google; спільні коди (editor@/viewer@naryad.local) вимкнено.
+    // Власники — лише ці адреси; тільки вони змінюють список редакторів.
+    function isOwner() {
+      return isGoogle()
+        && request.auth.token.email in ['mr.antiboom.ua@gmail.com', 'olegkol2006@gmail.com'];
+    }
     function isEditor() {
       return isGoogle()
-        && (request.auth.token.email in ['mr.antiboom.ua@gmail.com', 'olegkol2006@gmail.com']
+        && (isOwner()
             || (exists(/databases/$(database)/documents/admin/editors)
                 && request.auth.token.email in get(/databases/$(database)/documents/admin/editors).data.list));
     }
@@ -66,9 +71,10 @@ service cloud.firestore {
       allow write: if isEditor();
     }
 
-    // Список додаткових редакторів: бачить і змінює лише редактор.
+    // Список додаткових редакторів: бачить редактор, змінює лише власник.
     match /admin/{id} {
-      allow read, write: if isEditor();
+      allow read: if isEditor();
+      allow write: if isOwner();
     }
   }
 }
