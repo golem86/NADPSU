@@ -691,6 +691,11 @@ function issues(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set(),IM=new Set
  S.conf.forEach(c=>{if(ids.has(c.a)&&ids.has(c.b)&&!(IM.has(c.a)&&IM.has(c.b)))out.push(`${nm(c.a)} і ${nm(c.b)} — конфлікт інтересів${c.note?' ('+c.note+')':''}`)});
  return out}
 
+/* порожні місця — зауваження лише для днів, що вже минули (після першого дня з даними).
+   Сьогодні й попереду це звичайний стан: графік ще складається */
+function pastEmpty(d,x){if(d>=today())return 0;const F=Object.keys(S.days).sort()[0];return F&&d>=F?emptyCount(d,x||ND()):0}
+const emptyTx=n=>`${n} ${pl(n,'місце не заповнено','місця не заповнено','місць не заповнено')}`;
+
 /* ---------- виправлення зауважень дня ----------
    Кого зняти з місця: недоступних, вибулих, тих, хто стоїть двічі, без допуску (якщо не 📌),
    день у день (міняємо там, де людина стоїть «авто» і день ще не минув), один із пари з конфліктом інтересів.
@@ -982,12 +987,11 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
  if(ed){const NA=naList();if(NA.length)h+=`<div class="warnbox nab"><b>⛔ ${NA.length} ${pl(NA.length,'людина стоїть','людини стоять','людей стоять')} у наряді, коли ${NA.length>1?'недоступні':'недоступна'}</b><div style="margin:4px 0 8px">${NA.slice(0,6).map(z=>`${esc(nm(z.i))} — ${fdl(z.d)}`).join('<br>')}${NA.length>6?'<br>…':''}</div><button class="pri" onclick="naFix()">Замінити ${NA.length>1?'всіх':''} автоматично</button></div>`}
  if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="openSh({t:'set',tab:'ppl'})" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
  const gd=genDays(M),gen0=gd.some(d=>S.days[d]&&allIds(S.days[d]).length)||monthDaysFrom(M).some(d=>S.days[d]&&allIds(S.days[d]).length);
- let full=0,prob=0,emp=0,empU=0,unf=0,unfA='',unfB='',hid=0,np=0;const FD=Object.keys(S.days).sort()[0]||'9999';const cards=[];const fold=M===curMonth()&&!PASTO;
+ let full=0,prob=0,emp=0,empU=0,unf=0,unfA='',unfB='',hid=0,np=0;const cards=[];const fold=M===curMonth()&&!PASTO;
  for(let k=1;k<=n;k++){const d=M+'-'+pad(k),x=S.days[d],iss=x?issues(d,x,ix):[];
-  if(iss.length)prob++;const e=emptyCount(d,x||ND());if(!e&&activeTypes(d,x||ND()).length)full++;{const none=!(x&&allIds(x).length);
-   /* майбутні нескладені дні — не помилка, лишаємо без сповіщення; сповіщаємо лише про минулі дні без нарядів (після першого дня з даними) */
-   if(d>=T){if(gen0&&!(e&&none))emp+=e}
-   else if(e&&none&&d>=FD){empU+=e;unf++;if(!unfA)unfA=d;unfB=d}}
+  const e=emptyCount(d,x||ND()),pe=ed?pastEmpty(d,x):0;if(!e&&activeTypes(d,x||ND()).length)full++;
+  if(pe){iss.push(emptyTx(pe));empU+=pe;unf++;if(!unfA)unfA=d;unfB=d}else if(d>=T&&gen0&&x&&allIds(x).length)emp+=e;
+  if(iss.length)prob++;
   if(!vis(d)){hid++;continue}
   if(fold&&d<T){np++;continue}
   if(MINE&&!ed&&ME&&!(x&&allIds(x).includes(ME)))continue;
@@ -997,11 +1001,11 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
  if(hid)cards.push(`<div class="card empty"><div class="hint" style="margin:0">Графік ${visTo()<M+'-01'?'на цей місяць':'далі'} ще не опубліковано${visTo()>=M+'-01'?` — видно до ${fdl(visTo())}`:''}.</div></div>`);
  if(MINE&&!ed&&ME&&!cards.length)cards.push(`<div class="card empty"><div class="hint">Цього місяця у вас нарядів немає.</div></div>`);
  if(ed){const canGen=gd.length>0,sw=setupWarn();
-  h+=`<div class="card"><div class="sumr"><div><div class="big">${full}<small> / ${n}</small></div><div class="hint" style="margin:2px 0 0">днів повністю заповнено</div></div>${prob?`<div class="pill w">⚠ ${prob} ${pl(prob,'день','дні','днів')} із зауваженнями</div>`:emp+empU?`<div class="pill w">${emp+empU} ${pl(emp+empU,'порожнє місце','порожні місця','порожніх місць')}</div>`:full?'<div class="pill o">✓ без зауважень</div>':''}</div>`
+  h+=`<div class="card"><div class="sumr"><div><div class="big">${full}<small> / ${n}</small></div><div class="hint" style="margin:2px 0 0">днів повністю заповнено</div></div>${prob?`<div class="pill w">⚠ ${prob} ${pl(prob,'день','дні','днів')} із зауваженнями</div>`:full?'<div class="pill o">✓ без зауважень</div>':''}</div>`
   +(sw.length?`<div class="warnbox">${sw.map(esc).join('<br>')}</div>`:'')
   +(()=>{const F=fixable(M);return F.length?`<button class="sec wide" onclick="fixBtn('${F.join(',')}')">🔧 Прибрати зауваження · ${F.length} ${pl(F.length,'день','дні','днів')} з сьогодні</button>`:''})()
-  +(unf&&!sw.length?`<div class="warnbox">Не внесено наряди за ${unf} ${pl(unf,'минулий день','минулі дні','минулих днів')} (${unfA===unfB?fdl(unfA):fdl(unfA)+' – '+fdl(unfB)}): ${empU} ${pl(empU,'місце порожнє','місця порожні','місць порожні')}. Натисніть на день, щоб внести наряд.</div>`:'')
-  +(emp&&!sw.length?`<div class="warnbox">${emp} ${pl(emp,'місце','місця','місць')} не заповнено (позначено «—»): вільних людей немає — усі допущені або недоступні, або стоять напередодні чи наступного дня, або мають конфлікт інтересів. Можна поставити когось вручну (зокрема з «Інших курсантів») або додати людей.</div>`:'')
+  +(unf?`<div class="warnbox">${unf===1?'Минулий день':unf+' '+pl(unf,'минулий день','минулі дні','минулих днів')} (${unfA===unfB?fdl(unfA):fdl(unfA)+' – '+fdl(unfB)}): ${emptyTx(empU)}. Натисніть на день, щоб внести наряд.</div>`:'')
+  +(emp?`<div class="hint">Попереду ще ${emp} ${pl(emp,'вільне місце','вільні місця','вільних місць')} (позначено «—»).</div>`:'')
   +(canGen?regBox():`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
   +`</div>`
   +`<div class="card">${gsBox()}</div>`
@@ -1039,7 +1043,7 @@ function optsFor(d,x,st,key,i,cands,v,T){const dn=dnum(d),w=we(d),max=S.set.max,
 function slotRow(d,x,st,key,i,l,v,pin,past,cands,T){
  const sid='so_'+key.replace(/[^a-z0-9]/gi,'_')+'_'+i;
  return `<div class="slot"><span class="lb">${esc(l)}</span><span class="slw" onclick="pkOpen(event,'${sid}','${ejs(l)}')"><select id="${sid}" class="slsel" onchange="setSlot('${d}','${key}',${i},this.value)" onkeydown="if(event.key==='Enter'||event.key===' ')pkOpen(event,'${sid}','${ejs(l)}')" aria-label="${esc(l)}">${optsFor(d,x,st,key,i,cands,v,T)}</select></span>${v&&!past?`<button class="pinb${pin?' on':''}" onclick="tp('${d}','${key}',${i})" title="${pin?'Поставлено вручну — не зміниться при складанні. Натисніть, щоб віддати автомату.':'Підібрано автоматично — може змінитися при складанні. Натисніть, щоб закріпити.'}">${pin?'📌 ручн.':'авто'}</button>${key.startsWith('t:')&&!(T&&T.man)?`<button class="sec sm" style="width:40px;padding-left:0;padding-right:0" onclick="reOne('${d}','${key.slice(2)}',${i})" title="Замінити цю людину іншою" aria-label="Замінити ${esc(l)}">🔄</button>`:''}`:''}</div>`}
-function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days[d]||ND(),st=stats(d.slice(0,7)),iss=issues(d,x,index());
+function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days[d]||ND(),st=stats(d.slice(0,7)),iss=issues(d,x,index()),pe=pastEmpty(d,x);if(pe)iss.push(emptyTx(pe));
  let h=`<div class="shh"><div><div class="sht">${fdl(d)} ${d.slice(0,4)}</div><div class="mu">${WDL[dow(d)]}${we(d)?' · вихідний':''}${d===T?' · сьогодні':past?' · минулий день':''}</div></div>${xBtn}</div>`
   +`<div class="dnav"><button class="sec sm" onclick="openDay('${addD(d,-1)}')">‹ ${fd(addD(d,-1))}</button><button class="sec sm" onclick="openDay('${addD(d,1)}')">${fd(addD(d,1))} ›</button></div><div class="hint" style="margin:-2px 0 6px;text-align:center">Можна гортати дні пальцем вліво / вправо</div>`
   +`<button class="foldh" onclick="DOPT=!DOPT;R()" aria-expanded="${DOPT}" style="margin-bottom:4px"><span class="mu" style="font-size:13px">Кількість людей і хто може заступати</span><span class="mu" style="font-size:13px">${DOPT?'сховати ▾':'показати ▸'}</span></button>`;
