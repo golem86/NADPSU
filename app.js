@@ -607,11 +607,19 @@ const rangeName=T=>{if(isVS(T))return'Вартова служба (вручну)
 let RNG={ts:null,a:'',b:''};
 function rngTg(id){RNG.ts=RNG.ts.includes(id)?RNG.ts.filter(x=>x!==id):[...RNG.ts,id];R()}
 /* групи, що не заступають: яка група, в який наряд, з якого по яке число */
-let GNF={g:[],t:'',a:'',b:''};
-/* згортання карток «Наряд на кілька днів» і «Групи, що не заступають» (запам'ятовується на пристрої) */
-/* при кожному відкритті сайту всі розділи згорнуті (rng/gno: true = згорнуто; решта: true = розгорнуто) */
-let FOLD={rng:true,gno:true};try{localStorage.removeItem('nar_fold')}catch(e){}
-function foldTg(k){FOLD[k]=!FOLD[k];R()}
+let GNF={g:[],t:''};
+/* при кожному відкритті сайту всі розділи згорнуті (rng: true = згорнуто; решта: true = розгорнуто) */
+let FOLD={rng:true};try{localStorage.removeItem('nar_fold')}catch(e){}
+/* розділи всередині «Налаштування графіка»: відкритий лише один; значення — стан «згорнуто» */
+const GSEC={abs:false,rng:true,hol:false,gm:false};
+function foldTg(k){
+ if(k==='gs'||(k in GSEC&&!!FOLD[k]===GSEC[k]))for(const q in GSEC)if(q!==k)FOLD[q]=GSEC[q];
+ FOLD[k]=!FOLD[k];CF='';if(!FOLD.gs||!FOLD.abs)MS=null;R()}
+/* один пункт на вкладці «Графік», у якому зібрано всі інші */
+function gsBox(){const op=!!FOLD.gs,off=offNow();
+ let h=`<button class="foldh" onclick="foldTg('gs')" aria-expanded="${op}"><span class="st" style="margin:0">⚙ Налаштування графіка</span><span class="mu" style="font-size:13px">${op?'сховати ▾':'показати ▸'}</span></button>`;
+ if(!op)return h+`<div class="hint" style="margin:4px 0 0">${off?`Зараз не заступають: <b>${off}</b> · `:''}відсутності, наряд на кілька днів, вихідні, друк, види нарядів</div>`;
+ return h+`<div class="gs">${[absBox(),rangeBox(),holBox(),gmBox(),`<button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`].filter(Boolean).map(b=>`<div>${b}</div>`).join('')}</div>`}
 const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-expanded="${!FOLD[k]}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${note||''} ${FOLD[k]?'▸':'▾'}</span></button>`;
 /* додаткові вихідні (свята): у ці дні наряди розподіляються як у суботу/неділю */
 let HOL={a:'',b:'',n:''};
@@ -627,24 +635,19 @@ function holAdd(){if(!canEdit())return;const a=HOL.a,b=HOL.b;if(!isDate(a)||!isD
  snap();const have=new Set((S.set.hol||[]).map(h=>h.d));let n=0;S.set.hol=S.set.hol||[];for(let d=a;d<=b;d=addD(d,1))if(!have.has(d)){S.set.hol.push({id:uid('h'),d,n:HOL.n.trim().slice(0,60)});n++}
  S.set.hol.sort((x,y)=>x.d<y.d?-1:1);HOL.n='';save();R();toast(n?`Додано ${n} ${pl(n,'вихідний','вихідні','вихідних')}`:'Ці дні вже вихідні',{l:'Скасувати',f:doUndo})}
 function holDel(id){if(!canEdit())return;snap();S.set.hol=(S.set.hol||[]).filter(h=>h.id!==id);save();R()}
-function goffBox(){const G=groups().filter(Boolean);if(!G.length)return'';const T=today(),L=S.set.goff||[],tl=S.types.filter(t=>!t.man&&baseT(t)===t);
- if(!Array.isArray(GNF.g))GNF.g=[];GNF.g=GNF.g.filter(g=>G.includes(g));if(!GNF.a)GNF.a=T;if(!GNF.b)GNF.b=GNF.a;const fd=d=>d?fdl(d)+' '+d.slice(0,4):'';
- const rows=L.slice().sort((x,y)=>(x.a||'').localeCompare(y.a||'')).map(r=>{const t=r.t?TY(r.t):null,old=r.b&&r.b<T;
-  return`<div class="cf"${old?' style="opacity:.55"':''}><span>Група <b>${esc(r.g)}</b> не заступає ${t?`у <b>${esc(t.short)}</b>`:'<b>в усі наряди</b>'} · ${r.a||r.b?`${r.a?'з '+fd(r.a):''}${r.b?' по '+fd(r.b):''}`:'безстроково'}${old?' (минуло)':''}</span><button class="sec sm" onclick="goffDel('${r.id}')" aria-label="Видалити">✕</button></div>`}).join('');
- const act=L.filter(r=>!r.b||r.b>=T).length,nt=act?act+' '+pl(act,'правило','правила','правил'):'';
- if(FOLD.gno)return foldH('gno','Групи, що не заступають',(nt?nt+' · ':'')+'показати');
- return foldH('gno','Групи, що не заступають','сховати')+`
- ${rows||'<div class="hint">Зараз усі групи заступають.</div>'}
- <div class="wd" style="margin-top:8px">${G.map(g=>`<button class="${GNF.g.includes(g)?'on':''}" onclick="goffTg('${ejs(g)}')">${esc(g)}</button>`).join('')}</div>
- <div class="frow"><label>Наряд</label><select onchange="GNF.t=this.value"><option value="">Усі наряди</option>${tl.map(t=>`<option value="${t.id}"${t.id===GNF.t?' selected':''}>${esc(t.name)} (${esc(t.short)})</option>`).join('')}</select></div>
- <div class="row2"><input type="date" value="${GNF.a}" onchange="GNF.a=this.value;if(GNF.b<GNF.a){GNF.b=GNF.a;R()}" aria-label="З якого числа"><input type="date" value="${GNF.b}" min="${GNF.a}" onchange="GNF.b=this.value" aria-label="По яке число"></div>
- <button class="sec sm" style="width:100%;margin-top:10px" onclick="goffAdd()"${GNF.g.length?'':' disabled'}>${GNF.g.length?`＋ ${GNF.g.length>1?'Групи':'Група'} ${GNF.g.map(esc).join(', ')} не ${GNF.g.length>1?'заступають':'заступає'}`:'Оберіть одну або кілька груп'}</button>
- <div class="hint">У цей період люди обраної групи не ставитимуться в цей наряд (ЧК2 і ДК2 — разом із ЧК і ДК). Уже складений графік не змінюється — натисніть «Перескласти графік».</div>`}
 function goffTg(g){GNF.g=GNF.g.includes(g)?GNF.g.filter(x=>x!==g):[...GNF.g,g];R()}
-function goffAdd(){if(!canEdit())return;const{g,t,a,b}=GNF;if(!g.length)return toast('Оберіть групу');if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
- snap();S.set.goff=(S.set.goff||[]).concat(g.map(x=>({id:uid('g'),g:x,t,a,b})));GNF.g=[];save();R();const T=t?TY(t):null;
- toast(`${g.length>1?'Групи':'Група'} ${g.join(', ')} не ${g.length>1?'заступають':'заступає'} ${T?'в '+T.short:'в усі наряди'} з ${fdl(a)} по ${fdl(b)}`,{l:'Скасувати',f:doUndo})}
-function goffDel(id){if(!canEdit())return;snap();S.set.goff=(S.set.goff||[]).filter(r=>r.id!==id);save();R()}
+function goffAdd(){if(!canEdit())return;const{g,t}=GNF,a=MSF.f,b=MSF.t||a;if(!g.length)return toast('Оберіть групу');if(!isDate(a)||!isDate(b))return toast('Оберіть дати: з якого по яке число');if(b<a)return toast('Дата «по» не може бути раніше за «з»');
+ snap();const add=g.map(x=>({id:uid('g'),g:x,t,a,b}));S.set.goff=(S.set.goff||[]).concat(add);GNF.g=[];GNF.t='';save();R();const T=t?TY(t):null;
+ /* хто з цих груп уже стоїть у цей період (поставлених вручну 📌 і наряди «лише вручну» не чіпаємо) */
+ const busy=[];Object.keys(S.days).filter(d=>d>=today()&&d>=a&&d<=b).forEach(d=>{const x=S.days[d];S.types.forEach(Ty=>{const sl=x.s[Ty.id];if(!sl||Ty.man||!isOn(Ty,d,x)||(t&&Ty.id!==t&&baseT(Ty).id!==t))return;
+  sl.ids.forEach((v,j)=>{const p=v&&!sl.pin[j]&&PP(v);if(p&&g.includes(p.g||''))busy.push({d,id:v})})})});
+ const m=`${g.length>1?'Групи':'Група'} ${g.join(', ')} не ${g.length>1?'заступають':'заступає'} ${T?'в '+T.short:'в усі наряди'} ${a===b?fdl(a):'з '+fdl(a)+' по '+fdl(b)}`;
+ if(busy.length)toast(`${m}. ${busy.length} ${pl(busy.length,'наряд','наряди','нарядів')} у цей період треба замінити`,{l:'Замінити',f:()=>swapBusy(busy)});
+ else toast(m,{l:'Скасувати',f:doUndo})}
+/* прибрати людей з нарядів і підібрати інших на ці дні */
+function swapBusy(busy){snap();const ds=[...new Set(busy.map(z=>z.d))];busy.forEach(z=>S.days[z.d]&&removeFrom(S.days[z.d],z.id));refillDays(ds);save();R();const e=ds.reduce((n,d)=>n+(S.days[d]?emptyCount(d,S.days[d]):0),0);toast(e?`Замінено, але ${e} ${pl(e,'місце','місця','місць')} не заповнено`:'Замінено ✓',{l:'Скасувати',f:doUndo})}
+function goffDel(id){if(!canEdit())return;snap();S.set.goff=(S.set.goff||[]).filter(r=>r.id!==id);save();R();toast('Група знову заступає',{l:'Скасувати',f:doUndo})}
+function goffOld(){if(!canEdit())return;snap();const T=today();S.set.goff=(S.set.goff||[]).filter(r=>!r.b||r.b>=T);save();R();toast('Минулі записи груп прибрано',{l:'Скасувати',f:doUndo})}
 function rangeBox(){const L=rangeTypes();if(!L.length)return'';const T=today();if(!RNG.ts)RNG.ts=[];RNG.ts=RNG.ts.filter(id=>L.some(t=>t.id===id));if(!RNG.a)RNG.a=T;if(!RNG.b)RNG.b=RNG.a;
  if(FOLD.rng)return foldH('rng','Наряд на кілька днів','показати');
  return foldH('rng','Наряд на кілька днів','сховати')+`
@@ -998,12 +1001,7 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
    :`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
   +regBox()
   +`</div>`
-  +(()=>{const b=rangeBox();return b?`<div class="card">${b}</div>`:''})()
-  +(()=>{const b=goffBox();return b?`<div class="card">${b}</div>`:''})()
-  +(canEdit()?`<div class="card">${absBox()}</div>`:'')
-  +(canEdit()?`<div class="card">${holBox()}</div>`:'')
-  +(canEdit()?`<div class="card">${gmBox()}</div>`:'')
-  +(canEdit()?`<div class="card"><button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button></div>`:'')
+  +`<div class="card">${gsBox()}</div>`
   +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
  return h+cards.join('')}
 
@@ -1218,7 +1216,7 @@ function setT(id,f,v){const T=TY(id);if(!T)return;
 function permBlock(T){const a=active();let n=a.filter(p=>can(p,T)).length,G=groups(),B=baseT(T);
  if(isCF(T)){const m=a.filter(p=>canPF(p,T)).length;n=n+'</b> як ЧФ і <b>'+m+'</b> як ПЧФ<b>'}
  if(B!==T)return`<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length} — ті самі люди, що й у «${esc(B.name)}» (${esc(B.short)}). Окремо не налаштовується: змінюйте допуски в ${esc(B.short)}.</div>`;
- return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. Окремо для кожного — у картці людини (вкладка «Люди»). Щоб група якийсь час не заступала — «Групи, що не заступають» на вкладці «Графік».</div>`}
+ return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. Окремо для кожного — у картці людини (вкладка «Люди»). Щоб група якийсь час не заступала — вкладка «Графік» → «Налаштування графіка» → «Хто не заступає».</div>`}
 function setPerm(p,tid,on){p.t=p.t.filter(i=>i!==tid);if(on)p.t.push(tid)}
 /* група: якщо всі вже допущені — зняти всім, інакше — допустити всіх */
 /* кнопка групи: вмикає / вимикає всю групу для наряду, не змінюючи допусків окремих людей */
@@ -1310,38 +1308,58 @@ function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
   if(op)h+=G.map(p=>`<div class="pr" style="opacity:.6" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm">${esc(p.name)} <span class="rk">${esc(gName(p.g))}</span></div><span class="chev">›</span></div>`).join('')}
  return h+'</div>'}
 let MS=null;const MSF={f:'',t:'',n:''};
-function msTg(id){MS.has(id)?MS.delete(id):MS.add(id);R()}
+/* список людей прокручується окремо — після позначки лишаємося на тому ж місці */
+function msTg(id){MS.has(id)?MS.delete(id):MS.add(id);const y=($('abl')||{}).scrollTop||0;R();const e=$('abl');if(e)e.scrollTop=y}
 function msApply(){if(!MS||!MS.size)return toast('Позначте людей');const f=MSF.f,t=MSF.t||f;if(!isDate(f))return toast('Вкажіть дату «з»');if(t<f)return toast('Дата «по» не може бути раніше за «з»');
  snap();const ids=[...MS];ids.forEach(id=>{const p=PP(id);if(!p)return;p.off.push({from:f,to:t,note:MSF.n.trim()});p.off.sort((a,b)=>(a.from||a.to)<(b.from||b.to)?-1:1)});
  const busy=[];ids.forEach(id=>futureDaysWith(id,f,t).forEach(d=>busy.push({d,id})));MS=null;save();R();
- if(busy.length)toast(`Відсутність поставлено ${ids.length} ${pl(ids.length,'людині','людям','людям')}. ${busy.length} ${pl(busy.length,'наряд','наряди','нарядів')} у цей період треба замінити`,{l:'Замінити',f:()=>{const ds=[...new Set(busy.map(z=>z.d))];busy.forEach(z=>removeFrom(S.days[z.d],z.id));refillDays(ds);save();R();toast('Замінено',{l:'Скасувати',f:doUndo})}});
+ if(busy.length)toast(`Відсутність поставлено ${ids.length} ${pl(ids.length,'людині','людям','людям')}. ${busy.length} ${pl(busy.length,'наряд','наряди','нарядів')} у цей період треба замінити`,{l:'Замінити',f:()=>swapBusy(busy)});
  else toast(`Відсутність поставлено ${ids.length} ${pl(ids.length,'людині','людям','людям')}`,{l:'Скасувати',f:doUndo})}
 let ABG='',ABQ='';
-function absBox(){if(!FOLD.abs){MS=null;return`<button class="foldh" onclick="foldTg('abs')" aria-expanded="false"><span class="st" style="margin:0">Відсутність для кількох людей</span><span class="mu" style="font-size:13px">показати ▸</span></button>`}
- if(!MS)MS=new Set();if(!MSF.f)MSF.f=today();const G=groups();if(!G.includes(ABG))ABG=G[0]||'';
- const q=ABQ.trim().toLowerCase(),L=(q?active().filter(p=>p.name.toLowerCase().includes(q)):active().filter(p=>p.g===ABG)).sort(byName),T=today();
- const allOn=L.length&&L.every(p=>MS.has(p.id));
- return`<button class="foldh" onclick="foldTg('abs')" aria-expanded="true"><span class="st" style="margin:0">Відсутність для кількох людей</span><span class="mu" style="font-size:13px">сховати ▾</span></button>
- <div class="hint" style="margin:0 0 6px">Позначте людей, вкажіть дати й причину — вони не ставитимуться в наряди в цей період.</div>
- <input type="search" placeholder="🔍 Пошук за прізвищем" value="${esc(ABQ)}" oninput="ABQ=this.value;clearTimeout(ABQ.t);absRe()" id="abq" autocomplete="off" style="width:100%">
- ${q?'':`<div class="chips" style="margin:8px 0 4px">${G.map((g,i)=>`<button class="${g===ABG?'on':''}" onclick="ABG=groups()[${i}];R()">${esc(g)}</button>`).join('')}</div>`}
- <div id="abl">${absList(L,T,allOn)}</div>
- <div class="row2" style="margin-top:8px"><input type="date" value="${MSF.f}" onchange="MSF.f=this.value" aria-label="З якого числа"><input type="date" value="${MSF.t}" onchange="MSF.t=this.value" aria-label="По яке число"></div>
- <input type="text" placeholder="Причина (відпустка, відрядження…)" value="${esc(MSF.n)}" oninput="MSF.n=this.value" style="width:100%;margin-top:6px">
- <button class="pri" style="margin-top:8px" onclick="msApply()"${MS.size?'':' disabled'}>Поставити відсутність${MS.size?' · '+MS.size+' '+pl(MS.size,'людина','людини','людей'):''}</button>
- ${MS.size?`<button class="sec sm" style="width:100%;margin-top:6px" onclick="MS.clear();R()">Зняти всі позначки</button>`:''}`}
+/* ---------- «Хто не заступає»: цілі групи й окремі люди в одному місці ---------- */
+let ABM='g',OFFR=[];const OFX=new Set();
+/* коротко для згорнутого вигляду: скільки груп і людей не заступає сьогодні */
+function offNow(){const T=today(),g=new Set((S.set.goff||[]).filter(r=>(!r.a||r.a<=T)&&(!r.b||r.b>=T)).map(r=>r.g)).size,n=active().filter(p=>offOn(p,T)).length;
+ return[g?g+' '+pl(g,'група','групи','груп'):'',n?n+' '+pl(n,'людина','людини','людей'):''].filter(Boolean).join(', ')}
+/* поточні й майбутні записи: групи, далі люди (однаковий період і причина — одним рядком) */
+function offList(){const T=today(),dt=(a,b)=>a||b?(a&&a===b?fdl(a):`${a?'з '+fdl(a):''}${b?' по '+fdl(b):''}`.trim()):'безстроково',M={};
+ const G=(S.set.goff||[]).filter(r=>!r.b||r.b>=T).sort((x,y)=>(x.a||'').localeCompare(y.a||'')),old=(S.set.goff||[]).filter(r=>r.b&&r.b<T).length;
+ active().forEach(p=>{p.off.filter(o=>o.to>=T).forEach(o=>{const k=[o.from,o.to,o.note].join('|');(M[k]=M[k]||{k,o,ids:[]}).ids.push(p.id)});
+  if(p.hold){const k='hold|'+p.hold.from+'|'+p.hold.note;(M[k]=M[k]||{k,hold:p.hold,ids:[]}).ids.push(p.id)}});
+ OFFR=Object.values(M).sort((x,y)=>(x.hold?1:0)-(y.hold?1:0)||(x.o||x.hold).from.localeCompare((y.o||y.hold).from));
+ let h=G.map(r=>{const t=r.t?TY(r.t):null;return`<div class="cf"><span><b>Група ${esc(r.g)}</b> · ${t?esc(t.short):'усі наряди'}<br><span class="mu">${dt(r.a,r.b)}</span></span><button class="sec sm" onclick="goffDel('${ejs(r.id)}')" aria-label="Прибрати">✕</button></div>`}).join('');
+ h+=OFFR.map((r,i)=>{const n=r.ids.length,op=OFX.has(r.k),nt=(r.o||r.hold).note;
+  return`<div class="cf"><span style="flex:1;min-width:0;cursor:pointer" onclick="offTg(${i})"><b>${n===1?esc(nm(r.ids[0])):n+' '+pl(n,'людина','людини','людей')}</b>${nt?' · '+esc(nt):''} <span class="mu">${op?'▾':'▸'}</span><br><span class="mu">${r.hold?'безстроково з '+fdl(r.hold.from):dt(r.o.from,r.o.to)}</span></span>${r.hold?'':`<button class="sec sm" onclick="offRowDel(${i})" aria-label="Прибрати">✕</button>`}</div>`
+  +(op?`<div class="chips" style="margin:2px 0 8px">${r.ids.map(id=>`<button onclick="openSh({t:'p',id:'${ejs(id)}'})">${esc(nm(id))} ›</button>`).join('')}</div>`:'')}).join('');
+ return(h||'<div class="hint">Зараз усі заступають.</div>')+(old?`<button class="sec sm" style="width:100%;margin-top:4px" onclick="goffOld()">Прибрати минулі записи груп · ${old}</button>`:'')}
+function offTg(i){const r=OFFR[i];if(!r)return;OFX.has(r.k)?OFX.delete(r.k):OFX.add(r.k);R()}
+function offRowDel(i){const r=OFFR[i];if(!canEdit()||!r||!r.o)return;snap();const eq=o=>o.from===r.o.from&&o.to===r.o.to&&o.note===r.o.note;
+ r.ids.forEach(id=>{const p=PP(id);if(p)p.off=p.off.filter(o=>!eq(o))});save();R();toast(`Відсутність прибрано: ${r.ids.length===1?nm(r.ids[0]):r.ids.length+' '+pl(r.ids.length,'людина','людини','людей')}`,{l:'Скасувати',f:doUndo})}
+function absBox(){const op=!!FOLD.abs,off=offNow();
+ const hd=`<button class="foldh" onclick="foldTg('abs')" aria-expanded="${op}"><span class="st" style="margin:0">Хто не заступає</span><span class="mu" style="font-size:13px">${op?'сховати ▾':(off?off+' · ':'')+'показати ▸'}</span></button>`;
+ if(!op)return hd;
+ if(!MS)MS=new Set();if(!isDate(MSF.f))MSF.f=today();if(!isDate(MSF.t))MSF.t=MSF.f;const G=groups(),NG=G.filter(Boolean);if(!NG.length)ABM='p';if(!G.includes(ABG))ABG=G[0]||'';
+ GNF.g=GNF.g.filter(g=>NG.includes(g));
+ let h=hd+(NG.length?`<div class="seg"><button class="${ABM==='g'?'on':''}" onclick="ABM='g';R()">Цілі групи</button><button class="${ABM==='p'?'on':''}" onclick="ABM='p';R()">Окремі люди</button></div>`:'');
+ const dates=`<div class="row2"><label class="dl">з<input type="date" value="${MSF.f}" onchange="MSF.f=this.value;if(MSF.t<MSF.f){MSF.t=MSF.f;R()}"></label><label class="dl">по<input type="date" value="${MSF.t}" onchange="MSF.t=this.value"></label></div>`;
+ if(ABM==='g'){const tl=S.types.filter(t=>!t.man&&baseT(t)===t),n=GNF.g.length;
+  h+=`<div class="chips">${NG.map(g=>`<button class="${GNF.g.includes(g)?'on':''}" aria-pressed="${GNF.g.includes(g)}" onclick="goffTg('${ejs(g)}')">${GNF.g.includes(g)?'✓ ':''}${esc(g)}</button>`).join('')}</div>${dates}
+  <label class="dl" style="margin-top:8px">Наряд<select style="flex:1;min-width:0" onchange="GNF.t=this.value"><option value="">Усі наряди</option>${tl.map(t=>`<option value="${esc(t.id)}"${t.id===GNF.t?' selected':''}>${esc(t.name)} (${esc(t.short)})</option>`).join('')}</select></label>
+  <button class="pri" style="margin-top:10px" onclick="goffAdd()"${n?'':' disabled'}>${n?`${n>1?'Групи':'Група'} ${GNF.g.map(esc).join(', ')} не ${n>1?'заступають':'заступає'}`:'Оберіть одну або кілька груп'}</button>`}
+ else{const q=ABQ.trim().toLowerCase(),L=(q?active().filter(p=>p.name.toLowerCase().includes(q)):active().filter(p=>p.g===ABG)).sort(byName);
+  h+=`<input type="search" placeholder="🔍 Пошук за прізвищем" value="${esc(ABQ)}" oninput="ABQ=this.value;absRe()" id="abq" autocomplete="off" style="width:100%">
+  <div class="chips" id="abc" style="margin:8px 0 4px"${q?' hidden':''}>${G.map((g,i)=>`<button class="${g===ABG?'on':''}" onclick="ABG=groups()[${i}];R()">${esc(g||'Без групи')}</button>`).join('')}</div>
+  <div id="abl">${absList(L,today(),L.length&&L.every(p=>MS.has(p.id)))}</div>${dates}
+  <input type="text" placeholder="Причина (відпустка, відрядження…)" value="${esc(MSF.n)}" oninput="MSF.n=this.value" style="width:100%;margin-top:8px">
+  <button class="pri" style="margin-top:8px" onclick="msApply()"${MS.size?'':' disabled'}>${MS.size?`Не заступають · ${MS.size} ${pl(MS.size,'людина','людини','людей')}`:'Позначте людей'}</button>
+  ${MS.size?`<button class="sec sm" style="width:100%;margin-top:6px" onclick="MS.clear();R()">Зняти всі позначки</button>`:''}`}
+ return h+`<div class="tdl" style="margin-top:14px">Не заступають зараз і далі</div>${offList()}`}
 function absList(L,T,allOn){return (L.length>1?`<button class="sec sm" style="width:100%;margin:4px 0" onclick="absAll(${allOn?0:1})">${allOn?'Зняти позначки з усіх у списку':'Позначити всіх у списку'}</button>`:'')+
  (L.length?L.map(p=>{const o=offOn(p,T);return`<div class="abr${MS.has(p.id)?' on':''}" onclick="msTg('${p.id}')"><span class="msc">${MS.has(p.id)?'☑':'☐'}</span><span><b>${esc(p.name)}</b> <span class="mu" style="font-size:12px">${esc(p.g||'')}${o?' · <span class="dng">зараз недоступний</span>':''}</span></span></div>`}).join(''):'<div class="hint">Нікого не знайдено.</div>')}
-function absRe(){const e=$('abl');if(!e)return R();const q=ABQ.trim().toLowerCase(),L=(q?active().filter(p=>p.name.toLowerCase().includes(q)):active().filter(p=>p.g===ABG)).sort(byName);e.innerHTML=absList(L,today(),L.length&&L.every(p=>MS.has(p.id)))}
+function absRe(){const e=$('abl');if(!e)return R();const c=$('abc');if(c)c.hidden=!!ABQ.trim();const q=ABQ.trim().toLowerCase(),L=(q?active().filter(p=>p.name.toLowerCase().includes(q)):active().filter(p=>p.g===ABG)).sort(byName);e.innerHTML=absList(L,today(),L.length&&L.every(p=>MS.has(p.id)))}
 function absAll(on){const q=ABQ.trim().toLowerCase(),L=q?active().filter(p=>p.name.toLowerCase().includes(q)):active().filter(p=>p.g===ABG);L.forEach(p=>on?MS.add(p.id):MS.delete(p.id));R()}
-function msBar(){if(!MS)return `<button class="sec wide" style="margin:8px 0 0" onclick="MS=new Set();MSF.f=MSF.f||today();R()">☑ Відсутність для кількох людей</button>`;
- return `<div class="msbar"><b>Позначено: ${MS.size}</b><span class="mu" style="font-size:13px"> — натискайте на людей у списку</span>
- <div class="row2" style="margin-top:6px"><input type="date" value="${MSF.f}" onchange="MSF.f=this.value" aria-label="З якого числа"><input type="date" value="${MSF.t}" onchange="MSF.t=this.value" aria-label="По яке число"></div>
- <input type="text" placeholder="Причина (відпустка, відрядження…)" value="${esc(MSF.n)}" oninput="MSF.n=this.value" style="width:100%;margin-top:6px">
- <div class="row2" style="margin-top:6px"><button class="sec" onclick="MS=null;R()">Скасувати</button><button class="pri" onclick="msApply()"${MS.size?'':' disabled'}>Поставити відсутність</button></div></div>`}
 function pRow(p,T,t,cm,sg){const cur=offOn(p,T),nx=!cur&&p.off.filter(o=>o.from>T).sort((a,b)=>a.from<b.from?-1:1)[0],a=t[p.id],ts=tShort(p);
    const lastD=a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'';
-   if(MS)return `<div class="pr${MS.has(p.id)?' msel':''}" onclick="msTg('${p.id}')"><span class="msc">${MS.has(p.id)?'☑':'☐'}</span><div class="nm"><b>${esc(p.name)}</b><span class="rk">${RS[p.r]}</span>${sg?`<span class="rk">${esc(p.g||'')}</span>`:''}<div class="cnt">${cur?'<span class="dng">зараз недоступний</span>':ts?esc(ts):''}</div></div></div>`;
    return `<div class="pr${cur?' na':''}" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm"><b>${esc(p.name)}</b><span class="rk">${RS[p.r]}</span>${sg?`<span class="rk">${esc(p.gone?'вибув':p.g||'без гр.')}</span>`:''}${cm[p.id]?' <span title="Є конфлікт інтересів">⚔</span>':''}<div class="cnt">${ts?esc(ts):'<span class="dng">не допущений до нарядів</span>'} · <b>${a.mo}</b> цього міс. · ${a.tot} всього${lastD?' · ост. '+lastD:''}${cur?' · <span class="dng"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg> '+esc(offTx(cur))+'</span>':nx?' · з '+fd(nx.from)+' недоступний':''}</div></div><span class="chev">›</span></div>`}
 /* пошук: оновлює лише результати, щоб поле не втрачало фокус */
 let PQ='';
