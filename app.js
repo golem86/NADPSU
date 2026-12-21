@@ -268,16 +268,16 @@ function supTh(){const m={};(SUP||[]).forEach(x=>{const h=m[x.u]||(m[x.u]={u:x.u
 function supN(){if(MODE!=='cloud'||!SUP)return 0;if(ROLE==='ed')return supTh().filter(h=>h.w.length).length;
  const s=+localStorage.getItem(LS_SUP)||0;return SUP.filter(x=>x.ed&&x.t>s).length}
 const supDt=t=>{const d=new Date(t);return fd(ymd(d))+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
-const supMs=(L,ed)=>`<div class="sup">${L.map(x=>`<div class="${x.ed===ed?'me':''}"><small>${x.ed?(ed?'Відповідь':'Технічна підтримка'):(ed?'Звернення':'Ви')} · ${supDt(x.t)}</small>${esc(x.tx)}</div>`).join('')}</div>`;
+const supMs=(L,ed)=>`<div class="sup">${L.map(x=>`<div class="${x.ed===ed?'me':''}"><small>${esc(x.ed?(ed?'Відповідь':'Технічна підтримка')+(x.n?' · '+x.n:''):ed?'Звернення':meNm()?meNm()+' (ви)':'Ви')} · ${supDt(x.t)}</small>${esc(x.tx)}</div>`).join('')}</div>`;
 const supErr='<div class="hint">Технічна підтримка зараз недоступна. Перевірте інтернет і оновіть сторінку.</div>';
 function supSec(){if(!SUP)return supErr;
  if(ROLE!=='ed'){const m=Math.max(0,...SUP.filter(x=>x.ed).map(x=>x.t));if(m>(+localStorage.getItem(LS_SUP)||0)){localStorage.setItem(LS_SUP,m);setTimeout(accBadge,0)}
-  return`${SUP.length?supMs(SUP,false):''}
+  return`${SUP.length?supMs(SUP,false):''}<div class="hint" style="margin-bottom:8px">Ви пишете не анонімно, а від свого імені${meNm()?` — <b>${esc(meNm())}</b>`:''}, і редактори це бачать.</div>
   <textarea id="sup_t" rows="3" maxlength="${SUPMAX}" placeholder="Опишіть проблему" oninput="SUPT=this.value;$('sup_b').disabled=!SUPT.trim()">${esc(SUPT)}</textarea>
   <button class="pri" id="sup_b" style="margin-top:8px" onclick="supSend()"${SUPT.trim()?'':' disabled'}>Надіслати</button>`}
  const T=supTh();if(!T.length)return'<div class="hint">Звернень ще немає. Глядачі пишуть сюди зі своїх налаштувань.</div>';
  return T.map(h=>{const p=ACC.find(x=>x.email===h.u)||{},op=SUPO===h.u,l=h.L[h.L.length-1],u=ejs(h.u),nm0=[p.name,p.pat].filter(Boolean).join(' ')||h.u;
-  return`<div class="supc"><button class="foldh" onclick="supOpen('${u}')" aria-expanded="${op}"><span style="min-width:0"><b>${esc(nm0)}</b>${h.w.length?' <b class="bdg">нове</b>':''}<br><span class="mu">${[p.rank,p.grp&&'група '+p.grp,nm0!==h.u&&h.u].filter(Boolean).map(esc).join(' · ')}</span>${op?'':`<span class="supl">${l.ed?'Ви: ':''}${esc(l.tx)}</span>`}</span><span class="mu" style="font-size:13px;white-space:nowrap">${supDt(l.t)} ${op?'▾':'▸'}</span></button>
+  return`<div class="supc"><button class="foldh" onclick="supOpen('${u}')" aria-expanded="${op}"><span style="min-width:0"><b>${esc(nm0)}</b>${h.w.length?' <b class="bdg">нове</b>':''}<br><span class="mu">${[p.rank,p.grp&&'група '+p.grp,nm0!==h.u&&h.u].filter(Boolean).map(esc).join(' · ')}</span>${op?'':`<span class="supl">${l.ed?esc(l.n||'Відповідь')+': ':''}${esc(l.tx)}</span>`}</span><span class="mu" style="font-size:13px;white-space:nowrap">${supDt(l.t)} ${op?'▾':'▸'}</span></button>
   ${op?`<div>${supMs(h.L,true)}<textarea rows="3" maxlength="${SUPMAX}" placeholder="Ваша відповідь" oninput="SUPR['${u}']=this.value;$('sup_b').disabled=!this.value.trim()">${esc(SUPR[h.u]||'')}</textarea>
   <button class="pri" id="sup_b" style="margin-top:8px" onclick="supReply('${u}')"${(SUPR[h.u]||'').trim()?'':' disabled'}>Відповісти</button>${h.w.length?`<button class="sec sm" style="width:100%;margin-top:6px" onclick="supClose('${u}')">Закрити без відповіді</button>`:`<button class="${CF==='sup:'+h.u?'out':'sec'} sm" style="width:100%;margin-top:6px" onclick="supDel('${u}')">${CF==='sup:'+h.u?'Точно видалити? Чат зникне і в користувача':'Видалити чат'}</button>`}</div>`:''}</div>`}).join('')}
 function supOpen(u){SUPO=SUPO===u?'':u;R()}
@@ -286,7 +286,7 @@ const supBlur=()=>{const e=document.activeElement;if(e&&e.blur)e.blur()};
 function supSend(){const tx=SUPT.trim().slice(0,SUPMAX);if(!tx||ROLE!=='vw')return;SUPT='';supBlur();
  window.CLOUD.supSend(tx).then(()=>toast('Надіслано ✓')).catch(e=>{if(!SUPT)SUPT=tx;supFail(e);R()});R()}
 function supReply(u){if(!canEdit())return;const tx=(SUPR[u]||'').trim().slice(0,SUPMAX);if(!tx)return;delete SUPR[u];supBlur();
- window.CLOUD.supReply(u,tx).then(()=>toast('Відповідь надіслано ✓')).catch(e=>{if(!SUPR[u])SUPR[u]=tx;supFail(e);R()});R()}
+ window.CLOUD.supReply(u,tx,[],isOwn()?'':(meNm()||'Редактор').slice(0,100)).then(()=>toast('Відповідь надіслано ✓')).catch(e=>{if(!SUPR[u])SUPR[u]=tx;supFail(e);R()});R()}
 function supClose(u){if(!canEdit())return;const h=supTh().find(x=>x.u===u);if(!h||!h.w.length)return;window.CLOUD.supReply(u,'',h.w).then(()=>toast('Звернення закрито')).catch(supFail)}
 /* видалити можна лише вирішене: без звернень, що чекають відповіді */
 function supDel(u){if(!canEdit())return;const h=supTh().find(x=>x.u===u);if(!h)return;if(h.w.length)return toast('Спершу дайте відповідь або закрийте звернення');if(!ask('sup:'+u))return;R();
@@ -297,7 +297,9 @@ let MELOCK=false;
 window.onCloudMe=(pid,rec)=>{ME=String(pid||'');MELOCK=!!ME;MYR=rec||null;R()};
 /* профіль: хто увійшов. Ім'я — із заявки (глядач) або зі списку редакторів; далі — людина зі списку, далі — ім'я акаунта Google */
 let MYR=null,PFN='',PFO=false,PFB=false;
-function meHtml(){const C=window.CLOUD||{},em=String((C.email&&C.email())||'').toLowerCase(),r=(ROLE==='ed'?EDI.find(i=>i.email===em):MYR)||{},p=PP(r.pid||ME),n=accNm(r)||(p&&p.name)||'',g=n||(C.gname&&C.gname())||'';
+function meRec(){const C=window.CLOUD||{},em=String((C.email&&C.email())||'').toLowerCase(),r=(ROLE==='ed'?EDI.find(i=>i.email===em):MYR)||{},p=PP(r.pid||ME),n=accNm(r)||(p&&p.name)||'';return{r,n,g:n||(C.gname&&C.gname())||''}}
+const meNm=()=>meRec().g;
+function meHtml(){const{r,n,g}=meRec();
  const own=ROLE==='ed'&&isOwn(),form=own&&(PFO||!n),sub=[r.rank,r.grp&&'група '+r.grp].filter(Boolean).map(esc).join(' · ');
  return`${g?`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span style="min-width:0"><b style="font-size:19px">${esc(g)}</b>${sub?`<br><span class="mu">${sub}</span>`:''}</span>${own&&n&&!PFO?`<button class="sec sm" onclick="PFO=true;PFN='${ejs([r.name,r.pat].filter(Boolean).join(' '))}';R()">Змінити</button>`:''}</div>`:''}${form?`<label class="fld" style="display:block"><span>Прізвище, ім’я та по батькові</span><input id="pf_n" style="width:100%" maxlength="140" autocomplete="name" value="${esc(PFN)}" oninput="PFN=this.value" onkeydown="if(event.key==='Enter')pfSave()"></label><div class="row" style="display:flex;gap:8px;margin:8px 0 12px"><button class="pri" style="flex:1" onclick="pfSave()"${PFB?' disabled':''}>Зберегти</button>${PFO?`<button class="sec" onclick="PFO=false;PFN='';R()">Скасувати</button>`:''}</div>`:''}`}
 async function pfSave(){if(PFB||!canEdit()||!isOwn())return;const F=fioSplit(PFN);

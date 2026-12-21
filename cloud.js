@@ -34,11 +34,11 @@ if (cfg) {
     const pubRef = doc(db, 'pub', 'main');
     const pubMonthsRef = collection(db, 'pub', 'main', 'months');
     const accessRef = collection(db, 'access');
-    /* технічна підтримка: support/{id} = {u: пошта глядача, ed: відповідь редактора?, tx, t, ok?: закрито} */
+    /* технічна підтримка: support/{id} = {u: пошта глядача, ed: відповідь редактора?, tx, t, n?: хто відповів (якщо не власник), ok?: закрито} */
     const supRef = collection(db, 'support');
     const supWatch = (q) => onSnapshot(q, (s) => {
       const L = [];
-      s.forEach((d) => { const v = d.data({ serverTimestamps: 'estimate' }); L.push({ id: d.id, u: v.u, ed: !!v.ed, tx: v.tx, ok: !!v.ok, t: v.t && v.t.toMillis ? v.t.toMillis() : Date.now() }); });
+      s.forEach((d) => { const v = d.data({ serverTimestamps: 'estimate' }); L.push({ id: d.id, u: v.u, ed: !!v.ed, tx: v.tx, n: v.n || '', ok: !!v.ok, t: v.t && v.t.toMillis ? v.t.toMillis() : Date.now() }); });
       if (window.onCloudSupport) window.onCloudSupport(L);
     }, (e) => { console.error(e); if (window.onCloudSupport) window.onCloudSupport(null); });
     let unsub = [];
@@ -95,11 +95,11 @@ if (cfg) {
         b.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['editors|' + o.what] });
         return b.commit();
       },
-      /* звернення глядача / відповідь редактора (хто саме відповів — лише в журналі змін, глядач пошти редактора не бачить) */
+      /* звернення глядача / відповідь редактора (n — прізвище та ініціали редактора, у власника порожнє; пошти редактора глядач не бачить) */
       supSend(tx) { return setDoc(doc(supRef), { u: (auth.currentUser.email || '').toLowerCase(), ed: false, tx, t: serverTimestamp() }); },
-      supReply(u, tx, close) {
+      supReply(u, tx, close, n) {
         const by = (auth.currentUser && auth.currentUser.email) || '', b = writeBatch(db);
-        if (tx) b.set(doc(supRef), { u, ed: true, tx, t: serverTimestamp() });
+        if (tx) b.set(doc(supRef), Object.assign({ u, ed: true, tx, t: serverTimestamp() }, n ? { n } : {}));
         (close || []).forEach((id) => b.update(doc(supRef, id), { ok: true }));
         b.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['support|' + u + (tx ? '' : '|закрито')] });
         return b.commit();

@@ -73,8 +73,9 @@ service cloud.firestore {
 
     // Технічна підтримка: глядач пише від свого імені й читає лише власну переписку;
     // редактор читає все, відповідає (ed == true) і позначає звернення закритим (ok) і видаляє вирішену переписку. Змінити текст не може ніхто.
+    // n — прізвище та ініціали редактора, що відповів; без нього відповідати може лише власник.
     function supText() {
-      return request.resource.data.keys().hasOnly(['u', 'ed', 'tx', 't'])
+      return request.resource.data.keys().hasOnly(['u', 'ed', 'tx', 't', 'n'])
         && request.resource.data.u is string && request.resource.data.u.size() <= 200
         && request.resource.data.tx is string
         && request.resource.data.tx.size() >= 1 && request.resource.data.tx.size() <= 1000
@@ -84,8 +85,12 @@ service cloud.firestore {
       allow read: if isEditor() || (isViewer() && resource.data.u == request.auth.token.email);
       allow create: if isViewer() && supText()
                     && request.resource.data.u == request.auth.token.email
-                    && request.resource.data.ed == false;
-      allow create: if isEditor() && supText() && request.resource.data.ed == true;
+                    && request.resource.data.ed == false
+                    && !('n' in request.resource.data);
+      allow create: if isEditor() && supText() && request.resource.data.ed == true
+                    && (('n' in request.resource.data)
+                        ? (request.resource.data.n is string && request.resource.data.n.size() >= 1 && request.resource.data.n.size() <= 100)
+                        : isOwner());
       allow update: if isEditor()
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok'])
                     && request.resource.data.ok == true;
