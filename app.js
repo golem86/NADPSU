@@ -858,7 +858,7 @@ function wDone(k){if(WK!==k||!wOk()){toast('Напишіть слово ПІДТ
 function ask(k){if(CF===k){CF='';return true}CF=k;R();return false}
 function T_(t){tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday()}
 let skipPop=false;
-function openSh(o){const was=!!SH;WK=WW='';if(o&&o.t==='set'&&!(SH&&SH.t==='set'))SETT=o.tab||(ACC.some(x=>x.status==='pending')?'acc':SETT);if(o&&o.t==='types'&&!(SH&&SH.t==='types'))TOPEN.clear();SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
+function openSh(o){const was=!!SH;WK=WW='';if(o&&o.t==='set'&&!(SH&&SH.t==='set'))SETT=o.tab||(ACC.some(x=>x.status==='pending')?'acc':'');if(o&&o.t==='types'&&!(SH&&SH.t==='types'))TOPEN.clear();SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
 function closeSh(){if(!SH)return;SH=null;CF='';if(history.state&&history.state.sh){skipPop=true;history.back()}R()}
 addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}if(SH){SH=null;CF='';R()}});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSh()});
@@ -1387,7 +1387,7 @@ function pSearch(){const r=$('pres'),g=$('pgr');if(!r||!g)return R();r.innerHTML
 /* розгорнуті групи — лише до перезавантаження сторінки: при вході всі згорнуті */
 const OPEN=new Set(),GONE='\u0000вибули';let PG='';
 function tgG(g){OPEN.has(g)?OPEN.delete(g):OPEN.add(g);R()}
-function addForm(){return `<div><div class="st">Додати людей</div>
+function addForm(){return `<div>
  <textarea id="nm" placeholder="Прізвище та ініціали — кожна людина з нового рядка (напр., Бондар К.А.).&#10;Можна вставити список з іншого місця." oninput="ADD.tx=this.value;$('addb').textContent=addLbl()">${esc(ADD.tx)}</textarea>
  <div class="seg">${SEX.map(k=>`<button class="${ADD.k===k?'on':''}" onclick="ADD.k='${k}';R()">${K1[k]}</button>`).join('')}</div>
  <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(ADD.g)}" placeholder="напр., 431" oninput="ADD.g=this.value"></label>${gList()}
@@ -1578,22 +1578,23 @@ function Ss(inner){const t=stats(MONTH),m=+MONTH.slice(5),max=S.set.max,ed=canEd
 
 /* ---------- налаштування ---------- */
 /* закладки налаштувань редактора; глядач бачить лише тему й обліковий запис */
-let SETT='ppl';
-function setTb(k){SETT=k;CF='';R();const e=$('sb');if(e)e.scrollTop=0}
-function sheetSet(){const ed=canEdit(),np=ACC.filter(x=>x.status==='pending').length;
- const TB=[['ppl','👥','Люди'],['rul','📐','Правила'],...(MODE==='cloud'?[['acc','🔑','Доступ']]:[]),['bk','🗓','Копії'],['me','👤','Профіль']];
- if(!TB.some(t=>t[0]===SETT))SETT='ppl';const k=ed?SETT:'me';
- let h=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`
- +(ed?`<div class="settb" role="tablist">${TB.map(([id,ic,t])=>`<button role="tab" aria-selected="${id===k}" class="${id===k?'on':''}" onclick="setTb('${id}')"><i>${ic}</i>${t}${id==='acc'&&np?`<b>${np}</b>`:''}</button>`).join('')}</div>`:'');
+/* налаштування — список розділів, розгорнуто щонайбільше один; SETT — який саме ('' — усі згорнуті) */
+let SETT='';
+function setTb(k){SETT=SETT===k?'':k;CF='';WK=WW='';R();const e=$('sb'),b=$('set_'+k);if(!e||!b||!SETT)return;
+ /* розділ вище міг згорнутися — повертаємо заголовок натиснутого в поле зору */
+ const y=b.getBoundingClientRect().top-e.getBoundingClientRect().top;if(y<0||y>e.clientHeight*.6)e.scrollTop+=y-12}
+function sheetSet(){const ed=canEdit(),np=ACC.filter(x=>x.status==='pending').length,hd=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`;
+ if(!ed)return hd+setSec('me');
+ const TB=[['ppl','Додати людей'],['rul','Правила складання'],...(MODE==='cloud'?[['acc','Доступ']]:[]),['bk','Резервні копії'],['me','Профіль']];
+ return hd+`<div class="gs sets">${TB.map(([id,t])=>{const op=id===SETT;return`<div id="set_${id}"><button class="foldh" onclick="setTb('${id}')" aria-expanded="${op}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${id==='acc'&&np?`<b class="bdg">${np} ${pl(np,'заявка','заявки','заявок')}</b> `:''}${op?'сховати ▾':'показати ▸'}</span></button>${op?`<div>${setSec(id)}</div>`:''}</div>`}).join('')}</div>`}
+function setSec(k){let h='';
  if(k==='ppl')return h+addForm();
- if(k==='rul')return h+`<div class="st">Правила складання</div>
- <label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
+ if(k==='rul')return h+`<label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
  <div class="hint">Понад ліміт автоматично ставить лише тоді, коли інших вільних людей для наряду не лишилось.</div>`+confBox();
  if(k==='acc')return h+`<div class="st">Що бачать глядачі</div>
  <label class="fld"><span>Графік наперед</span><select onchange="setVd(this.value)" style="width:auto">${[0,1,2,3,4,5,6,7,10,14,21,30].map(n=>`<option value="${n}"${(S.set.vd||0)===n?' selected':''}>${n?n+' '+pl(n,'день','дні','днів'):'усі дні'}</option>`).join('')}</select></label>
  <div class="hint">${S.set.vd?`Зараз глядачі бачать дні до <b>${fdl(visTo())}</b> включно (рахуючи від сьогодні). Минулі дні видно завжди.`:'Глядачі бачать увесь складений графік.'} Редактор завжди бачить усе.</div>`+accSec();
- if(k==='bk')return h+`<div class="st">Резервна копія</div>
- <div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього тижня.</div>
+ if(k==='bk')return h+`<div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього тижня.</div>
  <button class="sec wide" onclick="DL=null;BKD=BKW='';openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за тиждень (00:00 кожного дня)</button>`;
  h+=`<div class="st">Тема</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
  if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())?'<b>'+esc(window.CLOUD.email().replace(/@naryad\.local$/,' (спільний код)'))+'</b> · ':''}${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="sec wide" onclick="logout()">Вийти</button>`;
