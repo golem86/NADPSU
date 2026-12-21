@@ -316,6 +316,52 @@ body:has(#app.stpg){max-width:1240px}
 @media(max-width:359px){table.sst th,table.sst td{padding-left:3px;padding-right:3px}table.sst th{font-size:10px;letter-spacing:0}table.sst th:first-child,table.sst td:first-child{padding-left:8px}table.sst td:first-child{hyphens:manual}}
 /* телефон набік: малюнок нижчий, щоб лишалося місце для графіка */
 @media(max-height:480px){:root[data-skin] #hero{height:96px}:root[data-skin="ny"] #hero{height:120px}:root[data-skin="nadpsu"] .nd img{height:80px;width:auto}}
+
+/* інтерактивність, версія 232 */
+button,select,input,textarea,.chips button,.foldh{transition:background-color .2s,border-color .2s,color .2s,box-shadow .25s,transform .2s cubic-bezier(.3,1.6,.5,1)}
+button:active:not(:disabled){transform:scale(.96)}
+.ib:active:not(:disabled){transform:scale(.86)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 4px var(--acs)}
+button:focus-visible,.chips button:focus-visible,.foldh:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.pri{position:relative;overflow:hidden}
+.pri::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.28) 50%,transparent 70%);transform:translateX(-110%);pointer-events:none}
+.pri:active:not(:disabled){box-shadow:0 0 0 5px var(--acs)}
+.day{transition:transform .25s cubic-bezier(.3,1.5,.5,1),box-shadow .25s,border-color .2s}
+.day:active{transform:scale(.985)}
+.tabs button{position:relative}
+.tabs button svg,.tabs button span{position:relative}
+.tabs button svg{transition:transform .35s cubic-bezier(.3,1.7,.5,1)}
+.tabs button.on svg{transform:translateY(-1px) scale(1.1)}
+.tabs button::before{content:"";position:absolute;top:3px;left:50%;width:56px;height:30px;margin-left:-28px;border-radius:15px;background:var(--acs);transform:scale(.3,.6);opacity:0;transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .2s}
+.tabs button.on::before{transform:none;opacity:1}
+.skc{position:relative;transition:transform .25s cubic-bezier(.3,1.5,.5,1),box-shadow .25s,border-color .2s}
+.skp{overflow:hidden}
+.skp svg{transition:transform .6s cubic-bezier(.2,.8,.2,1);transform-origin:50% 100%}
+.skc.on::after{content:"✓";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--ac);color:var(--on);font:800 13px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card),0 2px 6px rgba(0,0,0,.25);animation:ckp .35s cubic-bezier(.3,1.7,.5,1)}
+@keyframes ckp{from{transform:scale(0) rotate(-90deg)}}
+#hero{pointer-events:auto;-webkit-tap-highlight-color:transparent}
+#hero svg{transition:transform 1.4s cubic-bezier(.2,.8,.2,1),filter 1s;transform-origin:50% 100%}
+#hero:active svg{transform:translateX(-50%) scale(1.05);filter:saturate(1.2) brightness(1.05)}
+@media(prefers-reduced-motion:no-preference){
+.day.td{animation:tdp 3s ease-in-out infinite}
+@keyframes tdp{0%,100%{box-shadow:0 0 0 2px var(--ac)}50%{box-shadow:0 0 0 2px var(--ac),0 0 0 8px var(--acs)}}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+.day:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.12)}
+.skc:hover{transform:translateY(-4px);box-shadow:0 12px 26px rgba(0,0,0,.16)}
+.skc:hover .skp svg{transform:scale(1.1)}
+.pri:hover:not(:disabled)::after{transform:translateX(110%);transition:transform .7s ease}
+.pri:hover:not(:disabled){box-shadow:0 6px 18px var(--acs);transform:translateY(-1px)}
+.sec:hover:not(:disabled){border-color:var(--ac)}
+#hero:hover svg{transform:translateX(-50%) scale(1.05);filter:saturate(1.2) brightness(1.05)}
+}
+@media(hover:hover){
+.ib:hover:not(:disabled){background:rgba(128,128,128,.18)}
+.tabs button:hover{color:var(--ac)}
+.chips button:hover{border-color:var(--ac)}
+.seg button:not(.on):hover{background:rgba(128,128,128,.12)}
+}
+@media(prefers-reduced-motion:reduce){#hero svg,.skp svg,.skc,.day,.tabs button svg{transition:none}.skc.on::after{animation:none}}
 </style>
 </head>
 <body spellcheck="false">
@@ -332,8 +378,8 @@ body:has(#app.stpg){max-width:1240px}
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=231"></script>
-<script src="app.js?v=231"></script>
-<script type="module" src="cloud.js?v=231"></script>
+<script src="config.js?v=232"></script>
+<script src="app.js?v=232"></script>
+<script type="module" src="cloud.js?v=232"></script>
 </body>
 </html>
