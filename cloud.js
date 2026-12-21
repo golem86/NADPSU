@@ -37,7 +37,7 @@ if (cfg) {
     let unsub = [];
 
     window.CLOUD = {
-      /* Вхід через Google: адреси зі списку EDITORS — редактор, будь-яка інша адреса Google — перегляд */
+      /* Вхід через Google: адреси зі списку EDITORS — редактор, будь-яка інша адреса Google подає заявку на перегляд */
       async loginGoogle() {
         const p = new GoogleAuthProvider();
         p.setCustomParameters({ prompt: 'select_account' });
