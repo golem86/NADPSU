@@ -542,22 +542,20 @@ function vsCreate(){if(!canEdit()||S.types.some(isVS))return;snap();
  save();R();toast('Вартову службу додано',{l:'Скасувати',f:doUndo})}
 function delVS(){if(S.types.some(t=>isVS(t)&&t.fix)||!ask('dtvs'))return;snap();S.types.filter(isVS).map(t=>t.id).forEach(delT0);save();R();toast('Вартову службу видалено',{l:'Скасувати',f:doUndo})}
 /* скласти / перескласти графік: одна кнопка, період — у двох датах над нею.
-   Типово — усі дні відкритого місяця, що лишилися; швидкі кнопки «Місяць» і «Тиждень» */
+   Типово — усі дні відкритого місяця, що лишилися */
 let REG={M:'',a:'',b:''};
 const regDays=(a,b)=>{const T=today(),L=[];if(isDate(a)&&isDate(b)&&dnum(b)-dnum(a)<=366)for(let d=a;d<=b;d=addD(d,1))if(d>T||(d===T&&!(S.days[d]&&allIds(S.days[d]).length)))L.push(d);return L};
-function regP(k){const L=genDays(MONTH);if(!L.length)return null;const a=L[0],e=L[L.length-1],w=addD(a,6);return{a,b:k==='w'?w:e}}
-function regInit(){const P=regP('m');if(REG.M!==MONTH||!isDate(REG.a)||!isDate(REG.b)||(P&&REG.b<P.a&&REG.b<=today()))REG=P?{M:MONTH,...P}:{M:MONTH,a:'',b:''}}
+function regP(){const L=genDays(MONTH);return L.length?{a:L[0],b:L[L.length-1]}:null}
+function regInit(){const P=regP();if(REG.M!==MONTH||!isDate(REG.a)||!isDate(REG.b)||(P&&REG.b<P.a&&REG.b<=today()))REG=P?{M:MONTH,...P}:{M:MONTH,a:'',b:''}}
 function regLbl(){const L=regDays(REG.a,REG.b);if(!L.length)return'';const a=L[0],b=L[L.length-1],re=L.some(d=>S.days[d]&&allIds(S.days[d]).length);
  return(re?'Перескласти':'Скласти')+' графік · '+(a===b?fdl(a):a.slice(0,7)===b.slice(0,7)?+a.slice(8)+'–'+fdl(b):fdl(a)+' – '+fdl(b))}
 function regBox(){regInit();const l=regLbl();
- return`<div class="regr"><div class="row2" style="flex:1;margin:0"><label class="dl">з<input type="date" id="rga" value="${REG.a}" min="${today()}" onchange="regSet('a')"></label><label class="dl">по<input type="date" id="rgb2" value="${REG.b}" min="${today()}" onchange="regSet('b')"></label></div><div class="chips" id="rgq">${regQ()}</div></div>
+ return`<div class="row2" style="margin:0 0 10px"><label class="dl">з<input type="date" id="rga" value="${REG.a}" min="${today()}" onchange="regSet('a')"></label><label class="dl">по<input type="date" id="rgb2" value="${REG.b}" min="${today()}" onchange="regSet('b')"></label></div>
  <button class="pri" id="rgo" onclick="genRange()"${l?'':' disabled'}>${l||'Оберіть дати від сьогодні'}</button>
  <div class="hint">Те, що ви поставили вручну (📌), не зміниться. Минулі дні й сьогоднішній наряд не чіпає.</div>`}
-const regQ=()=>[['m','До кінця місяця'],['w','7 днів']].map(([k,t])=>{const p=regP(k),on=p&&p.a===REG.a&&p.b===REG.b;return`<button class="${on?'on':''}" onclick="regQk('${k}')">${t}</button>`}).join('');
-function regQk(k){const p=regP(k);if(p)REG={M:MONTH,...p};R()}
 /* дати змінюються без перемальовування полів — можна спокійно вводити з клавіатури */
 function regSet(w){const A=$('rga'),B=$('rgb2');if(isDate(A.value)&&isDate(B.value)&&B.value<A.value){if(w==='a')B.value=A.value;else A.value=B.value}
- REG.a=A.value;REG.b=B.value;const l=regLbl(),g=$('rgo');g.disabled=!l;g.textContent=l||'Оберіть дати від сьогодні';$('rgq').innerHTML=regQ()}
+ REG.a=A.value;REG.b=B.value;const l=regLbl(),g=$('rgo');g.disabled=!l;g.textContent=l||'Оберіть дати від сьогодні'}
 function genRange(){if(!canEdit())return;const a=REG.a,b=REG.b;if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');
  if(dnum(b)-dnum(a)>366)return toast('Не більше року за раз');if(!active().length||!S.types.length)return toast('Немає людей або видів нарядів');
  const days=regDays(a,b);if(!days.length)return toast('У цьому періоді немає днів для складання');
