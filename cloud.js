@@ -61,13 +61,13 @@ if (cfg) {
       email() { return (auth.currentUser && auth.currentUser.email) || ''; },
       /* ім'я в акаунті Google — запасний варіант для профілю */
       gname() { return (auth.currentUser && auth.currentUser.displayName) || ''; },
-      /* власник вписує своє ім'я: змінюється лише його запис в info, список редакторів не чіпаємо */
-      saveMyName(name, pat) {
+      /* власник вписує своє ім'я (або іншого власника — who): змінюється лише його запис в info, список редакторів не чіпаємо */
+      saveMyName(name, pat, who) {
         const by = (auth.currentUser.email || '').toLowerCase();
         return runTransaction(db, async (tr) => {
           const s = await tr.get(adminRef), D = s.exists() ? s.data() : {};
-          const old = (D.info || []).find((i) => i.email === by) || {};
-          tr.set(adminRef, { list: D.list || [], info: [...(D.info || []).filter((i) => i.email !== by), Object.assign({}, old, { email: by, name, pat })], by, t: Date.now() });
+          const em = who || by, old = (D.info || []).find((i) => i.email === em) || {};
+          tr.set(adminRef, { list: D.list || [], info: [...(D.info || []).filter((i) => i.email !== em), Object.assign({}, old, { email: em, name, pat })], by, t: Date.now() });
           tr.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['editors|ім’я в профілі'] });
         });
       },

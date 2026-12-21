@@ -1,4 +1,4 @@
-const CACHE = 'naryad-v10';
+const CACHE = 'naryad-v11';
 const PRECACHE = ['./', './index.html', './config.js', './cloud.js', './manifest.webmanifest', './icon.svg'];
 const SDK_HOST = 'www.gstatic.com';
 
@@ -16,6 +16,20 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.claim())
   );
 });
+
+// Лишаємо в кеші тільки поточну версію файла (app.js?v=N), старі прибираємо
+function prune(cache, url) {
+  return cache.keys().then((keys) => Promise.all(keys.filter((k) => {
+    const u = new URL(k.url);
+    return u.origin === url.origin && u.pathname === url.pathname && u.search !== url.search;
+  }).map((k) => cache.delete(k))));
+}
+
+// Без мережі віддаємо іншу версію app.js — позначаємо її, щоб сторінка оновилася, щойно з'явиться інтернет
+function mark(res, url) {
+  if (!url.pathname.endsWith('/app.js')) return res;
+  return res.text().then((t) => new Response('window.__stale=1;' + t, { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } }));
+}
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -47,12 +61,13 @@ self.addEventListener('fetch', (event) => {
       .then((res) => {
         if (res && res.ok && res.type === 'basic') {
           const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+          caches.open(CACHE).then((cache) => cache.put(req, copy).then(() => url.searchParams.has('v') && prune(cache, url))).catch(() => {});
         }
         return res;
       })
       .catch(() =>
-        caches.match(req, { ignoreSearch: true }).then((cached) => {
+        /* спершу точно та сама версія; інша — лише якщо точної немає */
+        caches.match(req).then((exact) => exact || caches.match(req, { ignoreSearch: true }).then((c) => c && mark(c, url))).then((cached) => {
           if (cached) return cached;
           if (req.mode === 'navigate') return caches.match('./index.html');
           return Response.error();

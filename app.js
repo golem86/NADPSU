@@ -400,7 +400,7 @@ function accSec(){
   h+=`<div class="hint">Ці люди бачать графік (лише перегляд).</div>`+(A.length?srch+grouped(A,x=>`<div class="cf accr" data-n="${dn(x)}"><span>${who(x,pn(x)?'<br><span class="mu">'+pn(x)+'</span>':'')}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${btn('sec',`accSet('${ejs(x.email)}','denied')`,'Відкликати')}</span></div>`,(k)=>`<div class="hint" style="margin-top:8px"><b>${gt(k)}</b></div>`):`<div class="hint">Поки нікому не надано доступ.</div>`)}
  else{
   h+=`<div class="hint">Редактор може змінювати графік і давати доступ глядачам. Додавати й прибирати редакторів можуть лише власники.</div>`;
-  h+=owners.map(m=>`<div class="cf"><span><b>${esc(m)}</b><br><span class="mu">власник — прибрати не можна</span></span></div>`).join('');
+  h+=owners.map((m,i)=>{const r=EDI.find(z=>z.email===m),n=r&&r.name?accNm(r):'';return`<div class="cf"><span><b>${esc(n||m)}</b><br><span class="mu">${n?esc(m)+' · ':''}власник — прибрати не можна</span></span></div>${!n&&isOwn()?`<div class="row2" style="align-items:center;margin:-2px 0 8px"><input type="text" id="own_${i}" maxlength="60" placeholder="Прізвище І. П." aria-label="Прізвище та ініціали власника"><button class="sec" onclick="ownNm(${i})">Зберегти</button></div>`:''}`}).join('');
   h+=EDL.filter(m=>!owners.includes(m)).map(m=>{const r=EDI.find(i=>i.email===m);return `<div class="cf"><span><b>${esc(r&&r.name?accNm(r):m)}</b><br><span class="mu">${r&&r.name?esc(m)+' · ':''}редактор</span></span>${isOwn()?`<span>${btn('sec',`edDel('${ejs(m)}')`,CF==='ed:'+m?'Точно прибрати?':'Прибрати')}</span>`:''}</div>`}).join('');
   if(isOwn())h+=`<div class="st" style="margin-top:12px">Дати доступ редактора</div><div class="hint">Вкажіть пошту акаунта Google. Щоб підтвердити, напишіть слово <b>ПІДТВЕРДИТИ</b> великими літерами.</div>
   <input type="email" id="ed_e" placeholder="Пошта (Gmail)" value="${esc(EDE)}" oninput="EDE=this.value;edIn()" autocomplete="off" autocapitalize="none" style="margin:4px 0">
@@ -411,6 +411,10 @@ function accSec(){
 const isOwn=()=>{const C=window.CLOUD;return!!(C&&C.owners&&C.email&&C.owners.includes(String(C.email()||'').toLowerCase()))};
 const edOk=()=>EDW==='ПІДТВЕРДИТИ'&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(EDE.trim());
 function edIn(){const b=$('ed_b');if(b)b.disabled=!edOk()}
+/* прізвище та ініціали власника зберігаються в базі, а не в коді: код сайту відкритий для всіх */
+async function ownNm(i){if(!isOwn())return;const m=(window.CLOUD.owners||[])[i],t=(($('own_'+i)||{}).value||'').replace(/\./g,'. ').trim().split(/\s+/).filter(Boolean),c=s=>String(s||'').replace(/\./g,'');
+ if(!m||t.length<2||!c(t[1]))return toast('Впишіть прізвище та ініціали, напр.: Шевченко Т. Г.');
+ try{await window.CLOUD.saveMyName(t[0]+' '+c(t[1]),c(t[2]),m);toast('Збережено ✓')}catch(e){console.error(e);toast('Не вдалося зберегти: '+(e.code||e.message))}}
 async function edAdd(){if(!canEdit())return;if(!isOwn())return toast('Додавати редакторів може лише власник');if(EDW!=='ПІДТВЕРДИТИ')return toast('Напишіть слово ПІДТВЕРДИТИ великими літерами');
  const m=EDE.trim().toLowerCase();if(!edOk())return toast('Вкажіть правильну пошту');
  const owners=(window.CLOUD&&window.CLOUD.owners)||[];if(owners.includes(m)||EDL.includes(m))return toast('Ця пошта вже має доступ редактора');
@@ -465,6 +469,14 @@ const dutyLbl=z=>{const T=z[0].startsWith('t:')&&TY(z[0].slice(2));return!T||(T.
 const allIds=x=>allSlots(x).map(s=>s[2]).filter(Boolean);
 const cntIds=x=>allSlots(x).filter(s=>s[3]&&s[2]).map(s=>s[2]);
 function emptyCount(d,x){let n=0;activeTypes(d,x).forEach(T=>{if(T.man)return;const sl=x.s[T.id];n+=sl?sl.ids.filter(v=>!v).length:T.slots});x.ex.forEach(e=>n+=e.ids.filter(v=>!v).length);return n}
+/* чи є хоч одна вільна цього дня людина для наряду (не відсутня, група заступає, ще не в наряді) */
+function anyFor(d,T,x,pf){const u=new Set(x?allIds(x):[]);return active().some(p=>!u.has(p.id)&&(pf?canPF(p,T):can(p,T))&&av(p,d)&&!gNo(p,T,d))}
+/* порожні місця, які було ким заповнити. Якщо заступити нікому (відпустка тощо) — це не зауваження */
+function emptyReal(d,x){if(!emptyCount(d,x))return 0;let n=0;activeTypes(d,x).forEach(T=>{if(T.man)return;const sl=x.s[T.id],I=sl?sl.ids:Array(T.slots).fill('');
+  if(isCF(T)){I.forEach((v,j)=>{if(!v&&anyFor(d,T,x,j>0))n++});return}
+  const e=I.filter(v=>!v).length;if(e&&anyFor(d,T,x))n+=e});
+ const e=x.ex.reduce((s,z)=>s+z.ids.filter(v=>!v).length,0);if(e){const u=new Set(allIds(x));if(active().some(p=>!u.has(p.id)&&av(p,d)))n+=e}
+ return n}
 function tidy(d){const x=S.days[d];if(!x)return;
  for(const tid in x.s){const sl=x.s[tid];if(!sl.ids.some(Boolean)&&typeof sl.on!=='boolean'&&!sl.comp)delete x.s[tid]}
  if(!Object.keys(x.s).length&&!x.ex.length&&!x.ok)delete S.days[d]}
@@ -695,14 +707,14 @@ function gsBox(){const op=!!FOLD.gs;
 const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-expanded="${!FOLD[k]}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${note||''} ${FOLD[k]?'▸':'▾'}</span></button>`;
 /* додаткові вихідні (свята): у ці дні наряди розподіляються як у суботу/неділю */
 let HOL={a:'',b:'',n:''};
-function holBox(){const T=today(),L=(S.set.hol||[]).filter(h=>h.d>=addD(T,-31));if(!HOL.a||HOL.a<T)HOL.a=T;if(!HOL.b||HOL.b<HOL.a)HOL.b=HOL.a;
+function holBox(){const T=today(),L=(S.set.hol||[]).filter(h=>h.d>=T);if(!HOL.a||HOL.a<T)HOL.a=T;if(!HOL.b||HOL.b<HOL.a)HOL.b=HOL.a;
  if(!FOLD.hol)return`<button class="foldh" onclick="foldTg('hol')" aria-expanded="false"><span class="st" style="margin:0">Додати вихідний</span><span class="mu" style="font-size:13px">показати ▸</span></button>`;
  return`<button class="foldh" onclick="foldTg('hol')" aria-expanded="true"><span class="st" style="margin:0">Додати вихідний</span><span class="mu" style="font-size:13px">сховати ▾</span></button>
  ${L.length?L.map(h=>`<div class="cf"><span><b>${fdl(h.d)}</b> ${WD[dow(h.d)]}${h.n?' · '+esc(h.n):''}</span><button class="sec sm" onclick="holDel('${h.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Додаткових вихідних немає.</div>'}
  <div class="row2" style="margin-top:8px"><input type="date" value="${HOL.a}" onchange="HOL.a=this.value;if(HOL.b<HOL.a){HOL.b=HOL.a;R()}" aria-label="З якого числа"><input type="date" value="${HOL.b}" min="${HOL.a}" onchange="HOL.b=this.value" aria-label="По яке число"></div>
  <input type="text" style="width:100%;margin-top:8px" placeholder="Назва (напр., Різдво) — необов’язково" value="${esc(HOL.n)}" oninput="HOL.n=this.value">
  <button class="pri" style="margin-top:8px" onclick="holAdd()">Додати вихідний</button>
- <div class="hint">У ці дні наряди розподіляються як у суботу й неділю: вихідні чергуються між людьми рівномірно. Дні позначено в графіку та статистиці.</div>`}
+ <div class="hint">У ці дні наряди розподіляються як у суботу й неділю: вихідні чергуються між людьми рівномірно. Дні позначено в графіку та статистиці. Коли вихідний мине, він зникне з цього списку, але в графіку й статистиці лишиться.</div>`}
 function holAdd(){if(!canEdit())return;const a=HOL.a,b=HOL.b;if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати');if(dnum(b)-dnum(a)>60)return toast('Не більше 60 днів за раз');
  snap();const have=new Set((S.set.hol||[]).map(h=>h.d));let n=0;S.set.hol=S.set.hol||[];for(let d=a;d<=b;d=addD(d,1))if(!have.has(d)){S.set.hol.push({id:uid('h'),d,n:HOL.n.trim().slice(0,60)});n++}
  S.set.hol.sort((x,y)=>x.d<y.d?-1:1);HOL.n='';save();R();toast(n?`Додано ${n} ${pl(n,'вихідний','вихідні','вихідних')}`:'Ці дні вже вихідні',{l:'Скасувати',f:doUndo})}
@@ -746,11 +758,17 @@ function index(){const days={},mc={},ord={};
 /* x.ok — зауваження, які редактор дозволив лише для цього дня. Зберігаємо не текст, а його код: у тексті бувають причини відсутності.
    Зміниться людина чи причина — код інший, і зауваження з'явиться знову */
 const okK=t=>{let h=5381;for(const c of String(t).replace(/\d+(?=-й наряд за місяць)/,''))h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)};
+const offTx1=(p,o)=>`${p.name} — недоступний${o.note?' ('+o.note+')':''}`;
 const confTx=c=>`${nm(c.a)} і ${nm(c.b)} — конфлікт інтересів${c.note?' ('+c.note+')':''}`;
 const okd=(x,t)=>!!(x&&Array.isArray(x.ok)&&x.ok.includes(okK(t)));
 const issues=(d,x,ix)=>issues0(d,x,ix).filter(t=>!okd(x,t));
 function dayOk(d,k,on){if(!canEdit())return;snap();const x=mk(d),L=(x.ok||[]).filter(z=>z!==k);if(on)L.push(k);if(L.length)x.ok=L;else delete x.ok;tidy(d);save();R();
  toast(on?'Дозволено лише '+fdl(d):'Зауваження повернуто',{l:'Скасувати',f:doUndo})}
+/* дозволити всі зауваження дня разом (список угорі графіка); ks — коди саме тих, що були на екрані */
+function dayOkAll(d,ks){if(!canEdit())return;snap();const x=mk(d);x.ok=[...new Set([...(x.ok||[]),...ks.split(',')])];save();R();toast('Дозволено лише '+fdl(d),{l:'Скасувати',f:doUndo})}
+let WALL=false;
+function warnDays(L){if(!L.length)return'';const N=4,V=WALL?L:L.slice(0,N);
+ return`<div class="warnbox"><b>Зауваження по днях</b>${V.map(([d,I])=>`<div class="wnd"><button class="wndd" onclick="openDay('${d}')">${fdl(d)}, ${WD[dow(d)]} ›</button><ul>${I.map(s=>`<li>${esc(s)}</li>`).join('')}</ul><button class="sec sm okb" onclick="dayOkAll('${d}','${I.map(okK).join(',')}')">Дозволити для цього дня</button></div>`).join('')}${L.length>N?`<button class="sec sm" style="width:100%;margin-top:8px" onclick="WALL=!WALL;R()">${WALL?'Згорнути':`Показати ще ${L.length-N} ${pl(L.length-N,'день','дні','днів')}`}</button>`:''}</div>`}
 function issues0(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set(),IM=new Set(Array.isArray(x.imp)?x.imp:[]);
  const all=allIds(x);if(all.length&&all.every(i=>IM.has(i)))return out;
  allSlots(x).forEach(([key,j,i,cnt,lab])=>{if(!i)return;const p=PP(i);if(!p)return;
@@ -759,7 +777,7 @@ function issues0(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set(),IM=new Se
   seen[i]=lab;ids.add(i);
   /* без допуску, але поставлений вручну (📌, «Інші курсанти») — це свідомий вибір, зауваження не показуємо */
   if(key.startsWith('t:')){const T=TY(key.slice(2)),pf=T&&isCF(T)&&j>0;if(T&&!pinAt(x,key,j)&&!(pf?canPF(p,T):can(p,T)))out.push(`${p.name} — не допущений до «${pf?pfS(T):T.short}»`)}
-  const o=offOn(p,d);if(o)out.push(`${p.name} — недоступний${o.note?' ('+o.note+')':''}`);
+  const o=offOn(p,d);if(o)out.push(offTx1(p,o));
   const st=ix.days[i];if(st&&(st.has(dn-1)||st.has(dn+1)))out.push(`${p.name} — наряд день у день`);
   const n=ix.ord[i+'|'+d];if(n>S.set.max)out.push(`${p.name} — ${n}-й наряд за місяць (ліміт ${S.set.max})`);
   if(p.gone)out.push(`${p.name} — вибув зі списку`)});
@@ -774,7 +792,7 @@ function issues0(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set(),IM=new Se
 
 /* порожні місця — зауваження лише для днів, що вже минули (після першого дня з даними).
    Сьогодні й попереду це звичайний стан: графік ще складається */
-function pastEmpty(d,x,raw){if(d>=today())return 0;const F=Object.keys(S.days).sort()[0],n=F&&d>=F?emptyCount(d,x||ND()):0;return n&&!(!raw&&okd(x,emptyTx(n)))?n:0}
+function pastEmpty(d,x,raw){if(d>=today())return 0;const F=Object.keys(S.days).sort()[0],n=F&&d>=F?emptyReal(d,x||ND()):0;return n&&!(!raw&&okd(x,emptyTx(n)))?n:0}
 const emptyTx=n=>`${n} ${pl(n,'місце не заповнено','місця не заповнено','місць не заповнено')}`;
 
 /* ---------- виправлення зауважень дня ----------
@@ -1027,10 +1045,10 @@ function setupWarn(){const w=[],a=active();
  const n=dim(MONTH),mx=S.set.max;let need=0;
  S.types.forEach(T=>{const P=a.filter(p=>can(p,T));
   if(P.length<T.slots&&!((isPV(T)||isCG(T))&&!T.wd.length))w.push(`«${T.name}»: потрібно ${T.slots} ${pl(T.slots,'людина','людини','людей')}, а допущено до нього ${P.length}. Позначте, хто може заступати, — у «Види нарядів» або в картці людини.`);
-  if(T.cnt){let k=0;for(let i=1;i<=n;i++)if(T.wd.includes(dow(MONTH+'-'+pad(i))))k++;need+=k*T.slots}});
+  if(T.cnt){let k=0;for(let i=1;i<=n;i++)if(T.wd.includes(dow(MONTH+'-'+pad(i)))&&anyFor(MONTH+'-'+pad(i),T))k++;need+=k*T.slots}});
  const capAll=a.length*mx;
  if(need>capAll)w.push(`Людей замало: на місяць потрібно ${need} місць у нарядах, а ${a.length} × ${mx} = ${capAll}. Частина місць лишиться порожньою — збільште ліміт у ⚙ або додайте людей.`);
- S.types.forEach(T=>{if(!T.cnt)return;const P=a.filter(p=>can(p,T));let k=0;for(let i=1;i<=n;i++)if(T.wd.includes(dow(MONTH+'-'+pad(i))))k++;
+ S.types.forEach(T=>{if(!T.cnt)return;const P=a.filter(p=>can(p,T));let k=0;for(let i=1;i<=n;i++)if(T.wd.includes(dow(MONTH+'-'+pad(i)))&&anyFor(MONTH+'-'+pad(i),T))k++;
   if(P.length&&P.length*mx<k*T.slots&&need<=capAll)w.push(`«${T.name}»: на місяць потрібно ${k*T.slots}, а ${P.length} × ${mx} = ${P.length*mx} — частина місць лишиться порожньою.`)});
  return w}
 function meCard(){const p=ME&&PP(ME);
@@ -1064,18 +1082,18 @@ function todayBox(){const T=today(),N=addD(T,1),ix=index();
  return `<div class="card tdb">${one(T,'Сьогодні')}${one(N,'Завтра')}</div>`}
 let PASTO=false;
 /* хто стоїть у наряді, коли недоступний (відпустка, хвороба тощо) — з сьогодні */
-function naList(){const T=today(),L=[];Object.keys(S.days).filter(d=>d>=T).sort().forEach(d=>{const x=S.days[d];new Set(allIds(x)).forEach(i=>{const p=PP(i);if(p&&offOn(p,d))L.push({d,i})})});return L}
+function naList(){const T=today(),L=[];Object.keys(S.days).filter(d=>d>=T).sort().forEach(d=>{const x=S.days[d];new Set(allIds(x)).forEach(i=>{const p=PP(i);const o=p&&offOn(p,d);if(o&&!okd(x,offTx1(p,o)))L.push({d,i,k:okK(offTx1(p,o))})})});return L}
 function naFix(){const L=naList();if(!L.length)return;snap();const ds=[...new Set(L.map(z=>z.d))];L.forEach(z=>removeFrom(S.days[z.d],z.i));refillDays(ds);save();R();toast(`Замінено: ${L.length}`,{l:'Скасувати',f:doUndo})}
 function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
  let h=monthNav()+meCard();
- if(ed){const NA=naList();if(NA.length)h+=`<div class="warnbox nab"><b>⛔ ${NA.length} ${pl(NA.length,'людина стоїть','людини стоять','людей стоять')} у наряді, коли ${NA.length>1?'недоступні':'недоступна'}</b><div style="margin:4px 0 8px">${NA.slice(0,6).map(z=>`${esc(nm(z.i))} — ${fdl(z.d)}`).join('<br>')}${NA.length>6?'<br>…':''}</div><button class="pri" onclick="naFix()">Замінити ${NA.length>1?'всіх':''} автоматично</button></div>`}
+ if(ed){const NA=naList();if(NA.length)h+=`<div class="warnbox nab"><b>⛔ ${NA.length} ${pl(NA.length,'людина стоїть','людини стоять','людей стоять')} у наряді, коли ${NA.length>1?'недоступні':'недоступна'}</b><div style="margin:4px 0 8px">${NA.slice(0,6).map(z=>`<div>${esc(nm(z.i))} — ${fdl(z.d)} <button class="sec sm okb" onclick="dayOk('${z.d}','${z.k}',1)">Дозволити для цього дня</button></div>`).join('')}${NA.length>6?'…':''}</div><button class="pri" onclick="naFix()">Замінити ${NA.length>1?'всіх':''} автоматично</button></div>`}
  if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="openSh({t:'set',tab:'ppl'})" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
  const gd=genDays(M),gen0=gd.some(d=>S.days[d]&&allIds(S.days[d]).length)||monthDaysFrom(M).some(d=>S.days[d]&&allIds(S.days[d]).length);
- let full=0,prob=0,emp=0,empU=0,unf=0,unfA='',unfB='',hid=0,np=0;const cards=[];const fold=M===curMonth()&&!PASTO;
+ let full=0,prob=0,emp=0,hid=0,np=0;const WL=[];const cards=[];const fold=M===curMonth()&&!PASTO;
  for(let k=1;k<=n;k++){const d=M+'-'+pad(k),x=S.days[d],iss=x?issues(d,x,ix):[];
   const e=emptyCount(d,x||ND()),pe=ed?pastEmpty(d,x):0;if(!e&&activeTypes(d,x||ND()).length)full++;
-  if(pe){iss.push(emptyTx(pe));empU+=pe;unf++;if(!unfA)unfA=d;unfB=d}else if(d>=T&&gen0&&x&&allIds(x).length)emp+=e;
-  if(iss.length)prob++;
+  if(pe){iss.push(emptyTx(pe))}else if(d>=T&&gen0&&x&&allIds(x).length)emp+=emptyReal(d,x);
+  if(iss.length){prob++;WL.push([d,iss])}
   if(!vis(d)){hid++;continue}
   if(fold&&d<T){np++;continue}
   if(MINE&&!ed&&ME&&!(x&&allIds(x).includes(ME)))continue;
@@ -1088,7 +1106,7 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   h+=`<div class="card"><div class="sumr"><div><div class="big">${full}<small> / ${n}</small></div><div class="hint" style="margin:2px 0 0">днів повністю заповнено</div></div>${prob?`<div class="pill w">⚠ ${prob} ${pl(prob,'день','дні','днів')} із зауваженнями</div>`:full?'<div class="pill o">✓ без зауважень</div>':''}</div>`
   +(sw.length?`<div class="warnbox">${sw.map(esc).join('<br>')}</div>`:'')
   +(()=>{const F=fixable(M);return F.length?`<button class="sec wide" onclick="fixBtn('${F.join(',')}')">🔧 Прибрати зауваження · ${F.length} ${pl(F.length,'день','дні','днів')} з сьогодні</button>`:''})()
-  +(unf?`<div class="warnbox">${unf===1?'Минулий день':unf+' '+pl(unf,'минулий день','минулі дні','минулих днів')} (${unfA===unfB?fdl(unfA):fdl(unfA)+' – '+fdl(unfB)}): ${emptyTx(empU)}. Натисніть на день, щоб внести наряд.</div>`:'')
+  +warnDays(WL)
   +(emp?`<div class="hint">Попереду ще ${emp} ${pl(emp,'вільне місце','вільні місця','вільних місць')} (позначено «—»).</div>`:'')
   +(canGen?regBox():`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
   +`</div>`
@@ -1313,7 +1331,7 @@ function setT(id,f,v){const T=TY(id);if(!T)return;
 function permBlock(T){const a=active();let n=a.filter(p=>can(p,T)).length,G=groups(),B=baseT(T);
  if(isCF(T)){const m=a.filter(p=>canPF(p,T)).length;n=n+'</b> як '+esc(cfS(T))+' і <b>'+m+'</b> як '+pfS(T)+'<b>'}
  if(B!==T)return`<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length} — ті самі люди, що й у «${esc(B.name)}» (${esc(B.short)}). Окремо не налаштовується: змінюйте допуски в ${esc(B.short)}.</div>`;
- return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. ${pmKeys(T).length?'Допуск можна змінити тут або':'Окремо для кожного —'} у картці людини (вкладка «Люди»). Щоб група якийсь час не заступала — вкладка «Графік» → «Налаштування графіка» → «Хто не заступає».</div>${pmKeys(T).map(([k,s])=>`<div class="pmr"><b>${esc(s)}</b><button class="sec sm" onclick="pmOpen('${ejs(k)}','${ejs(s)}',true)">🔍 Додати людину</button><button class="sec sm" onclick="pmOpen('${ejs(k)}','${ejs(s)}',false)">Допущені (${pmHas(T,k).length})</button></div>`).join('')}`}
+ return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. ${pmKeys(T).length?'Допуск можна змінити тут або':'Окремо для кожного —'} у картці людини (вкладка «Люди»). Щоб група якийсь час не заступала — вкладка «Графік» → «Налаштування графіка» → «Хто не заступає».</div>${pmKeys(T).map(([k,s],i,A)=>`<div class="pmr">${A.length>1?`<b>${esc(s)}</b>`:''}<button class="sec sm" onclick="pmOpen('${ejs(k)}','${ejs(s)}',true)">🔍 Додати людину</button><button class="sec sm" onclick="pmOpen('${ejs(k)}','${ejs(s)}',false)">Допущені (${pmHas(T,k).length})</button></div>`).join('')}`}
 /* допуски прямо в налаштуваннях наряду: для ЧК, ЧФ + ПЧФ, ЧГ + ПЧГ, ПЧЧ. k — ключ допуску в p.t (помічник — «id~p») */
 const pmKeys=T=>isCF(T)?[[T.id,cfS(T)],[T.id+'~p',pfS(T)]]:isCH(T)||isPV(T)?[[T.id,T.short]]:[];
 const pmOk=(T,p)=>!T.sex||p.k===T.sex;
@@ -1799,7 +1817,7 @@ R();scrollToday();
 const APPV=(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1];
 async function chkUpd(auto){if(!APPV||!navigator.onLine)return;
  try{const t=await fetch('./?u='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'');const v=(t.match(/app\.js\?v=(\d+)/)||[])[1];
-  if(!v||v===APPV)return;
+  if(!v||(v===APPV&&!window.__stale))return;
   const ae=document.activeElement,busy=SH||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
   if(auto&&!busy&&sessionStorage.getItem('updTo')!==v){sessionStorage.setItem('updTo',v);location.reload();return}
   toast('Вийшла нова версія сайту',{l:'Оновити',f:()=>location.reload()})}catch(e){}}
