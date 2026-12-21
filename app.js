@@ -949,7 +949,7 @@ function R(){
  const ready=CST==='ready',ed=ROLE==='ed';
  if(tab==='s'){tab='t';STM='sum'}if((ready&&!ed&&!['g','t'].includes(tab))||!['g','p','t'].includes(tab))tab='g';
  const rc=$('role');navU();
- rc.textContent=MODE==='cloud'&&ready?(navigator.onLine?(ed?'редактор':'перегляд'):'офлайн'):'';
+ rc.textContent=MODE==='cloud'&&ready&&!navigator.onLine?'офлайн':'';
  rc.className='rolec'+(navigator.onLine?'':' off');
  document.querySelector('.tabs').hidden=!ready;
  $('t_p').hidden=!ed;$('t_t').hidden=false;
