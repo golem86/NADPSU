@@ -368,7 +368,7 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 :root[data-theme][data-skin="arena"]{background:radial-gradient(ellipse at 50% -15%,rgba(255,18,61,.32),transparent 60%),radial-gradient(ellipse at 50% 110%,rgba(255,68,0,.18),transparent 50%),repeating-linear-gradient(45deg,rgba(255,255,255,.022) 0 1px,transparent 1px 18px),repeating-linear-gradient(-45deg,rgba(255,255,255,.022) 0 1px,transparent 1px 18px),#020204;background-attachment:fixed}
 #arfx{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:-1}
 #arsp{position:fixed;left:0;top:0;width:440px;height:440px;border-radius:50%;background:radial-gradient(circle,rgba(255,18,61,.22),transparent 72%);pointer-events:none;z-index:-1;opacity:0;transition:opacity .4s;will-change:transform}
-:root[data-skin="arena"] #hero{background:transparent;box-shadow:inset 0 -2px 0 #ff123d}
+:root[data-skin="arena"] #hero{background:transparent;box-shadow:none}
 .skp[data-skin="arena"]{background:linear-gradient(90deg,#020204 18%,rgba(2,2,4,.55) 55%,transparent 85%),url(arena-r.webp) 100% 30%/cover no-repeat,#020204}
 .emb{animation:emb 4s linear infinite}
 @keyframes emb{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-150px);opacity:0}}
@@ -379,7 +379,7 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 .arwr{right:-5vw;width:56vw;max-width:960px;-webkit-mask-image:radial-gradient(ellipse at 72% 55%,#000 42%,transparent 76%);mask-image:radial-gradient(ellipse at 72% 55%,#000 42%,transparent 76%);background-image:url(arena-spartan.webp)}
 @media(max-width:1100px){.arw{opacity:.25;width:340px}}
 @keyframes laser{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
-:root[data-skin="arena"] .top{box-shadow:0 1px 0 #1f1f2a,0 2px 0 rgba(255,18,61,.35)}
+:root[data-skin="arena"] .top{box-shadow:0 0 0 100vmax var(--top),0 1px 0 100vmax #1f1f2a,0 2px 0 100vmax rgba(255,18,61,.35);clip-path:inset(0 -100vmax -3px)}
 :root[data-skin="arena"] .top .ttl{font-family:Oswald,'Bahnschrift SemiBold Condensed',Bahnschrift,'Arial Narrow',Impact,sans-serif;text-transform:uppercase;letter-spacing:.14em;text-shadow:0 2px 14px rgba(255,18,61,.6)}
 :root[data-skin="arena"] .top .ttl::before{content:"";display:inline-block;width:8px;height:20px;margin-right:12px;vertical-align:-3px;background:#ff123d;transform:skewX(-20deg);box-shadow:-5px 0 0 rgba(255,18,61,.4),0 0 14px rgba(255,18,61,.6)}
 :root[data-skin="arena"] .mnav b,:root[data-skin="arena"] .skh,:root[data-skin="arena"] .foldh{font-family:Oswald,'Bahnschrift SemiBold Condensed',Bahnschrift,'Arial Narrow',Impact,sans-serif;text-transform:uppercase;letter-spacing:.08em}
@@ -416,8 +416,8 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=237"></script>
-<script src="app.js?v=237"></script>
-<script type="module" src="cloud.js?v=237"></script>
+<script src="config.js?v=238"></script>
+<script src="app.js?v=238"></script>
+<script type="module" src="cloud.js?v=238"></script>
 </body>
 </html>
