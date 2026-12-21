@@ -279,7 +279,7 @@ function supSec(){if(!SUP)return supErr;
  return T.map(h=>{const p=ACC.find(x=>x.email===h.u)||{},op=SUPO===h.u,l=h.L[h.L.length-1],u=ejs(h.u),nm0=[p.name,p.pat].filter(Boolean).join(' ')||h.u;
   return`<div class="supc"><button class="foldh" onclick="supOpen('${u}')" aria-expanded="${op}"><span style="min-width:0"><b>${esc(nm0)}</b>${h.w.length?' <b class="bdg">нове</b>':''}<br><span class="mu">${[p.rank,p.grp&&'група '+p.grp,nm0!==h.u&&h.u].filter(Boolean).map(esc).join(' · ')}</span>${op?'':`<span class="supl">${l.ed?'Ви: ':''}${esc(l.tx)}</span>`}</span><span class="mu" style="font-size:13px;white-space:nowrap">${supDt(l.t)} ${op?'▾':'▸'}</span></button>
   ${op?`<div>${supMs(h.L,true)}<textarea rows="3" maxlength="${SUPMAX}" placeholder="Ваша відповідь" oninput="SUPR['${u}']=this.value;$('sup_b').disabled=!this.value.trim()">${esc(SUPR[h.u]||'')}</textarea>
-  <button class="pri" id="sup_b" style="margin-top:8px" onclick="supReply('${u}')"${(SUPR[h.u]||'').trim()?'':' disabled'}>Відповісти</button>${h.w.length?`<button class="sec sm" style="width:100%;margin-top:6px" onclick="supClose('${u}')">Закрити без відповіді</button>`:''}</div>`:''}</div>`}).join('')}
+  <button class="pri" id="sup_b" style="margin-top:8px" onclick="supReply('${u}')"${(SUPR[h.u]||'').trim()?'':' disabled'}>Відповісти</button>${h.w.length?`<button class="sec sm" style="width:100%;margin-top:6px" onclick="supClose('${u}')">Закрити без відповіді</button>`:`<button class="${CF==='sup:'+h.u?'out':'sec'} sm" style="width:100%;margin-top:6px" onclick="supDel('${u}')">${CF==='sup:'+h.u?'Точно видалити? Чат зникне і в користувача':'Видалити чат'}</button>`}</div>`:''}</div>`}).join('')}
 function supOpen(u){SUPO=SUPO===u?'':u;R()}
 const supFail=e=>{console.error(e);toast('Не вдалося надіслати: '+(e&&e.code==='permission-denied'?'немає доступу':(e&&(e.code||e.message))||'помилка'))};
 const supBlur=()=>{const e=document.activeElement;if(e&&e.blur)e.blur()};
@@ -288,6 +288,9 @@ function supSend(){const tx=SUPT.trim().slice(0,SUPMAX);if(!tx||ROLE!=='vw')retu
 function supReply(u){if(!canEdit())return;const tx=(SUPR[u]||'').trim().slice(0,SUPMAX);if(!tx)return;delete SUPR[u];supBlur();
  window.CLOUD.supReply(u,tx).then(()=>toast('Відповідь надіслано ✓')).catch(e=>{if(!SUPR[u])SUPR[u]=tx;supFail(e);R()});R()}
 function supClose(u){if(!canEdit())return;const h=supTh().find(x=>x.u===u);if(!h||!h.w.length)return;window.CLOUD.supReply(u,'',h.w).then(()=>toast('Звернення закрито')).catch(supFail)}
+/* видалити можна лише вирішене: без звернень, що чекають відповіді */
+function supDel(u){if(!canEdit())return;const h=supTh().find(x=>x.u===u);if(!h)return;if(h.w.length)return toast('Спершу дайте відповідь або закрийте звернення');if(!ask('sup:'+u))return;R();
+ window.CLOUD.supDel(u,h.L[h.L.length-1].t).then(()=>{if(SUPO===u)SUPO='';delete SUPR[u];toast('Чат видалено');R()}).catch(e=>{console.error(e);toast('Не вдалося видалити: '+(e&&(e.code||e.message)||'помилка'))})}
 /* заявки на перегляд */
 let MELOCK=false;
 /* хто я: для глядача береться з його заявки (пошта прив’язана до людини зі списку) */
@@ -970,7 +973,7 @@ function monthNav(){const[y,m]=MONTH.split('-').map(Number);
 /* ---------- вхід / завантаження ---------- */
 function Boot(){
  if(CST==='wait'&&CWAIT==='new')return regHtml();
- if(CST==='wait')return `<div class="card empty"><b>${CWAIT==='denied'?'Доступ не надано':'Заявку надіслано'}</b><div class="hint">${CWAIT==='denied'?'Адміністратор не підтвердив доступ для цього акаунта.':'Ваша заявка розглядається. Коли адміністратор її підтвердить, графік відкриється тут автоматично.'}<br><b>${esc((window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())||'')}</b></div><button class="sec wide" onclick="logout()" style="margin-top:10px">Вийти</button></div>`;
+ if(CST==='wait')return `<div class="card empty"><b>${CWAIT==='denied'?'Доступ не надано':'Заявку надіслано'}</b><div class="hint">${CWAIT==='denied'?'Адміністратор не підтвердив доступ для цього акаунта.':'Ваша заявка розглядається. Коли адміністратор її підтвердить, графік відкриється тут автоматично.'}<br><b>${esc((window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())||'')}</b></div><button class="wide out" onclick="logout()" style="margin-top:10px">Вийти</button></div>`;
  if(CST==='login')return `<div class="card login"><b style="font-size:20px">Вхід</b><div class="hint">Увійдіть через свій акаунт Google. Редакторам одразу відкриється редагування. Решта заповнює коротку заявку й бачить графік після підтвердження адміністратором.</div>
   <button class="pri wide" id="lgg" onclick="loginG()">Увійти через Google</button><div class="hint" id="lge"></div></div>`;
  if(CST==='error')return `<div class="card empty"><b>Не вдалося підключитися</b><div class="hint">${esc(CERR)}</div><button class="pri" onclick="location.reload()" style="margin-top:10px">Спробувати ще раз</button>${ROLE?`<button class="wide out" onclick="logout()">Вийти</button>`:''}</div>`;

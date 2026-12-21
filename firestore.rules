@@ -72,7 +72,7 @@ service cloud.firestore {
     }
 
     // Технічна підтримка: глядач пише від свого імені й читає лише власну переписку;
-    // редактор читає все, відповідає (ed == true) і позначає звернення закритим (ok). Змінити чи видалити текст не може ніхто.
+    // редактор читає все, відповідає (ed == true) і позначає звернення закритим (ok) і видаляє вирішену переписку. Змінити текст не може ніхто.
     function supText() {
       return request.resource.data.keys().hasOnly(['u', 'ed', 'tx', 't'])
         && request.resource.data.u is string && request.resource.data.u.size() <= 200
@@ -89,7 +89,7 @@ service cloud.firestore {
       allow update: if isEditor()
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok'])
                     && request.resource.data.ok == true;
-      allow delete: if false;
+      allow delete: if isEditor();
     }
 
     // Список додаткових редакторів: бачить редактор, змінює лише власник.

@@ -104,6 +104,17 @@ if (cfg) {
         b.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['support|' + u + (tx ? '' : '|закрито')] });
         return b.commit();
       },
+      /* видалити переписку з глядачем до часу upto (новіше звернення, якого редактор ще не бачив, лишається) */
+      async supDel(u, upto) {
+        const by = (auth.currentUser && auth.currentUser.email) || '', q = await getDocs(query(supRef, where('u', '==', u))), R = [];
+        q.forEach((d) => { const t = d.data().t; if (t && t.toMillis && t.toMillis() <= upto) R.push(d.ref); });
+        for (let i = 0; i < R.length; i += 400) {
+          const b = writeBatch(db);
+          R.slice(i, i + 400).forEach((x) => b.delete(x));
+          if (!i) b.set(doc(auditRef), { t: Date.now(), by, n: R.length, keys: ['support|' + u + '|видалено'] });
+          await b.commit();
+        }
+      },
       logout() { return signOut(auth); },
       /* попередні стани: окремі документи naryad/main/backups/{час} */
       backup(o) { return setDoc(doc(backRef, String(o.t)), o); },
