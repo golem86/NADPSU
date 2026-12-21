@@ -34,11 +34,14 @@ if (cfg) {
     const pubRef = doc(db, 'pub', 'main');
     const pubMonthsRef = collection(db, 'pub', 'main', 'months');
     const accessRef = collection(db, 'access');
-    /* технічна підтримка: support/{id} = {u: пошта глядача, ed: відповідь редактора?, tx, t, n?: хто відповів (якщо не власник), ok?: закрито} */
+    /* технічна підтримка: support/{id} = {u: пошта глядача, ed: відповідь редактора?, tx, t, n?: хто відповів (якщо не власник), ok?: закрито,
+       im?: id фото в supimg, a/b?: «не можу заступити» з/по} ; supimg/{id} = {u, d: JPEG у data-адресі, t} */
     const supRef = collection(db, 'support');
+    const supImgRef = collection(db, 'supimg');
+    const supPhoto = (b, u, d) => { if (!d) return {}; const r = doc(supImgRef); b.set(r, { u, d, t: serverTimestamp() }); return { im: r.id }; };
     const supWatch = (q) => onSnapshot(q, (s) => {
       const L = [];
-      s.forEach((d) => { const v = d.data({ serverTimestamps: 'estimate' }); L.push({ id: d.id, u: v.u, ed: !!v.ed, tx: v.tx, n: v.n || '', ok: !!v.ok, t: v.t && v.t.toMillis ? v.t.toMillis() : Date.now() }); });
+      s.forEach((d) => { const v = d.data({ serverTimestamps: 'estimate' }); L.push({ id: d.id, u: v.u, ed: !!v.ed, tx: v.tx, n: v.n || '', im: v.im || '', a: v.a || '', b: v.b || '', ok: !!v.ok, t: v.t && v.t.toMillis ? v.t.toMillis() : Date.now() }); });
       if (window.onCloudSupport) window.onCloudSupport(L);
     }, (e) => { console.error(e); if (window.onCloudSupport) window.onCloudSupport(null); });
     let unsub = [];
@@ -96,18 +99,23 @@ if (cfg) {
         return b.commit();
       },
       /* звернення глядача / відповідь редактора (n — прізвище та ініціали редактора, у власника порожнє; пошти редактора глядач не бачить) */
-      supSend(tx) { return setDoc(doc(supRef), { u: (auth.currentUser.email || '').toLowerCase(), ed: false, tx, t: serverTimestamp() }); },
-      supReply(u, tx, close, n) {
+      supSend(tx, o) {
+        const u = (auth.currentUser.email || '').toLowerCase(), b = writeBatch(db), x = o || {};
+        b.set(doc(supRef), Object.assign({ u, ed: false, tx, t: serverTimestamp() }, supPhoto(b, u, x.img), x.a ? { a: x.a, b: x.b } : {}));
+        return b.commit();
+      },
+      async supImg(id) { const s = await getDoc(doc(supImgRef, id)); return s.exists() ? s.data().d : ''; },
+      supReply(u, tx, close, n, img) {
         const by = (auth.currentUser && auth.currentUser.email) || '', b = writeBatch(db);
-        if (tx) b.set(doc(supRef), Object.assign({ u, ed: true, tx, t: serverTimestamp() }, n ? { n } : {}));
+        if (tx || img) b.set(doc(supRef), Object.assign({ u, ed: true, tx, t: serverTimestamp() }, n ? { n } : {}, supPhoto(b, u, img)));
         (close || []).forEach((id) => b.update(doc(supRef, id), { ok: true }));
-        b.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['support|' + u + (tx ? '' : '|закрито')] });
+        b.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['support|' + u + (tx || img ? '' : '|закрито')] });
         return b.commit();
       },
       /* видалити переписку з глядачем до часу upto (новіше звернення, якого редактор ще не бачив, лишається) */
       async supDel(u, upto) {
         const by = (auth.currentUser && auth.currentUser.email) || '', q = await getDocs(query(supRef, where('u', '==', u))), R = [];
-        q.forEach((d) => { const t = d.data().t; if (t && t.toMillis && t.toMillis() <= upto) R.push(d.ref); });
+        q.forEach((d) => { const t = d.data().t; if (t && t.toMillis && t.toMillis() <= upto) { R.push(d.ref); const im = d.data().im; if (im) R.push(doc(supImgRef, im)); } });
         for (let i = 0; i < R.length; i += 400) {
           const b = writeBatch(db);
           R.slice(i, i + 400).forEach((x) => b.delete(x));

@@ -256,7 +256,7 @@ function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.p
  PUBP=cur;
  for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400),true).catch(e=>{console.error(e);PUBP=null;toast('Не вдалося оновити вітрину для глядачів: '+(e.code||e.message))})}
 /* колбеки з cloud.js */
-window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false;SUP=[];SUPT='';SUPR={};SUPO='';MYR=null;PFN='';PFO=false}R()};
+window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false;SUP=[];SUPT='';SUPR={};SUPO='';SAB=null;for(const k in SPI)delete SPI[k];for(const k in SPH)delete SPH[k];MYR=null;PFN='';PFO=false}R()};
 /* ---------- технічна підтримка ----------
    SUP — повідомлення {id,u,ed,tx,t,ok}: глядач отримує лише свої, редактор — усі; null — недоступно.
    SUPT — чернетка глядача, SUPR — чернетки відповідей, SUPO — чия переписка відкрита в редактора */
@@ -270,25 +270,54 @@ function supTh(){const m={};(SUP||[]).forEach(x=>{const h=m[x.u]||(m[x.u]={u:x.u
 function supN(){if(MODE!=='cloud'||!SUP)return 0;if(ROLE==='ed')return supTh().filter(h=>h.w.length).length;
  const s=+localStorage.getItem(LS_SUP)||0;return SUP.filter(x=>x.ed&&x.t>s).length}
 const supDt=t=>{const d=new Date(t);return fd(ymd(d))+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
-const supMs=(L,ed)=>`<div class="sup">${L.map(x=>`<div class="${x.ed===ed?'me':''}"><small>${esc(x.ed?(ed?'Відповідь':'Технічна підтримка')+(x.n?' · '+x.n:''):ed?'Звернення':meNm()?meNm()+' (ви)':'Ви')} · ${supDt(x.t)}</small>${esc(x.tx)}</div>`).join('')}</div>`;
+const supMs=(L,ed)=>`<div class="sup">${L.map(x=>`<div class="${x.ed===ed?'me':''}"><small>${esc(x.ed?(ed?'Відповідь':'Технічна підтримка')+(x.n?' · '+x.n:''):ed?'Звернення':meNm()?meNm()+' (ви)':'Ви')} · ${supDt(x.t)}</small>${x.a?`<b>🚫 ${ed?'Не може':'Не можу'} заступити ${supPer(x)}</b>\n`:''}${esc(x.tx)}${supPic(x.im)}${ed&&x.a&&!x.ed?supAbsB(x):''}</div>`).join('')}</div>`;
+const supPer=x=>x.a===x.b?fdl(x.a):`з ${fdl(x.a)} по ${fdl(x.b)}`;
+/* фото лежать окремо (supimg) і завантажуються лише тоді, коли їх видно. SPI — уже завантажені, SPH — вибрані, ще не надіслані ('' — глядач, пошта — відповідь редактора) */
+const SPI={},SPH={},imOk=s=>/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s||''),SPL=new Set();
+function supPic(id){if(!/^\w{10,40}$/.test(id||''))return'';if(!SPI[id])setTimeout(()=>supLoad(id),0);return`<span class="supi" id="si_${id}">${supPicH(id)}</span>`}
+const supPicH=id=>SPI[id]==='x'?'<span class="mu">Фото не завантажилося</span>':SPI[id]?`<img src="${SPI[id]}" alt="Фото" onclick="supView('${id}')">`:'<span class="mu">Завантажую фото…</span>';
+async function supLoad(id){if(SPI[id]||SPL.has(id))return;SPL.add(id);let d='';try{d=await window.CLOUD.supImg(id)}catch(e){console.error(e)}SPL.delete(id);SPI[id]=imOk(d)?d:'x';const e=$('si_'+id);if(e){e.innerHTML=supPicH(id);const b=e.closest('.sup');if(b)b.scrollTop=b.scrollHeight}if(SPI[id]==='x')setTimeout(()=>delete SPI[id],5000)}
+function supView(id){const o=document.createElement('div');o.className='supv';o.innerHTML=`<img src="${SPI[id]}" alt="Фото">`;o.onclick=()=>o.remove();document.body.appendChild(o)}
+/* зменшуємо фото в браузері: до 1280 px і ~500 КБ; дані про місце зйомки при цьому зникають */
+async function supShrink(f){const u=URL.createObjectURL(f);try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=u});
+  for(const[s,q]of[[1280,.8],[1280,.6],[960,.6],[720,.5]]){const k=Math.min(1,s/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
+   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',q);if(d.length<=680000)return d}}finally{URL.revokeObjectURL(u)}throw new Error('big')}
+async function supPick(k,el){const f=el.files&&el.files[0];el.value='';if(!f)return;if(!/^image\//.test(f.type))return toast('Це не фото');try{SPH[k]=await supShrink(f);R()}catch(e){console.error(e);toast('Не вдалося відкрити це фото. Спробуйте інше або зробіть знімок екрана')}}
+const supAtt=k=>SPH[k]?`<div class="supa"><img src="${SPH[k]}" alt="Вибране фото"><button class="sec sm" onclick="delete SPH['${ejs(k)}'];R()">✕ Прибрати фото</button></div>`:`<label class="sec sm supf">📷 Додати фото<input type="file" accept="image/*" onchange="supPick('${ejs(k)}',this)"></label>`;
+/* «не можу заступити»: глядач вказує дні й причину, редактор одним натисканням вносить відсутність */
+let SAB=null;
+function supAbsF(){if(!ME)return'';if(!SAB)return`<button class="sec wide" style="margin-top:8px" onclick="SAB={a:'',b:'',n:''};R()">🚫 Не можу заступити в наряд</button>`;const T=today();
+ return`<div class="supc" style="margin-top:10px"><b>Не можу заступити в наряд</b><div class="row2" style="margin-top:8px"><label>з <input type="date" id="sa_a" min="${T}" value="${esc(SAB.a)}" onchange="SAB.a=this.value;if(!SAB.b||SAB.b<SAB.a){SAB.b=SAB.a;$('sa_b').value=SAB.a}"></label><label>по <input type="date" id="sa_b" min="${T}" value="${esc(SAB.b)}" onchange="SAB.b=this.value"></label></div>
+ <input type="text" id="sa_n" maxlength="200" style="width:100%;margin-top:8px" placeholder="Причина (напр., відпустка)" value="${esc(SAB.n)}" oninput="SAB.n=this.value">${supAtt('abs')}
+ <button class="pri" style="margin-top:8px" onclick="supAbsSend()">Надіслати</button><button class="sec sm" style="width:100%;margin-top:6px" onclick="SAB=null;delete SPH.abs;R()">Скасувати</button><div class="hint">Це прохання: графік зміниться, коли редактор його прийме. Відповідь прийде сюди.</div></div>`}
+function supAbsSend(){if(!SAB||ROLE!=='vw')return;const x={...SAB,n:SAB.n.trim()};if(!isDate(x.a)||!isDate(x.b))return toast('Вкажіть дати «з» і «по»');if(x.a<today())return toast('Дата «з» вже минула');if(x.b<x.a)return toast('Дата «по» не може бути раніше за «з»');if(!x.n)return toast('Напишіть причину');
+ const img=SPH.abs;SAB=null;delete SPH.abs;supBlur();window.CLOUD.supSend(x.n,{a:x.a,b:x.b,img}).then(()=>toast('Надіслано ✓')).catch(e=>{if(!SAB)SAB=x;if(img)SPH.abs=img;supFail(e);R()});R()}
+const supP=x=>{const r=ACC.find(z=>z.email===x.u);return r&&r.pid?PP(r.pid):null};
+function supAbsB(x){const p=supP(x);if(!isDate(x.a)||!isDate(x.b)||x.b<x.a)return'';if(!p)return'<span class="supx mu">Пошту не прив’язано до людини зі списку — внесіть відсутність у її картці.</span>';
+ if(p.off.some(o=>o.from===x.a&&o.to===x.b))return'<span class="supx">✓ Відсутність внесено</span>';if(x.b<today())return'';
+ const n=futureDaysWith(p.id,x.a,x.b).length;return`<span class="supx">${n?`<span class="mu">У ці дні вже стоїть у графіку: ${n} ${pl(n,'день','дні','днів')}</span>`:''}<button class="pri" onclick="supAbsAdd('${ejs(x.id)}')">Внести відсутність: ${esc(p.name)}</button></span>`}
+function supAbsAdd(id){if(!canEdit())return;const x=SUP.find(z=>z.id===id),p=x&&supP(x);if(!p||p.off.some(o=>o.from===x.a&&o.to===x.b))return;snap();
+ p.off.push({from:x.a,to:x.b,note:x.tx.slice(0,200)});p.off.sort((a,b)=>(a.from||a.to)<(b.from||b.to)?-1:1);save();R();
+ window.CLOUD.supReply(x.u,`Прийнято: ${supPer(x)} вас не ставитимуть у наряд.`,[],isOwn()?'':(meNm()||'Редактор').slice(0,100)).catch(supFail);
+ const ds=futureDaysWith(p.id,x.a,x.b);toast(ds.length?`Внесено. ${p.name} уже стоїть у графіку: ${ds.length} ${pl(ds.length,'день','дні','днів')}`:'Відсутність внесено ✓',ds.length?{l:'Замінити',f:()=>{snap();ds.forEach(d=>removeFrom(S.days[d],p.id));refillDays(ds);save();R();toast('Замінено',{l:'Скасувати',f:doUndo})}}:{l:'Скасувати',f:doUndo})}
 const supErr='<div class="hint">Технічна підтримка зараз недоступна. Перевірте інтернет і оновіть сторінку.</div>';
 function supSec(){if(!SUP)return supErr;
  if(ROLE!=='ed'){const m=Math.max(0,...SUP.filter(x=>x.ed).map(x=>x.t));if(m>(+localStorage.getItem(LS_SUP)||0)){localStorage.setItem(LS_SUP,m);setTimeout(accBadge,0)}
   return`${SUP.length?supMs(SUP,false):''}<div class="hint" style="margin-bottom:8px">Ви пишете не анонімно, а від свого імені${meNm()?` — <b>${esc(meNm())}</b>`:''}, і редактори це бачать.</div>
-  <textarea id="sup_t" rows="3" maxlength="${SUPMAX}" placeholder="Опишіть проблему" oninput="SUPT=this.value;$('sup_b').disabled=!SUPT.trim()">${esc(SUPT)}</textarea>
-  <button class="pri" id="sup_b" style="margin-top:8px" onclick="supSend()"${SUPT.trim()?'':' disabled'}>Надіслати</button>`}
+  <textarea id="sup_t" rows="3" maxlength="${SUPMAX}" placeholder="Опишіть проблему" oninput="SUPT=this.value;$('sup_b').disabled=!SUPT.trim()&&!SPH['']">${esc(SUPT)}</textarea>${supAtt('')}
+  <button class="pri" id="sup_b" style="margin-top:8px" onclick="supSend()"${SUPT.trim()||SPH['']?'':' disabled'}>Надіслати</button>${supAbsF()}`}
  const T=supTh();if(!T.length)return'<div class="hint">Звернень ще немає. Глядачі пишуть сюди зі своїх налаштувань.</div>';
  return T.map(h=>{const p=ACC.find(x=>x.email===h.u)||{},op=SUPO===h.u,l=h.L[h.L.length-1],u=ejs(h.u),nm0=[p.name,p.pat].filter(Boolean).join(' ')||h.u;
-  return`<div class="supc"><button class="foldh" onclick="supOpen('${u}')" aria-expanded="${op}"><span style="min-width:0"><b>${esc(nm0)}</b>${h.w.length?' <b class="bdg">нове</b>':''}<br><span class="mu">${[p.rank,p.grp&&'група '+p.grp,nm0!==h.u&&h.u].filter(Boolean).map(esc).join(' · ')}</span>${op?'':`<span class="supl">${l.ed?esc(l.n||'Відповідь')+': ':''}${esc(l.tx)}</span>`}</span><span class="mu" style="font-size:13px;white-space:nowrap">${supDt(l.t)} ${op?'▾':'▸'}</span></button>
-  ${op?`<div>${supMs(h.L,true)}<textarea rows="3" maxlength="${SUPMAX}" placeholder="Ваша відповідь" oninput="SUPR['${u}']=this.value;$('sup_b').disabled=!this.value.trim()">${esc(SUPR[h.u]||'')}</textarea>
-  <button class="pri" id="sup_b" style="margin-top:8px" onclick="supReply('${u}')"${(SUPR[h.u]||'').trim()?'':' disabled'}>Відповісти</button>${h.w.length?`<button class="sec sm" style="width:100%;margin-top:6px" onclick="supClose('${u}')">Закрити без відповіді</button>`:`<button class="${CF==='sup:'+h.u?'out':'sec'} sm" style="width:100%;margin-top:6px" onclick="supDel('${u}')">${CF==='sup:'+h.u?'Точно видалити? Чат зникне і в користувача':'Видалити чат'}</button>`}</div>`:''}</div>`}).join('')}
+  return`<div class="supc"><button class="foldh" onclick="supOpen('${u}')" aria-expanded="${op}"><span style="min-width:0"><b>${esc(nm0)}</b>${h.w.length?' <b class="bdg">нове</b>':''}<br><span class="mu">${[p.rank,p.grp&&'група '+p.grp,nm0!==h.u&&h.u].filter(Boolean).map(esc).join(' · ')}</span>${op?'':`<span class="supl">${l.ed?esc(l.n||'Відповідь')+': ':''}${l.a?'🚫 Не може заступити '+supPer(l)+'. ':''}${l.im?'📷 ':''}${esc(l.tx||(l.im?'Фото':''))}</span>`}</span><span class="mu" style="font-size:13px;white-space:nowrap">${supDt(l.t)} ${op?'▾':'▸'}</span></button>
+  ${op?`<div>${supMs(h.L,true)}<textarea rows="3" maxlength="${SUPMAX}" placeholder="Ваша відповідь" oninput="SUPR['${u}']=this.value;$('sup_b').disabled=!this.value.trim()&&!SPH['${u}']">${esc(SUPR[h.u]||'')}</textarea>${supAtt(h.u)}
+  <button class="pri" id="sup_b" style="margin-top:8px" onclick="supReply('${u}')"${(SUPR[h.u]||'').trim()||SPH[h.u]?'':' disabled'}>Відповісти</button>${h.w.length?`<button class="sec sm" style="width:100%;margin-top:6px" onclick="supClose('${u}')">Закрити без відповіді</button>`:`<button class="${CF==='sup:'+h.u?'out':'sec'} sm" style="width:100%;margin-top:6px" onclick="supDel('${u}')">${CF==='sup:'+h.u?'Точно видалити? Чат зникне і в користувача':'Видалити чат'}</button>`}</div>`:''}</div>`}).join('')}
 function supOpen(u){SUPO=SUPO===u?'':u;R()}
 const supFail=e=>{console.error(e);toast('Не вдалося надіслати: '+(e&&e.code==='permission-denied'?'немає доступу':(e&&(e.code||e.message))||'помилка'))};
 const supBlur=()=>{const e=document.activeElement;if(e&&e.blur)e.blur()};
-function supSend(){const tx=SUPT.trim().slice(0,SUPMAX);if(!tx||ROLE!=='vw')return;SUPT='';supBlur();
- window.CLOUD.supSend(tx).then(()=>toast('Надіслано ✓')).catch(e=>{if(!SUPT)SUPT=tx;supFail(e);R()});R()}
-function supReply(u){if(!canEdit())return;const tx=(SUPR[u]||'').trim().slice(0,SUPMAX);if(!tx)return;delete SUPR[u];supBlur();
- window.CLOUD.supReply(u,tx,[],isOwn()?'':(meNm()||'Редактор').slice(0,100)).then(()=>toast('Відповідь надіслано ✓')).catch(e=>{if(!SUPR[u])SUPR[u]=tx;supFail(e);R()});R()}
+function supSend(){const tx=SUPT.trim().slice(0,SUPMAX);const img=SPH[''];if((!tx&&!img)||ROLE!=='vw')return;SUPT='';delete SPH[''];supBlur();
+ window.CLOUD.supSend(tx,{img}).then(()=>toast('Надіслано ✓')).catch(e=>{if(!SUPT)SUPT=tx;if(img)SPH['']=img;supFail(e);R()});R()}
+function supReply(u){if(!canEdit())return;const tx=(SUPR[u]||'').trim().slice(0,SUPMAX);const img=SPH[u];if(!tx&&!img)return;delete SUPR[u];delete SPH[u];supBlur();
+ window.CLOUD.supReply(u,tx,[],isOwn()?'':(meNm()||'Редактор').slice(0,100),img).then(()=>toast('Відповідь надіслано ✓')).catch(e=>{if(!SUPR[u])SUPR[u]=tx;if(img)SPH[u]=img;supFail(e);R()});R()}
 function supClose(u){if(!canEdit())return;const h=supTh().find(x=>x.u===u);if(!h||!h.w.length)return;window.CLOUD.supReply(u,'',h.w).then(()=>toast('Звернення закрито')).catch(supFail)}
 /* видалити можна лише вирішене: без звернень, що чекають відповіді */
 function supDel(u){if(!canEdit())return;const h=supTh().find(x=>x.u===u);if(!h)return;if(h.w.length)return toast('Спершу дайте відповідь або закрийте звернення');if(!ask('sup:'+u))return;R();

@@ -75,25 +75,48 @@ service cloud.firestore {
     // редактор читає все, відповідає (ed == true) і позначає звернення закритим (ok) і видаляє вирішену переписку. Змінити текст не може ніхто.
     // n — прізвище та ініціали редактора, що відповів; без нього відповідати може лише власник.
     function supText() {
-      return request.resource.data.keys().hasOnly(['u', 'ed', 'tx', 't', 'n'])
+      return request.resource.data.keys().hasOnly(['u', 'ed', 'tx', 't', 'n', 'im', 'a', 'b'])
         && request.resource.data.u is string && request.resource.data.u.size() <= 200
         && request.resource.data.tx is string
-        && request.resource.data.tx.size() >= 1 && request.resource.data.tx.size() <= 1000
+        && (request.resource.data.tx.size() >= 1 || 'im' in request.resource.data) && request.resource.data.tx.size() <= 1000
+        && (!('im' in request.resource.data) || (request.resource.data.im is string && request.resource.data.im.matches('^[A-Za-z0-9]{20}$')))
         && request.resource.data.t == request.time;
+    }
+    // «Не можу заступити»: a — з якого дня, b — по який (лише у зверненні глядача, обидві дати разом).
+    function supDates() {
+      return ('a' in request.resource.data) == ('b' in request.resource.data)
+        && (!('a' in request.resource.data)
+            || (request.resource.data.a is string && request.resource.data.a.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                && request.resource.data.b is string && request.resource.data.b.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                && request.resource.data.b >= request.resource.data.a));
     }
     match /support/{id} {
       allow read: if isEditor() || (isViewer() && resource.data.u == request.auth.token.email);
-      allow create: if isViewer() && supText()
+      allow create: if isViewer() && supText() && supDates()
                     && request.resource.data.u == request.auth.token.email
                     && request.resource.data.ed == false
                     && !('n' in request.resource.data);
       allow create: if isEditor() && supText() && request.resource.data.ed == true
+                    && !('a' in request.resource.data) && !('b' in request.resource.data)
                     && (('n' in request.resource.data)
                         ? (request.resource.data.n is string && request.resource.data.n.size() >= 1 && request.resource.data.n.size() <= 100)
                         : isOwner());
       allow update: if isEditor()
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok'])
                     && request.resource.data.ok == true;
+      allow delete: if isEditor();
+    }
+
+    // Фото до звернень: глядач додає й бачить лише власні, редактор — усі. Змінити не може ніхто, видаляє редактор.
+    match /supimg/{id} {
+      allow read: if isEditor() || (isViewer() && resource.data.u == request.auth.token.email);
+      allow create: if request.resource.data.keys().hasOnly(['u', 'd', 't'])
+                    && request.resource.data.u is string && request.resource.data.u.size() <= 200
+                    && request.resource.data.d is string && request.resource.data.d.size() <= 700000
+                    && request.resource.data.d[0:23] == 'data:image/jpeg;base64,'
+                    && request.resource.data.t == request.time
+                    && (isEditor() || (isViewer() && request.resource.data.u == request.auth.token.email));
+      allow update: if false;
       allow delete: if isEditor();
     }
 
