@@ -38,12 +38,12 @@
 :root[data-theme="dark"][data-skin="ny"],:root[data-theme="dark"] [data-skin="ny"]{--bg:#081220;--card:#121f30;--tx:#eaf2f7;--mu:#97abbd;--ac:#57d3a0;--acs:rgba(87,211,160,.15);--bd:#233449;--chip:#1a2a3e;--we:#2c2612;--weB:#755f22;--on:#032517;--top:#0a1830;--topT:#eaf2f7;--s2:#1c3a62;--h1:#2b4a70;--h2:#456;--t1:#14523f;--sg:#fff}
 :root[data-theme="dark"][data-skin="nadpsu"],:root[data-theme="dark"] [data-skin="nadpsu"]{--bg:#0b120a;--card:#162014;--tx:#edf4e6;--mu:#9fb193;--ac:#8fd67f;--acs:rgba(143,214,127,.14);--bd:#2a3a25;--chip:#202e1c;--we:#2c2910;--weB:#75671f;--on:#0a2408;--top:#17401b;--topT:#fff;--s2:#17401b;--gl:#e6cf1a;--tr:23,64,27;--nv:rgba(6,16,6,.42)}
 html{overflow-x:clip}
-#hero[hidden]{display:none}#hero{position:relative;width:100vw;margin:0 0 6px calc(50% - 50vw);height:104px;background:linear-gradient(var(--top),var(--s2));overflow:hidden;pointer-events:none}#hero svg{position:absolute;left:50%;top:0;height:100%;aspect-ratio:1200/170;transform:translateX(-50%);overflow:visible}.skp svg{display:block;width:100%;height:100%}@media(min-width:720px){#hero{height:140px}}
+#hero[hidden]{display:none}#hero{position:relative;width:calc(100vw - var(--sb,0px));margin:0 0 6px calc(50% - 50vw + var(--sb,0px)/2);height:104px;background:linear-gradient(var(--top),var(--s2));overflow:hidden;pointer-events:none}#hero svg{position:absolute;left:50%;top:0;height:100%;aspect-ratio:1200/170;transform:translateX(-50%);overflow:visible}.skp svg{display:block;width:100%;height:100%}@media(min-width:720px){#hero{height:140px}}
 :root[data-skin] .top{box-shadow:0 0 0 100vmax var(--top);clip-path:inset(0 -100vmax)}.top .ttl{color:var(--topT)}
 .fl{animation:fl 9s linear infinite}@keyframes fl{from{transform:translate(0,-14px)}to{transform:translate(26px,184px)}}.lt{animation:lt 2.4s ease-in-out infinite}@keyframes lt{50%{opacity:.45}}.skp .fl,.skp .lt{animation:none}.skp .fl{display:none}@media(prefers-reduced-motion:reduce){.fl{display:none}.lt{animation:none}}
 /* новорічна: сніг по сторінці, шапка на назві, сніг на кнопках, смуга-льодяник, відлік */
 :root[data-skin="ny"] body{background:none}:root[data-skin="ny"] #hero{height:150px}:root[data-skin="ny"] #hero svg{height:calc(100% - 30px)}
-.nyt{position:absolute;left:0;right:0;bottom:0;height:31px;line-height:32px;text-align:center;font-weight:750;font-size:15px;color:var(--ac);background:var(--bg)}
+.nyt{position:absolute;left:0;right:0;bottom:-1px;height:32px;line-height:32px;text-align:center;font-weight:750;font-size:15px;color:var(--ac);background:var(--bg)}
 .sn{animation:sn 32s linear infinite}@keyframes sn{from{transform:translate(1700px,24px) scale(-1,1)}25%{transform:translate(1100px,2px) scale(-1,1)}50%{transform:translate(500px,20px) scale(-1,1)}75%{transform:translate(-100px,0) scale(-1,1)}to{transform:translate(-700px,18px) scale(-1,1)}}.skp .sn{display:none}
 #snow{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}#snow i{position:absolute;top:-14px;width:var(--z);height:var(--z);border-radius:50%;background:#a9c6df;opacity:.38;animation:snw 14s linear infinite}@keyframes snw{50%{transform:translate(24px,52vh)}to{transform:translate(-8px,106vh)}}
 :root[data-skin="ny"] .top .ttl{position:relative}:root[data-skin="ny"] .top .ttl::before{content:"";position:absolute;left:-9px;top:-9px;width:23px;height:18px;transform:rotate(-16deg);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M7 24Q9 4 26 4Q36 6 37 19Q30 11 27 13L32 24z' fill='%23e63946'/%3E%3Crect x='3' y='22' width='32' height='8' rx='4' fill='%23fff'/%3E%3Ccircle cx='36' cy='20' r='4' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -52,6 +52,11 @@ html{overflow-x:clip}
 :root[data-skin="ny"] .day.td{box-shadow:0 0 0 2px #e0a92a}
 :root[data-skin="ny"] [id$="-12-31"] .dd::after,:root[data-skin="ny"] [id$="-12-25"] .dd::after,:root[data-skin="ny"] [id$="-01-01"] .dd::after{content:"🎄";display:block;font-size:18px}:root[data-skin="ny"] [id$="-12-25"] .dd::after{content:"⭐"}:root[data-skin="ny"] [id$="-01-01"] .dd::after{content:"🎉"}
 @media(min-width:720px){:root[data-skin="ny"] #hero{height:200px}}@media(prefers-reduced-motion:reduce){#snow{display:none}.sn{animation:none;transform:translate(960px,6px) scale(-1,1)}}@media print{#snow{display:none}}
+.fw{animation:fw 5s ease-out infinite}@keyframes fw{0%{transform:scale(.1);opacity:0}12%{opacity:1}38%{transform:scale(1);opacity:.9}60%,to{transform:scale(1.15);opacity:0}}.sw{animation:sw 4s ease-in-out infinite alternate}@keyframes sw{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}.smk{animation:smk 4.8s linear infinite}@keyframes smk{from{transform:translate(0,0);opacity:.7}to{transform:translate(14px,-34px);opacity:0}}.skp .fw,.skp .smk{display:none}.skp .sw{animation:none}
+#snow i:nth-child(3n){background:none;border-radius:0;color:#8fb4d6;font:normal 17px/1 sans-serif;opacity:.55}#snow i:nth-child(3n)::before{content:"\2744\FE0E"}
+:root[data-skin="ny"] #app .card{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 1Q30 11 60 1T120 1' fill='none'/%3E%3Cpath d='M0 1Q30 11 60 1Q90 11 120 1' fill='none' stroke='%238aa0b8' stroke-width='1'/%3E%3Ccircle cx='15' cy='8' r='3' fill='%23ff5d6c'/%3E%3Ccircle cx='45' cy='8' r='3' fill='%23f0b429'/%3E%3Ccircle cx='75' cy='8' r='3' fill='%232f8fe0'/%3E%3Ccircle cx='105' cy='8' r='3' fill='%232fae6b'/%3E%3C/svg%3E") 0 0/120px 14px repeat-x,var(--card);padding-top:20px!important}
+:root[data-skin="ny"] .tabs::after{content:"";position:absolute;left:0;right:0;bottom:100%;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='14'%3E%3Cpath d='M0 14V8C20 2 44 2 64 7S104 12 124 6S170 1 190 6S226 12 240 8V14z' fill='%23fff' stroke='%23c4d6e6' stroke-width='1'/%3E%3C/svg%3E") 0 100%/240px 14px repeat-x;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.sw{animation:none}.fw,.smk{display:none}}
 /* НАДПСУ: фото корпусу під зеленим серпанком, емблема, жовта смуга — як на сайті академії */
 :root[data-skin="nadpsu"] #hero{height:150px;border-bottom:4px solid var(--gl);background:linear-gradient(90deg,var(--top) 34%,rgba(var(--tr),.9) 54%,transparent 82%),linear-gradient(var(--nv),var(--nv)),url(nadpsu-m.webp) 100% 35%/cover}
 .nd{height:100%;max-width:680px;margin:0 auto;padding:0 14px;display:flex;align-items:center;gap:14px;color:#fff}.nd img{height:112px;width:auto;filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}.nd b{display:block;font-size:30px;line-height:1.05;font-weight:800;letter-spacing:.5px;text-shadow:0 1px 6px rgba(0,30,0,.55)}.nd small{display:block;font-size:13.5px;line-height:1.25;margin-top:4px;max-width:130px;text-shadow:0 1px 4px rgba(0,30,0,.7)}
@@ -226,6 +231,10 @@ body:has(#app.stpg){max-width:1240px}
 #app.stpg .sgd span{height:30px;flex-direction:column;font-size:12px;letter-spacing:0}
 #app.stpg .sgd small{display:block}
 }
+/* дуже вузький телефон: «Підсумки» вміщаються без прокрутки вбік */
+@media(max-width:359px){table.sst th,table.sst td{padding-left:3px;padding-right:3px}table.sst th{font-size:10px;letter-spacing:0}table.sst th:first-child,table.sst td:first-child{padding-left:8px}}
+/* телефон набік: малюнок нижчий, щоб лишалося місце для графіка */
+@media(max-height:480px){:root[data-skin] #hero{height:96px}:root[data-skin="ny"] #hero{height:120px}:root[data-skin="nadpsu"] .nd img{height:80px;width:auto}}
 </style>
 </head>
 <body spellcheck="false">
@@ -242,8 +251,8 @@ body:has(#app.stpg){max-width:1240px}
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=221"></script>
-<script src="app.js?v=221"></script>
-<script type="module" src="cloud.js?v=221"></script>
+<script src="config.js?v=222"></script>
+<script src="app.js?v=222"></script>
+<script type="module" src="cloud.js?v=222"></script>
 </body>
 </html>
