@@ -362,6 +362,40 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 .top .ttl:hover{animation:wig .6s}
 }
 @media(prefers-reduced-motion:reduce){#scg{transition:none;transform:none}.rpw,#fxl{display:none}}
+
+/* тема «Арена» (з лабораторної 3.11), версія 235 */
+:root[data-theme][data-skin="arena"],[data-skin="arena"]{--bg:#020204;--card:#0c0c12;--tx:#f4f4f8;--mu:#9aa3b5;--ac:#ff4466;--on:#1a0008;--bd:#262633;--chip:#15151d;--we:#1d0d12;--weB:#5a1e28;--bad:#ffa04d;--badS:#2e1a0c;--ok:#5fd18a;--okS:#10261a;--wT:#ffb75e;--lo:#7fb0ff;--top:#07070b;--topT:#ffffff;--s2:#1a0309;--h1:#14070b;--h2:#0c0406;--t1:#2a0a12;--acs:rgba(255,68,102,.16);--sh:none;--sg:#ff123d;color-scheme:dark}
+:root[data-theme][data-skin="arena"]{background:radial-gradient(ellipse at 50% -15%,rgba(255,18,61,.32),transparent 60%),radial-gradient(ellipse at 50% 110%,rgba(255,68,0,.18),transparent 50%),repeating-linear-gradient(45deg,rgba(255,255,255,.022) 0 1px,transparent 1px 18px),repeating-linear-gradient(-45deg,rgba(255,255,255,.022) 0 1px,transparent 1px 18px),#020204;background-attachment:fixed}
+#arfx{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:-1}
+#arsp{position:fixed;left:0;top:0;width:440px;height:440px;border-radius:50%;background:radial-gradient(circle,rgba(255,18,61,.22),transparent 72%);pointer-events:none;z-index:-1;opacity:0;transition:opacity .4s;will-change:transform}
+:root[data-skin="arena"] #hero{background:linear-gradient(90deg,transparent 0,transparent 8%,#020204 36%,#020204 64%,transparent 92%),url(arena-l.webp) 0 45%/auto 125% no-repeat,url(arena-r.webp) 100% 45%/auto 125% no-repeat,#020204;box-shadow:inset 0 -2px 0 #ff123d,0 6px 30px rgba(255,18,61,.25)}
+.skp[data-skin="arena"]{background:linear-gradient(90deg,#020204 18%,rgba(2,2,4,.55) 55%,transparent 85%),url(arena-r.webp) 100% 30%/cover no-repeat,#020204}
+.emb{animation:emb 4s linear infinite}
+@keyframes emb{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-150px);opacity:0}}
+.lsr{animation:lsr 3.2s linear infinite}
+@keyframes lsr{0%{transform:translateX(0);opacity:0}10%,90%{opacity:1}100%{transform:translateX(220px);opacity:0}}
+@keyframes laser{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+:root[data-skin="arena"] .top{box-shadow:0 1px 0 #1f1f2a,0 2px 0 rgba(255,18,61,.35)}
+:root[data-skin="arena"] .top .ttl{font-family:Oswald,'Bahnschrift SemiBold Condensed',Bahnschrift,'Arial Narrow',Impact,sans-serif;text-transform:uppercase;letter-spacing:.14em;text-shadow:0 2px 14px rgba(255,18,61,.6)}
+:root[data-skin="arena"] .top .ttl::before{content:"";display:inline-block;width:8px;height:20px;margin-right:12px;vertical-align:-3px;background:#ff123d;transform:skewX(-20deg);box-shadow:-5px 0 0 rgba(255,18,61,.4),0 0 14px rgba(255,18,61,.6)}
+:root[data-skin="arena"] .mnav b,:root[data-skin="arena"] .skh,:root[data-skin="arena"] .foldh{font-family:Oswald,'Bahnschrift SemiBold Condensed',Bahnschrift,'Arial Narrow',Impact,sans-serif;text-transform:uppercase;letter-spacing:.08em}
+:root[data-skin="arena"] .mnav{background:transparent}
+:root[data-skin="arena"] #app .card{background:linear-gradient(165deg,rgba(16,16,23,.97),rgba(7,7,11,.98));border:1px solid #1f1f2a;border-top:3px solid #ff123d;border-bottom:3px solid #700010;border-radius:0;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));position:relative;overflow:hidden}
+:root[data-skin="arena"] #app .card::before{content:"";position:absolute;top:0;left:0;width:65%;height:2px;background:linear-gradient(90deg,transparent,#fff,#ff123d,transparent);animation:laser 3.2s infinite linear;pointer-events:none;z-index:2}
+:root[data-skin="arena"] .day{border-radius:2px;border-left:3px solid #3a3a4c;background:linear-gradient(100deg,#0e0e15,#09090d)}
+:root[data-skin="arena"] .day.we{background:linear-gradient(100deg,#1d0d12,#100709)}
+:root[data-skin="arena"] .day.td{border-left-color:#ff123d}
+:root[data-skin="arena"] button,:root[data-skin="arena"] .chips button,:root[data-skin="arena"] .seg,:root[data-skin="arena"] .seg button,:root[data-skin="arena"] .skc{border-radius:3px}
+:root[data-skin="arena"] .ib{border-radius:50%}
+:root[data-skin="arena"] .pri{background:linear-gradient(95deg,#d90f2e,#700010);color:#fff;border-radius:0;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);font-family:Oswald,'Bahnschrift SemiBold Condensed',Bahnschrift,'Arial Narrow',Impact,sans-serif;text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+:root[data-skin="arena"] .pri:hover:not(:disabled){background:linear-gradient(95deg,#e8163a,#a0001a)}
+:root[data-skin="arena"] .seg button.on{background:#1a0a10;color:#ff5577;box-shadow:inset 0 -2px 0 #ff123d}
+:root[data-skin="arena"] .chips button.on{color:#1a0008}
+:root[data-skin="arena"] input,:root[data-skin="arena"] select,:root[data-skin="arena"] textarea{border-radius:2px;border-left:3px solid #4a4a5e;background:#0e0e14;font-family:'JetBrains Mono',Consolas,'Cascadia Mono',monospace}
+:root[data-skin="arena"] input:focus,:root[data-skin="arena"] select:focus,:root[data-skin="arena"] textarea:focus{border-left-color:#ff123d;box-shadow:0 0 0 3px rgba(255,18,61,.25),inset 0 0 14px rgba(255,18,61,.12)}
+:root[data-skin="arena"] .tabs{border-top:1px solid #2a0a12;box-shadow:0 -6px 24px rgba(255,18,61,.12)}
+:root[data-skin="arena"] .day.td::after{content:"⚔️"}:root[data-skin="arena"] .mnav b::after{content:" 🔥"}
+@media(prefers-reduced-motion:reduce){:root[data-skin="arena"] #app .card::before,.emb,.lsr{animation:none}.emb,.lsr{display:none}#arfx,#arsp{display:none}}
 </style>
 </head>
 <body spellcheck="false">
@@ -378,8 +412,8 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=234"></script>
-<script src="app.js?v=234"></script>
-<script type="module" src="cloud.js?v=234"></script>
+<script src="config.js?v=235"></script>
+<script src="app.js?v=235"></script>
+<script type="module" src="cloud.js?v=235"></script>
 </body>
 </html>
