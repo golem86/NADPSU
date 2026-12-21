@@ -939,8 +939,11 @@ addEventListener('popstate',()=>{pkClose();if(skipPop){skipPop=false;return}if(S
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSh()});
 addEventListener('online',()=>R());addEventListener('offline',()=>R());
 const openDay=d=>{if(isDate(d)&&canEdit())openSh({t:'d',d})};
-function mv(s){let[y,m]=MONTH.split('-').map(Number);m+=s;if(m<1){m=12;y--}if(m>12){m=1;y++}MONTH=y+'-'+pad(m);CF='';R();scrollTo(0,0)}
-function goToday(){MONTH=curMonth();R();scrollToday()}
+function mv(s){let[y,m]=MONTH.split('-').map(Number);m+=s;if(m<1){m=12;y--}if(m>12){m=1;y++}CF='';setMonth(y+'-'+pad(m))}
+/* графік нового місяця — з початку; у статистиці й людях лишаємося на тому ж рядку, лише міняються дані */
+function setMonth(M){MONTH=M;if(tab==='g'){R();scrollTo(0,0);return}
+ const el=()=>document.querySelector('.sgt,.stgrid,#pgr'),e0=el(),y0=scrollY,t0=e0&&y0>0?e0.getBoundingClientRect().top:null;R();const e=el();if(t0!==null&&e)scrollTo(0,Math.max(0,e.getBoundingClientRect().top+scrollY-t0))}
+function goToday(){if(tab!=='g')return setMonth(curMonth());MONTH=curMonth();R();scrollToday()}
 /* кнопка «Сьогодні»: видно, коли сьогоднішній день не на екрані */
 function tdBtn(){const b=$('tdbtn');if(!b)return;if(tab!=='g'||SH||CST!=='ready'){b.hidden=true;return}const e=$('d_'+today());
  const up=t=>{b.textContent=(t?'↑':'↓')+' Сьогодні'};if(!e||!e.getBoundingClientRect){b.hidden=!!e;up(MONTH>curMonth());return}const r=e.getBoundingClientRect();b.hidden=r.bottom>60&&r.top<innerHeight-80;up(r.bottom<=60)}
@@ -1395,7 +1398,7 @@ const addTs=()=>ADD.t||[];
 function addTt(id,on){const c=addTs().filter(i=>i!==id);if(on)c.push(id);ADD.t=c}
 function gList(){return `<datalist id="glist">${groups().filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}
 function Pp(){if(!canEdit())return '';const T=today(),t=stats(MONTH);
- let h='';
+ let h=monthNav();
  const cm=confMap();
  const A=active(),af=A.filter(p=>p.k==='f').length;
  h+=A.length?`<div class="total">Усього: <b>${A.length}</b> ${pl(A.length,'людина','людини','людей')}<span class="mu"> · ${A.length-af} ${pl(A.length-af,'хлопець','хлопці','хлопців')}, ${af} ${pl(af,'дівчина','дівчини','дівчат')}</span></div>`:`<div class="hint">Поки нікого.</div>`;
@@ -1473,7 +1476,7 @@ function absRe(){const e=$('abl');if(!e)return R();const c=$('abc');if(c)c.hidde
 function absAll(on){absL().forEach(p=>on?MS.add(p.id):MS.delete(p.id));R()}
 function pRow(p,T,t,cm,sg){const cur=offOn(p,T),nx=!cur&&p.off.filter(o=>o.from>T).sort((a,b)=>a.from<b.from?-1:1)[0],a=t[p.id],ts=tShort(p);
    const lastD=a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'';
-   return `<div class="pr${cur?' na':''}" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm"><b>${esc(p.name)}</b><span class="rk">${RS[p.r]}</span>${sg?`<span class="rk">${esc(p.gone?'вибув':p.g||'без гр.')}</span>`:''}${cm[p.id]?' <span title="Є конфлікт інтересів">⚔</span>':''}<div class="cnt">${ts?esc(ts):'<span class="dng">не допущений до нарядів</span>'} · <b>${a.mo}</b> цього міс. · ${a.tot} всього${lastD?' · ост. '+lastD:''}${cur?' · <span class="dng"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg> '+esc(offTx(cur))+'</span>':nx?' · з '+fd(nx.from)+' недоступний':''}</div></div><span class="chev">›</span></div>`}
+   return `<div class="pr${cur?' na':''}" onclick="openSh({t:'p',id:'${p.id}'})"><div class="nm"><b>${esc(p.name)}</b><span class="rk">${RS[p.r]}</span>${sg?`<span class="rk">${esc(p.gone?'вибув':p.g||'без гр.')}</span>`:''}${cm[p.id]?' <span title="Є конфлікт інтересів">⚔</span>':''}<div class="cnt">${ts?esc(ts):'<span class="dng">не допущений до нарядів</span>'} · <b>${a.mo}</b> ${MONTH===curMonth()?'цього міс.':'за '+MN[+MONTH.slice(5)-1].toLowerCase()} · ${a.tot} всього${lastD?' · ост. '+lastD:''}${cur?' · <span class="dng"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" style="vertical-align:-2px"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg> '+esc(offTx(cur))+'</span>':nx?' · з '+fd(nx.from)+' недоступний':''}</div></div><span class="chev">›</span></div>`}
 /* пошук: оновлює лише результати, щоб поле не втрачало фокус */
 let PQ='';
 function pResults(){const q=PQ.trim().toLowerCase().replace(/['’ʼ`]/g,'');if(!q)return '';
