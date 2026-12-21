@@ -36,8 +36,8 @@ const baseT=T=>{if(!T)return T;const L=isCH(T)?S.types.filter(isCH):isDK(T)?S.ty
 const dkOf=C=>S.types.find(t=>isDK(t)&&t.pair===C.id);
 /* назва чергової служби — з назви ЧК: «Черговий курсу(1 поверх)» → «Чергова служба (1 поверх)» */
 const csN=C=>{const m=String(C.name||'').replace(/^\s*черговий\s+курсу\s*/i,'').trim(),k=S.types.filter(isCH).indexOf(C);return'Чергова служба'+(m?' '+m:k>0?' '+(k+1):'')};
-/* ПЧФ — окремий допуск (позначка «<id ЧФ>~p» у p.t) */
-const canPF=(p,T)=>Array.isArray(p.t)&&p.t.includes(T.id+'~p')&&!gOff(T,p.g);
+/* помічник (ПЧФ, ПЧГ) — окремий допуск (позначка «<id наряду>~p» у p.t) */
+const canPF=(p,T)=>Array.isArray(p.t)&&p.t.includes(T.id+'~p')&&!gOff(T,p.g)&&(!T.sex||p.k===T.sex);
 const can=(p,T)=>{if(T.man)return!T.sex||p.k===T.sex;const B=baseT(T);return Array.isArray(p.t)&&p.t.includes(B.id)&&!gOff(B,p.g)&&(!B.sex||p.k===B.sex)};
 const SEXL={'':'хлопці й дівчата',m:'лише хлопці',f:'лише дівчата'};
 const isLead=p=>p&&p.r!=='sol';
@@ -48,7 +48,10 @@ const RORD=['sol','msg','sgt','ssg','gsg'],rnk=p=>p?RORD.indexOf(p.r):-1;
 function leadTop(x,T){const sl=T&&T.lead&&x.s[T.id];if(!sl||!PP(sl.ids[0]))return;let b=0;sl.ids.forEach((v,j)=>{if(rnk(PP(v))>rnk(PP(sl.ids[b])))b=j});
  if(b)for(const L of[sl.ids,sl.pin]){const t=L[0];L[0]=L[b];L[b]=t}}
 /* ЧК і ДК: ієрархія звань. ЧК солдат → ДК лише солдати; ЧК сержант → ДК або всі солдати, або всі сержанти не вищі за ЧК */
-const isCF=T=>!!T&&!T.man&&(T.short==='ЧФ'||/черговий факультет/i.test(T.name));
+/* наряди «черговий + помічник»: факультету (ЧФ і ПЧФ) та гуртожитку (ЧГ і ПЧГ, лише хлопці) */
+const isCG=T=>!!T&&T.id==='chg';
+const isCF=T=>!!T&&!T.man&&(isCG(T)||T.short==='ЧФ'||/черговий факультет/i.test(T.name));
+const pfS=T=>isCG(T)?'ПЧГ':'ПЧФ',pfN=T=>isCG(T)?'Помічник чергового гуртожитку':'Помічник чергового факультету',cfS=T=>isCG(T)?T.short:'ЧФ';
 /* вартова служба: наряди ставляться лише вручну (T.man), рахуються в обліку */
 /* помічник чергового військової частини: завжди одна людина, хлопець чи дівчина, з допущених */
 const isPV=T=>!!T&&T.id==='pchv';
@@ -92,7 +95,7 @@ function compIssue(x,T){const comp=compOf(x,T),sl=x.s[T.id];if(!comp||!sl||sl.id
  if(T.same&&new Set(P.map(grp)).size===1){const g=grp(P[0]);if(CATS.some(k=>(need[k]||0)>active().filter(p=>p.k===k&&grp(p)===g&&can(p,T)).length))return''}
  return`${T.short}: ${txt(have)} замість ${txt(need)}`}
 const slN=(sl,T)=>sl&&sl.n>0?sl.n:T.slots;
-const slLbl=(T,sl,j)=>isPR(T)?T.short:isCF(T)?(j===0?'ЧФ':'ПЧФ'):T.lead&&j===0?T.short+' · старший':(sl.ids.length>1?T.short+' '+(j+1):T.short);
+const slLbl=(T,sl,j)=>isPR(T)?T.short:isCF(T)?(j===0?cfS(T):pfS(T)):T.lead&&j===0?T.short+' · старший':(sl.ids.length>1?T.short+' '+(j+1):T.short);
 const gName=g=>g?'Група '+g:'Без групи';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* значення всередині '…' в onclick/onchange: esc() там не досить — браузер розкодовує &#39; назад у лапку до запуску коду */
@@ -130,7 +133,7 @@ function normType(t,i){
  t.slots=Math.max(1,Math.min(10,t.slots|0||1));
  t.cats=(Array.isArray(t.cats)?t.cats:[]).filter(k=>CATS.includes(k));if(!t.cats.length)t.cats=['m','f'];
  t.comp=typeof t.comp==='string'&&t.comp.length===t.slots&&t.comp.split('').every(k=>t.cats.includes(k))?t.comp:'';
- t.same=!!t.same;t.cnt=t.cnt!==false;t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=''}if(isCH(t)||isPV(t)){t.slots=1;t.sex=''}t.man=!!t.man;if(t.man)t.cnt=true;if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);
+ t.same=!!t.same;t.cnt=t.cnt!==false;t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=isCG(t)?'m':''}if(isCH(t)||isPV(t)){t.slots=1;t.sex=''}t.man=!!t.man;if(t.man)t.cnt=true;if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);
  t.wd=[...new Set((Array.isArray(t.wd)?t.wd:ALLWD).filter(n=>Number.isInteger(n)&&n>=0&&n<=6))];
  if(typeof t.o!=='number')t.o=i;return t}
 function normSlot(sl,n){const I=Array.isArray(sl.ids)?sl.ids:[];sl.ids=Array.from({length:n},(_,j)=>typeof I[j]==='string'?I[j]:'');if(!Array.isArray(sl.pin))sl.pin=[];sl.pin=sl.ids.map((v,j)=>!!v&&!!(sl.pin||[])[j]);return sl}
@@ -143,8 +146,9 @@ function migrate(s){
   vd:Math.max(0,Math.min(366,old.vd|0))};
  if(!Array.isArray(s.types)||!s.types.length){s.types=DEF_TYPES();if(old.comp&&combos(s.types[1]).includes(old.comp))s.types[1].comp=old.comp}
  s.types=s.types.filter(t=>t&&typeof t==='object').map(normType).sort((a,b)=>a.o-b.o);
- /* вбудований наряд: сам у жоден день не ставиться (wd порожній), нікому не дозволений, поки не позначать у картках */
+ /* вбудовані наряди (ПЧЧ, ЧГ): самі в жоден день не ставляться (wd порожній), нікому не дозволені, поки не позначать у картках */
  if(!s.types.some(t=>t.id==='pchv'||/помічник\s+чергов\S*\s+(військов\S*\s+)?частин/i.test(t.name)))s.types.push(normType({id:'pchv',name:'Помічник чергового військової частини',short:'ПЧЧ',slots:1,cats:['m','f'],comp:'',same:false,cnt:true,fix:true,wd:[]},s.types.length));
+ if(!s.types.some(t=>t.id==='chg'||/^\s*черговий\s+(по\s+)?гуртожит/i.test(t.name)))s.types.push(normType({id:'chg',name:'Черговий гуртожитку',short:'ЧГ',slots:2,cats:['m','f'],comp:'',sex:'m',same:false,cnt:true,fix:true,wd:[]},s.types.length));
  s.types.forEach((t,i)=>t.o=i);
  s.conf=(Array.isArray(s.conf)?s.conf:[]).filter(c=>c&&c.a&&c.b&&c.a!==c.b).map(c=>({id:c.id||uid('c'),a:c.a,b:c.b,note:String(c.note||'')}));
  s.people=s.people.filter(p=>p&&typeof p==='object');
@@ -162,7 +166,7 @@ function migrate(s){
   if(p.k==='ch')p.k='m';
  });
  /* категорії видів наряду тепер лише для складу «дівчата/хлопці» */
- s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;/* ЧП: завжди лише хлопці, зі старшим і змішаним складом; РЇ: завжди змішаний склад; іншим — ні */t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=''}if(isCH(t)||isPV(t)){t.slots=1;t.sex=''}t.man=!!t.man;if(t.man)t.cnt=true;if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.pair!=null)t.pair=String(t.pair);t.noG.forEach(g=>s.set.goff.push({id:uid('g'),g,t:t.id,a:'',b:''}));t.noG=[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
+ s.types.forEach(t=>{t.cats=['f','m'];t.sex=['m','f'].includes(t.sex)?t.sex:'';t.lead=!!t.lead;t.mix=!!t.mix;/* ЧП: завжди лише хлопці, зі старшим і змішаним складом; РЇ: завжди змішаний склад; іншим — ні */t.lead=isCP(t);t.mix=isCP(t)||isRI(t);if(t.mix)t.same=false;if(isCF(t)){t.slots=2;t.same=false;t.comp='';t.sex=isCG(t)?'m':''}if(isCH(t)||isPV(t)){t.slots=1;t.sex=''}t.man=!!t.man;if(t.man)t.cnt=true;if(isDK(t))t.same=true;if(isCP(t))t.comp='';/* в обліку й ліміті рахуються всі наряди, крім ЧП */t.cnt=!isCP(t);t.noG=Array.isArray(t.noG)?t.noG.map(String):[];if(t.pair!=null)t.pair=String(t.pair);t.noG.forEach(g=>s.set.goff.push({id:uid('g'),g,t:t.id,a:'',b:''}));t.noG=[];if(t.comp&&!/^[fm]+$/.test(t.comp))t.comp=''});
  const TT={};s.types.forEach(t=>TT[t.id]=t);
  for(const d in s.days){
   let x=s.days[d];
@@ -406,7 +410,7 @@ function allSlots(x){const r=[];
  for(const tid in x.s)if(!TY(tid))x.s[tid].ids.forEach((v,j)=>r.push(['t:'+tid,j,v,true,'видалений наряд']));
  x.ex.forEach((e,i)=>e.ids.forEach((v,j)=>r.push(['e:'+i,j,v,!e.nc,e.n])));return r}
 /* назва наряду для людини — без номера місця: «ДК», а не «ДК2» чи «ДК3» (будь-який днювальний — просто «ДК») */
-const dutyLbl=z=>{const T=z[0].startsWith('t:')&&TY(z[0].slice(2));return!T||(T.lead&&z[1]===0)?z[4]:isCF(T)?(z[1]?'ПЧФ':T.short):isDK(T)?baseT(T).short:T.short};
+const dutyLbl=z=>{const T=z[0].startsWith('t:')&&TY(z[0].slice(2));return!T||(T.lead&&z[1]===0)?z[4]:isCF(T)?(z[1]?pfS(T):T.short):isDK(T)?baseT(T).short:T.short};
 const allIds=x=>allSlots(x).map(s=>s[2]).filter(Boolean);
 const cntIds=x=>allSlots(x).filter(s=>s[3]&&s[2]).map(s=>s[2]);
 function emptyCount(d,x){let n=0;activeTypes(d,x).forEach(T=>{if(T.man)return;const sl=x.s[T.id];n+=sl?sl.ids.filter(v=>!v).length:T.slots});x.ex.forEach(e=>n+=e.ids.filter(v=>!v).length);return n}
@@ -696,7 +700,7 @@ function issues0(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set(),IM=new Se
   if(seen[i]){out.push(`${p.name} стоїть двічі (${seen[i]} і ${lab})`);return}
   seen[i]=lab;ids.add(i);
   /* без допуску, але поставлений вручну (📌, «Інші курсанти») — це свідомий вибір, зауваження не показуємо */
-  if(key.startsWith('t:')){const T=TY(key.slice(2)),pf=T&&isCF(T)&&j>0;if(T&&!pinAt(x,key,j)&&!(pf?canPF(p,T):can(p,T)))out.push(`${p.name} — не допущений до «${pf?'ПЧФ':T.short}»`)}
+  if(key.startsWith('t:')){const T=TY(key.slice(2)),pf=T&&isCF(T)&&j>0;if(T&&!pinAt(x,key,j)&&!(pf?canPF(p,T):can(p,T)))out.push(`${p.name} — не допущений до «${pf?pfS(T):T.short}»`)}
   const o=offOn(p,d);if(o)out.push(`${p.name} — недоступний${o.note?' ('+o.note+')':''}`);
   const st=ix.days[i];if(st&&(st.has(dn-1)||st.has(dn+1)))out.push(`${p.name} — наряд день у день`);
   const n=ix.ord[i+'|'+d];if(n>S.set.max)out.push(`${p.name} — ${n}-й наряд за місяць (ліміт ${S.set.max})`);
@@ -951,7 +955,7 @@ function chip(id,pin,showPin,hl,d){if(!id)return '<span class="ch em">—</span>
 function dayCard(d,x,iss,T,o){o=o||{};const c=['day'];if(we(d))c.push('we');if(d===T)c.push('td');if(d<T&&!o.nodim)c.push('past');if(iss.length&&canEdit())c.push('bad');
  x=x||ND();const fut=d>=T&&canEdit(),hl=o.hl||ME;
  let b=shownTypes(d,x).map(Ty=>{const sl=x.s[Ty.id]||{ids:Array(Ty.slots).fill(''),pin:[]};
-  if(isCF(Ty))return sl.ids.map((v,j)=>`<div class="ln"><span class="tg">${j?'ПЧФ':'ЧФ'}</span>${chip(v,sl.pin[j],fut,hl,d)}</div>`).join('');
+  if(isCF(Ty))return sl.ids.map((v,j)=>`<div class="ln"><span class="tg">${j?pfS(Ty):cfS(Ty)}</span>${chip(v,sl.pin[j],fut,hl,d)}</div>`).join('');
   return `<div class="ln"><span class="tg">${esc(Ty.short)}</span>${sl.ids.map((v,j)=>chip(v,sl.pin[j],fut,hl,d)).join('')}</div>`}).join('');
  x.ex.forEach(e=>b+=`<div class="ln"><span class="tg x">${esc(e.n)}</span>${e.ids.map((v,j)=>chip(v,e.pin[j],fut,hl,d)).join('')}${e.nc?'<small class="mu">не рах.</small>':''}</div>`);
  if(!b)b='<div class="ln mu" style="font-size:14px">нарядів немає</div>';
@@ -961,7 +965,7 @@ function setupWarn(){const w=[],a=active();
  if(!S.types.length){w.push('Немає жодного виду наряду — натисніть «Види нарядів».');return w}
  const n=dim(MONTH),mx=S.set.max;let need=0;
  S.types.forEach(T=>{const P=a.filter(p=>can(p,T));
-  if(P.length<T.slots&&!(isPV(T)&&!T.wd.length))w.push(`«${T.name}»: потрібно ${T.slots} ${pl(T.slots,'людина','людини','людей')}, а допущено до нього ${P.length}. Позначте, хто може заступати, — у «Види нарядів» або в картці людини.`);
+  if(P.length<T.slots&&!((isPV(T)||isCG(T))&&!T.wd.length))w.push(`«${T.name}»: потрібно ${T.slots} ${pl(T.slots,'людина','людини','людей')}, а допущено до нього ${P.length}. Позначте, хто може заступати, — у «Види нарядів» або в картці людини.`);
   if(T.cnt){let k=0;for(let i=1;i<=n;i++)if(T.wd.includes(dow(MONTH+'-'+pad(i))))k++;need+=k*T.slots}});
  const capAll=a.length*mx;
  if(need>capAll)w.push(`Людей замало: на місяць потрібно ${need} місць у нарядах, а ${a.length} × ${mx} = ${capAll}. Частина місць лишиться порожньою — збільште ліміт у ⚙ або додайте людей.`);
@@ -1202,7 +1206,7 @@ function sheetTypes(){if(!canEdit())return null;
  /* ЧК + ДК (і ЧК2 + ДК2) — однією карткою «Чергова служба» */
  const tBody=T=>{const cb=combos(T);return`  <label class="fld"><span>Назва</span><input type="text" value="${esc(T.name)}" onchange="setT('${T.id}','name',this.value)"></label>
   <label class="fld"><span>Скорочення</span><input type="text" maxlength="6" value="${esc(T.short)}" onchange="setT('${T.id}','short',this.value)"></label>
-  ${isCH(T)||isPV(T)?'':isCF(T)?'<div class="fld"><span>Склад</span><b>ЧФ (черговий) і ПЧФ (помічник)</b></div>':`<label class="fld"><span>Скільки людей</span><input type="number" min="1" max="10" value="${T.slots}" onchange="setT('${T.id}','slots',this.value)"></label>`}
+  ${isCH(T)||isPV(T)?'':isCF(T)?'<div class="fld"><span>Склад</span><b>'+esc(cfS(T))+' (черговий) і '+pfS(T)+' (помічник)'+(isCG(T)?', лише хлопці':'')+'</b></div>':`<label class="fld"><span>Скільки людей</span><input type="number" min="1" max="10" value="${T.slots}" onchange="setT('${T.id}','slots',this.value)"></label>`}
   ${isCH(T)||isCF(T)||isPV(T)?'':`<label class="fld"><span>Хто може</span><select onchange="setT('${T.id}','sex',this.value)">${['','m','f'].map(v=>`<option value="${v}"${T.sex===v?' selected':''}>${SEXL[v][0].toUpperCase()+SEXL[v].slice(1)}</option>`).join('')}</select></label>`}
   ${T.man&&!isVS(T)?'<div class="hint">Ставиться лише вручну — у вікні дня (кількість людей там же). Може заступати будь-хто. Рахується в обліку і статистиці.</div>':permBlock(T)}
   ${cb.length&&!isCF(T)&&!isCP(T)?`<label class="fld"><span>Склад за замовч.</span><select onchange="setT('${T.id}','comp',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${T.comp===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`:''}
@@ -1246,7 +1250,7 @@ function setT(id,f,v){const T=TY(id);if(!T)return;
  else T[f]=v;
  save();R()}
 function permBlock(T){const a=active();let n=a.filter(p=>can(p,T)).length,G=groups(),B=baseT(T);
- if(isCF(T)){const m=a.filter(p=>canPF(p,T)).length;n=n+'</b> як ЧФ і <b>'+m+'</b> як ПЧФ<b>'}
+ if(isCF(T)){const m=a.filter(p=>canPF(p,T)).length;n=n+'</b> як '+esc(cfS(T))+' і <b>'+m+'</b> як '+pfS(T)+'<b>'}
  if(B!==T)return`<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length} — ті самі люди, що й у «${esc(B.name)}» (${esc(B.short)}). Окремо не налаштовується: змінюйте допуски в ${esc(B.short)}.</div>`;
  return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. Окремо для кожного — у картці людини (вкладка «Люди»). Щоб група якийсь час не заступала — вкладка «Графік» → «Налаштування графіка» → «Хто не заступає».</div>`}
 function setPerm(p,tid,on){p.t=p.t.filter(i=>i!==tid);if(on)p.t.push(tid)}
@@ -1417,7 +1421,7 @@ function addForm(){return `<div>
  <div class="seg">${SEX.map(k=>`<button class="${ADD.k===k?'on':''}" onclick="ADD.k='${k}';R()">${K1[k]}</button>`).join('')}</div>
  <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(ADD.g)}" placeholder="напр., 431" oninput="ADD.g=this.value"></label>${gList()}
  <label class="fld"><span>Звання</span><select onchange="ADD.r=this.value">${rkOpts(ADD.r)}</select></label>
- ${S.types.length?`<div class="hint">Може заступати:</div><div>${S.types.filter(Ty=>!Ty.man&&baseT(Ty)===Ty).flatMap(Ty=>isCF(Ty)?[Ty,{id:Ty.id+'~p',name:'Помічник чергового факультету'}]:[Ty]).map(Ty=>`<label class="chk"><input type="checkbox"${addTs().includes(Ty.id)?' checked':''} onchange="addTt('${Ty.id}',this.checked)"> ${esc(Ty.name)}</label>`).join('')}</div>`:''}
+ ${S.types.length?`<div class="hint">Може заступати:</div><div>${S.types.filter(Ty=>!Ty.man&&baseT(Ty)===Ty&&(!Ty.sex||Ty.sex===ADD.k)).flatMap(Ty=>isCF(Ty)?[Ty,{id:Ty.id+'~p',name:pfN(Ty)}]:[Ty]).map(Ty=>`<label class="chk"><input type="checkbox"${addTs().includes(Ty.id)?' checked':''} onchange="addTt('${Ty.id}',this.checked)"> ${esc(Ty.name)}</label>`).join('')}</div>`:''}
  <button class="pri" id="addb" onclick="addP()">${addLbl()}</button>
  <div class="hint">Усім доданим за раз будуть однакові стать, група, звання й наряди — потім можна змінити, натиснувши на людину.</div></div>`}
 function addLbl(){const n=ADD.tx.split('\n').filter(s=>s.trim()).length;return n>1?`Додати ${n} ${pl(n,'людину','людини','людей')}`:'Додати'}
@@ -1436,7 +1440,7 @@ function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(M
  <label class="fld"><span>Група</span><input type="text" list="glist" value="${esc(p.g)}" onchange="setG('${id}',this.value)"></label>${gList()}
  <label class="fld"><span>Звання</span><select onchange="rk('${id}',this.value)">${rkOpts(p.r)}</select></label>
  <div class="st">Може заступати</div>
- ${S.types.length?S.types.filter(Ty=>!Ty.man&&baseT(Ty)===Ty&&(!Ty.sex||Ty.sex===p.k)).map(Ty=>`<label class="chk"><input type="checkbox"${(p.t||[]).includes(Ty.id)?' checked':''} onchange="pPerm('${id}','${Ty.id}',this.checked)"> ${esc(Ty.name)} (${esc(Ty.short)})${gOff(Ty,p.g)?` <span class="mu">— група ${esc(p.g)} зараз не заступає</span>`:''}</label>${isCF(Ty)?`<br><label class="chk"><input type="checkbox"${canPF(p,Ty)||(p.t||[]).includes(Ty.id+'~p')?' checked':''} onchange="pPerm('${id}','${Ty.id}~p',this.checked)"> Помічник чергового факультету (ПЧФ)</label>`:''}`).join('<br>'):'<div class="hint">Видів нарядів ще немає.</div>'}
+ ${S.types.length?S.types.filter(Ty=>!Ty.man&&baseT(Ty)===Ty&&(!Ty.sex||Ty.sex===p.k)).map(Ty=>`<label class="chk"><input type="checkbox"${(p.t||[]).includes(Ty.id)?' checked':''} onchange="pPerm('${id}','${Ty.id}',this.checked)"> ${esc(Ty.name)} (${esc(Ty.short)})${gOff(Ty,p.g)?` <span class="mu">— група ${esc(p.g)} зараз не заступає</span>`:''}</label>${isCF(Ty)?`<br><label class="chk"><input type="checkbox"${canPF(p,Ty)||(p.t||[]).includes(Ty.id+'~p')?' checked':''} onchange="pPerm('${id}','${Ty.id}~p',this.checked)"> ${pfN(Ty)} (${pfS(Ty)})</label>`:''}`).join('<br>'):'<div class="hint">Видів нарядів ще немає.</div>'}
  <div class="row2" style="margin-top:8px;align-items:center"><input type="text" id="nt" list="tlist" placeholder="Свій наряд, напр. черговий факультету" onkeydown="if(event.key==='Enter')pNewT('${id}',this.value)"><button class="sec" style="width:auto" onclick="pNewT('${id}',$('nt').value)">＋ Додати</button></div><datalist id="tlist">${S.types.filter(Ty=>!isPR(Ty)).map(Ty=>`<option value="${esc(Ty.name)}">`).join('')}</datalist>
  <div class="hint">Впишіть назву наряду: якщо такого ще немає, його буде створено. Щоб людина заступала туди замість іншого наряду, зніміть галочку з того наряду.</div>
  <div class="st">Коли не може заступати</div>`
@@ -1536,8 +1540,8 @@ function delConf(id){snap();S.conf=S.conf.filter(c=>c.id!==id);save();R()}
 /* ---------- статистика: таблиці по днях місяця (як у паперових відомостях) ---------- */
 let STV='ch';
 const isSgt=p=>p.r&&p.r!=='sol';
-function stLists(){const A=active(),CH=S.types.find(isCH),DK=S.types.find(isDK),CFt=S.types.find(isCF),G0=groups(),L=[];
- if(CH)L.push(['ch','ЧК, ЧФ, ПЧФ',A.filter(p=>can(p,CH)||(CFt&&(can(p,CFt)||canPF(p,CFt))))]);
+function stLists(){const A=active(),CH=S.types.find(isCH),DK=S.types.find(isDK),CFs=S.types.filter(isCF),dorm=CFs.some(T=>isCG(T)&&A.some(p=>can(p,T)||canPF(p,T))),G0=groups(),L=[];
+ if(CH)L.push(['ch','ЧК, ЧФ, ПЧФ'+(dorm?', ЧГ, ПЧГ':''),A.filter(p=>can(p,CH)||CFs.some(T=>can(p,T)||canPF(p,T)))]);
  if(DK)L.push(['dm','Хлопці',A.filter(p=>p.k==='m'&&can(p,DK))],['df','Дівчата',A.filter(p=>p.k==='f'&&can(p,DK))]);
  G0.forEach(g=>L.push(['g:'+g,g||'Без групи',A.filter(p=>p.g===g)]));return L}
 function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===STV))STV=L[0][0];
@@ -1559,7 +1563,7 @@ function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===
  /* весь місяць одразу: рядок з прізвищем, під ним смужка з 28–31 клітинок на всю ширину */
  const tipOf=(p,d)=>{const du=duty[p.id+'|'+d],o=offOn(p,d);return du?du.map(c=>c.n).join(', '):o?(o.hold?'не заступає безстроково':(o.note||'відсутній'))+(o.note&&o.hold?' ('+o.note+')':''):canEdit()?'вільний':vis(d)?'наряду немає':'ще не опубліковано'};
  const WK={};DS.forEach((d,i)=>{WK[d]=i%2?'b':'a'});
- const leg=`<div class="sgl">${stLeg.map(([k,c,n])=>`<span><i style="background:${c}">${esc(k)}</i>${esc(n.replace('Черговий ','Черг. ').replace('Помічник чергового факультету','Пом. ЧФ'))}</span>`).join('')}${canEdit()?'<span><i class="off"></i>не може</span>':''}<span><i class="w"></i>вихідний</span></div>`;
+ const leg=`<div class="sgl">${stLeg.map(([k,c,n])=>`<span><i style="background:${c}">${esc(k)}</i>${esc(n.replace('Черговий ','Черг. ').replace('Помічник чергового факультету','Пом. ЧФ').replace('Помічник чергового гуртожитку','Пом. ЧГ'))}</span>`).join('')}${canEdit()?'<span><i class="off"></i>не може</span>':''}<span><i class="w"></i>вихідний</span></div>`;
  const hd=`<div class="sgr sgd">${DS.map(d=>{const n=+d.slice(8);return `<span class="${WK[d]} ${we(d)?'w':''}${d===T?' td':''}"><b>${n}</b><small>${WD[dow(d)].slice(0,2)}</small></span>`}).join('')}</div>`;
  h+=`<div class="sgt" style="--n:${N}"><div class="sgh">${leg}${hd}</div>`;
  P.forEach(p=>{const zm=tm[p.id]?tm[p.id].mo:0,mm=tp[p.id]?tp[p.id].mo:0;
@@ -1572,7 +1576,8 @@ let STM='grid',STS='g',STQ='';
 function stF(){const q=STQ.trim().toLowerCase();document.querySelectorAll('.sgp').forEach(e=>e.hidden=!!q&&!e.dataset.n.includes(q))}
 /* код і колір наряду для статистики */
 const STC=['#7c6cff','#2f9e8f','#e8890c','#d94c7a','#3d8bfd','#8a5a2b','#5aa02c','#9b59b6','#c0392b','#16a085'];
-function stCode(T,pf){if(pf)return{k:'ф',c:'#b8860b',s:'ПЧФ',n:'Помічник чергового факультету'};
+function stCode(T,pf){if(isCG(T))return pf?{k:'г',c:'#64748b',s:pfS(T),n:pfN(T)}:{k:'Г',c:'#0b7fab',s:T.short,n:T.name};
+ if(pf)return{k:'ф',c:'#b8860b',s:'ПЧФ',n:'Помічник чергового факультету'};
  if(isPR(T))return{k:'ПР',c:'#c0392b',s:T.short,n:T.name};
  const k=isCH(T)?'К':isDK(T)?'Д':isCP(T)?'П':isRI(T)?'Р':isCF(T)?'Ф':isVS(T)?'В':(T.short||'?')[0];
  const c=isCH(T)?STC[0]:isDK(T)?STC[1]:isCP(T)?STC[2]:isRI(T)?STC[3]:isCF(T)?STC[4]:isVS(T)?STC[6]:isPV(T)?STC[5]:STC[(S.types.indexOf(T)+7)%STC.length];
