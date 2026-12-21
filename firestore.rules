@@ -71,6 +71,27 @@ service cloud.firestore {
       allow write: if isEditor();
     }
 
+    // Технічна підтримка: глядач пише від свого імені й читає лише власну переписку;
+    // редактор читає все, відповідає (ed == true) і позначає звернення закритим (ok). Змінити чи видалити текст не може ніхто.
+    function supText() {
+      return request.resource.data.keys().hasOnly(['u', 'ed', 'tx', 't'])
+        && request.resource.data.u is string && request.resource.data.u.size() <= 200
+        && request.resource.data.tx is string
+        && request.resource.data.tx.size() >= 1 && request.resource.data.tx.size() <= 1000
+        && request.resource.data.t == request.time;
+    }
+    match /support/{id} {
+      allow read: if isEditor() || (isViewer() && resource.data.u == request.auth.token.email);
+      allow create: if isViewer() && supText()
+                    && request.resource.data.u == request.auth.token.email
+                    && request.resource.data.ed == false;
+      allow create: if isEditor() && supText() && request.resource.data.ed == true;
+      allow update: if isEditor()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok'])
+                    && request.resource.data.ok == true;
+      allow delete: if false;
+    }
+
     // Список додаткових редакторів: бачить редактор, змінює лише власник.
     match /admin/{id} {
       allow read: if isEditor();

@@ -8,7 +8,7 @@ if (cfg) {
     const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
     const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
     const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDoc, getDocs, deleteDoc, query, orderBy } = fs;
+    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDoc, getDocs, deleteDoc, query, orderBy, where, limit, serverTimestamp } = fs;
 
     const app = initializeApp(cfg);
     const auth = getAuth(app);
@@ -34,6 +34,13 @@ if (cfg) {
     const pubRef = doc(db, 'pub', 'main');
     const pubMonthsRef = collection(db, 'pub', 'main', 'months');
     const accessRef = collection(db, 'access');
+    /* технічна підтримка: support/{id} = {u: пошта глядача, ed: відповідь редактора?, tx, t, ok?: закрито} */
+    const supRef = collection(db, 'support');
+    const supWatch = (q) => onSnapshot(q, (s) => {
+      const L = [];
+      s.forEach((d) => { const v = d.data({ serverTimestamps: 'estimate' }); L.push({ id: d.id, u: v.u, ed: !!v.ed, tx: v.tx, ok: !!v.ok, t: v.t && v.t.toMillis ? v.t.toMillis() : Date.now() }); });
+      if (window.onCloudSupport) window.onCloudSupport(L);
+    }, (e) => { console.error(e); if (window.onCloudSupport) window.onCloudSupport(null); });
     let unsub = [];
 
     window.CLOUD = {
@@ -74,6 +81,15 @@ if (cfg) {
         if (o.delAccess) b.delete(doc(accessRef, o.delAccess));
         if (o.setAccess) b.set(doc(accessRef, o.setAccess.email), o.setAccess);
         b.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['editors|' + o.what] });
+        return b.commit();
+      },
+      /* звернення глядача / відповідь редактора (хто саме відповів — лише в журналі змін, глядач пошти редактора не бачить) */
+      supSend(tx) { return setDoc(doc(supRef), { u: (auth.currentUser.email || '').toLowerCase(), ed: false, tx, t: serverTimestamp() }); },
+      supReply(u, tx, close) {
+        const by = (auth.currentUser && auth.currentUser.email) || '', b = writeBatch(db);
+        if (tx) b.set(doc(supRef), { u, ed: true, tx, t: serverTimestamp() });
+        (close || []).forEach((id) => b.update(doc(supRef, id), { ok: true }));
+        b.set(doc(auditRef), { t: Date.now(), by, n: 1, keys: ['support|' + u + (tx ? '' : '|закрито')] });
         return b.commit();
       },
       logout() { return signOut(auth); },
@@ -142,6 +158,7 @@ if (cfg) {
         unsub.push(...startData({ m: mainDoc, ms: monthsMain }));
         unsub.push(onSnapshot(adminRef, (s) => { const L = s.exists() ? (s.data().list || []) : []; if (!isOwner(u) && !L.includes(email)) { location.reload(); return; } if (window.onCloudEditors) window.onCloudEditors(L, s.exists() ? (s.data().info || []) : []); }, () => {}));
         unsub.push(onSnapshot(accessRef, (s) => { const L = []; s.forEach((d) => L.push(d.data())); if (window.onCloudAccessList) window.onCloudAccessList(L); }, () => {}));
+        unsub.push(supWatch(query(supRef, orderBy('t', 'desc'), limit(400))));
         return;
       }
       /* інший акаунт Google: подає заявку, перегляд відкривається після схвалення редактором */
@@ -159,7 +176,7 @@ if (cfg) {
         }
         const st = s.data().status;
         if (st === 'approved') {
-          if (!dataUn.length) { window.onCloudAuth('vw'); window.onCloudMe(s.data().pid || ''); dataUn = startData({ m: pubRef, ms: pubMonthsRef }); }
+          if (!dataUn.length) { window.onCloudAuth('vw'); window.onCloudMe(s.data().pid || ''); dataUn = startData({ m: pubRef, ms: pubMonthsRef }); dataUn.push(supWatch(query(supRef, where('u', '==', email)))); }
           else window.onCloudMe(s.data().pid || '');
         } else {
           stopData();

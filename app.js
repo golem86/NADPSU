@@ -254,7 +254,40 @@ function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.p
  PUBP=cur;
  for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400),true).catch(e=>{console.error(e);PUBP=null;toast('Не вдалося оновити вітрину для глядачів: '+(e.code||e.message))})}
 /* колбеки з cloud.js */
-window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false}R()};
+window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false;SUP=[];SUPT='';SUPR={};SUPO=''}R()};
+/* ---------- технічна підтримка ----------
+   SUP — повідомлення {id,u,ed,tx,t,ok}: глядач отримує лише свої, редактор — усі; null — недоступно.
+   SUPT — чернетка глядача, SUPR — чернетки відповідей, SUPO — чия переписка відкрита в редактора */
+let SUP=[],SUPT='',SUPR={},SUPO='';
+const LS_SUP='nar_sup',SUPMAX=1000;
+window.onCloudSupport=L=>{SUP=L&&L.sort((x,y)=>x.t-y.t);accBadge();if(SH&&SH.t==='set')safeR()};
+/* переписки: {u, L — повідомлення за часом, w — id звернень без відповіді} */
+function supTh(){const m={};(SUP||[]).forEach(x=>{const h=m[x.u]||(m[x.u]={u:x.u,L:[],w:[]});h.L.push(x);if(x.ed)h.w=[];else if(!x.ok)h.w.push(x.id)});
+ const last=h=>h.L[h.L.length-1].t;return Object.values(m).sort((x,y)=>(y.w.length>0)-(x.w.length>0)||last(y)-last(x))}
+/* скільки нового: у редактора — звернень без відповіді, у глядача — непрочитаних відповідей */
+function supN(){if(MODE!=='cloud'||!SUP)return 0;if(ROLE==='ed')return supTh().filter(h=>h.w.length).length;
+ const s=+localStorage.getItem(LS_SUP)||0;return SUP.filter(x=>x.ed&&x.t>s).length}
+const supDt=t=>{const d=new Date(t);return fd(ymd(d))+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const supMs=(L,ed)=>`<div class="sup">${L.map(x=>`<div class="${x.ed===ed?'me':''}"><small>${x.ed?(ed?'Відповідь':'Технічна підтримка'):(ed?'Звернення':'Ви')} · ${supDt(x.t)}</small>${esc(x.tx)}</div>`).join('')}</div>`;
+const supErr='<div class="hint">Технічна підтримка зараз недоступна. Перевірте інтернет і оновіть сторінку.</div>';
+function supSec(){if(!SUP)return supErr;
+ if(ROLE!=='ed'){const m=Math.max(0,...SUP.filter(x=>x.ed).map(x=>x.t));if(m>(+localStorage.getItem(LS_SUP)||0)){localStorage.setItem(LS_SUP,m);setTimeout(accBadge,0)}
+  return`<div class="hint">Напишіть, що не працює або що потрібно виправити. Відповідь з’явиться тут.</div>${SUP.length?supMs(SUP,false):''}
+  <textarea id="sup_t" rows="3" maxlength="${SUPMAX}" placeholder="Опишіть проблему" oninput="SUPT=this.value;$('sup_b').disabled=!SUPT.trim()">${esc(SUPT)}</textarea>
+  <button class="pri" id="sup_b" style="margin-top:8px" onclick="supSend()"${SUPT.trim()?'':' disabled'}>Надіслати</button>`}
+ const T=supTh();if(!T.length)return'<div class="hint">Звернень ще немає. Глядачі пишуть сюди зі своїх налаштувань.</div>';
+ return T.map(h=>{const p=ACC.find(x=>x.email===h.u)||{},op=SUPO===h.u,l=h.L[h.L.length-1],u=ejs(h.u),nm0=[p.name,p.pat].filter(Boolean).join(' ')||h.u;
+  return`<div class="supc"><button class="foldh" onclick="supOpen('${u}')" aria-expanded="${op}"><span style="min-width:0"><b>${esc(nm0)}</b>${h.w.length?' <b class="bdg">нове</b>':''}<br><span class="mu">${[p.rank,p.grp&&'група '+p.grp,nm0!==h.u&&h.u].filter(Boolean).map(esc).join(' · ')}</span>${op?'':`<span class="supl">${l.ed?'Ви: ':''}${esc(l.tx)}</span>`}</span><span class="mu" style="font-size:13px;white-space:nowrap">${supDt(l.t)} ${op?'▾':'▸'}</span></button>
+  ${op?`<div>${supMs(h.L,true)}<textarea rows="3" maxlength="${SUPMAX}" placeholder="Ваша відповідь" oninput="SUPR['${u}']=this.value;$('sup_b').disabled=!this.value.trim()">${esc(SUPR[h.u]||'')}</textarea>
+  <button class="pri" id="sup_b" style="margin-top:8px" onclick="supReply('${u}')"${(SUPR[h.u]||'').trim()?'':' disabled'}>Відповісти</button>${h.w.length?`<button class="sec sm" style="width:100%;margin-top:6px" onclick="supClose('${u}')">Закрити без відповіді</button>`:''}</div>`:''}</div>`}).join('')}
+function supOpen(u){SUPO=SUPO===u?'':u;R()}
+const supFail=e=>{console.error(e);toast('Не вдалося надіслати: '+(e&&e.code==='permission-denied'?'немає доступу':(e&&(e.code||e.message))||'помилка'))};
+const supBlur=()=>{const e=document.activeElement;if(e&&e.blur)e.blur()};
+function supSend(){const tx=SUPT.trim().slice(0,SUPMAX);if(!tx||ROLE!=='vw')return;SUPT='';supBlur();
+ window.CLOUD.supSend(tx).then(()=>toast('Надіслано ✓')).catch(e=>{if(!SUPT)SUPT=tx;supFail(e);R()});R()}
+function supReply(u){if(!canEdit())return;const tx=(SUPR[u]||'').trim().slice(0,SUPMAX);if(!tx)return;delete SUPR[u];supBlur();
+ window.CLOUD.supReply(u,tx).then(()=>toast('Відповідь надіслано ✓')).catch(e=>{if(!SUPR[u])SUPR[u]=tx;supFail(e);R()});R()}
+function supClose(u){if(!canEdit())return;const h=supTh().find(x=>x.u===u);if(!h||!h.w.length)return;window.CLOUD.supReply(u,'',h.w).then(()=>toast('Звернення закрито')).catch(supFail)}
 /* заявки на перегляд */
 let MELOCK=false;
 /* хто я: для глядача береться з його заявки (пошта прив’язана до людини зі списку) */
@@ -268,7 +301,7 @@ window.onCloudAccess=st=>{ROLE='vw';CST='wait';CWAIT=st;S=migrate(null);
 window.onCloudAccessList=L=>{ACC=L||[];
  /* відхилені записи більше не зберігаємо — прибираємо старі, людина зможе подати заявку заново */
  if(canEdit())ACC.filter(x=>x.status==='denied').forEach(x=>window.CLOUD.delAccess(x.email).catch(()=>{}));ACC=ACC.filter(x=>x.status!=='denied');accBadge();if(SH&&SH.t==='set')safeR()};
-function accBadge(){const b=document.querySelector('button[aria-label="Налаштування"]');if(!b)return;let d=b.querySelector('.accdot');const n=ROLE==='ed'?ACC.filter(x=>x.status==='pending').length:0;
+function accBadge(){const b=document.querySelector('button[aria-label="Налаштування"]');if(!b)return;let d=b.querySelector('.accdot');const n=(ROLE==='ed'?ACC.filter(x=>x.status==='pending').length:0)+supN();
  if(n&&!d){b.style.position='relative';d=document.createElement('i');d.className='accdot';d.style.cssText='position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px var(--bg,#fff)';b.appendChild(d)}
  else if(!n&&d)d.remove()}
 /* форма заявки (для нового користувача) */
@@ -881,7 +914,7 @@ function wDone(k){if(WK!==k||!wOk()){toast('Напишіть слово ПІДТ
 function ask(k){if(CF===k){CF='';return true}CF=k;R();return false}
 function T_(t){tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday()}
 let skipPop=false;
-function openSh(o){const was=!!SH;WK=WW='';if(o&&o.t==='set'&&!(SH&&SH.t==='set'))SETT=o.tab||(ACC.some(x=>x.status==='pending')?'acc':'');if(o&&o.t==='types'&&!(SH&&SH.t==='types'))TOPEN.clear();SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
+function openSh(o){const was=!!SH;WK=WW='';if(o&&o.t==='set'&&!(SH&&SH.t==='set'))SETT=o.tab||(ACC.some(x=>x.status==='pending')?'acc':supN()?'sup':'');if(o&&o.t==='types'&&!(SH&&SH.t==='types'))TOPEN.clear();SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
 function closeSh(){if(!SH)return;SH=null;CF='';if(history.state&&history.state.sh){skipPop=true;history.back()}R()}
 addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}if(SH){SH=null;CF='';R()}});
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSh()});
@@ -1613,10 +1646,11 @@ function setTb(k){SETT=SETT===k?'':k;CF='';WK=WW='';R();const e=$('sb'),b=$('set
  /* розділ вище міг згорнутися — повертаємо заголовок натиснутого в поле зору */
  const y=b.getBoundingClientRect().top-e.getBoundingClientRect().top;if(y<0||y>e.clientHeight*.6)e.scrollTop+=y-12}
 function sheetSet(){const ed=canEdit(),np=ACC.filter(x=>x.status==='pending').length,hd=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`;
- if(!ed)return hd+setSec('me');
- const TB=[['ppl','Додати людей'],['rul','Правила складання'],...(MODE==='cloud'?[['acc','Доступ']]:[]),['bk','Резервні копії'],['me','Профіль']];
- return hd+`<div class="gs sets">${TB.map(([id,t])=>{const op=id===SETT;return`<div id="set_${id}"><button class="foldh" onclick="setTb('${id}')" aria-expanded="${op}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${id==='acc'&&np?`<b class="bdg">${np} ${pl(np,'заявка','заявки','заявок')}</b> `:''}${op?'сховати ▾':'показати ▸'}</span></button>${op?`<div>${setSec(id)}</div>`:''}</div>`}).join('')}</div>`}
+ const ns=supN(),SP=MODE==='cloud'?[['sup','Технічна підтримка']]:[];
+ const TB=ed?[['ppl','Додати людей'],['rul','Правила складання'],...(MODE==='cloud'?[['acc','Доступ']]:[]),...SP,['bk','Резервні копії'],['me','Профіль']]:[...SP,['me','Профіль']];
+ return hd+`<div class="gs sets">${TB.map(([id,t])=>{const op=id===SETT;return`<div id="set_${id}"><button class="foldh" onclick="setTb('${id}')" aria-expanded="${op}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${id==='acc'&&np?`<b class="bdg">${np} ${pl(np,'заявка','заявки','заявок')}</b> `:''}${id==='sup'&&ns&&!(op&&!ed)?`<b class="bdg">${ed?ns+' '+pl(ns,'нове','нові','нових'):'є відповідь'}</b> `:''}${op?'сховати ▾':'показати ▸'}</span></button>${op?`<div>${setSec(id)}</div>`:''}</div>`}).join('')}</div>`}
 function setSec(k){let h='';
+ if(k==='sup')return supSec();
  if(k==='ppl')return h+addForm();
  if(k==='rul')return h+`<label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
  <div class="hint">Понад ліміт автоматично ставить лише тоді, коли інших вільних людей для наряду не лишилось.</div>`+confBox();
