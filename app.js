@@ -1632,12 +1632,12 @@ function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===
  const WK={};DS.forEach((d,i)=>{WK[d]=i%2?'b':'a'});
  const leg=`<div class="sgl">${stLeg.map(([k,c,n])=>`<span><i ${c==='transparent'?'class="np"':`style="background:${c}"`}>${esc(k)}</i>${esc(n.replace('Черговий ','Черг. ').replace('Помічник чергового факультету','Пом. ЧФ').replace('Помічник чергового гуртожитку','Пом. ЧГ'))}</span>`).join('')}${canEdit()?'<span><i class="off"></i>не може</span>':''}<span><i class="w"></i>вихідний</span></div>`;
  const hd=`<div class="sgr sgd">${DS.map(d=>{const n=+d.slice(8);return `<span class="${WK[d]} ${we(d)?'w':''}${d===T?' td':''}"><b>${n}</b><small>${WD[dow(d)].slice(0,2)}</small></span>`}).join('')}</div>`;
- h+=`<div class="sgt" style="--n:${N}"><div class="sgh">${leg}${hd}</div>`;
+ h+=`<div class="hint" style="margin:8px 0 6px">Натисніть на клітинку — хто, коли і що. <b>м/м</b> — нарядів минулого місяця, <b>з/м</b> — за цей місяць. ЧП (Ч) показано, але не враховано.</div><div class="sgt" style="--n:${N}"><div class="sgh">${leg}${hd}</div>`;
  P.forEach(p=>{const zm=tm[p.id]?tm[p.id].mo:0,mm=tp[p.id]?tp[p.id].mo:0;
   h+=`<div class="sgp" data-n="${esc(p.name.toLowerCase())}"${STQ.trim()&&!p.name.toLowerCase().includes(STQ.trim().toLowerCase())?' hidden':''}><div class="sgn"${canEdit()?` onclick="openSh({t:'p',id:'${p.id}'})"`:''}><b>${esc(p.name)}</b><span class="mu">${RS[p.r]||''}${STV.startsWith('g:')?'':' · '+esc(p.g||'')}</span><span class="sgc">м/м ${mm} · з/м <b>${zm}</b></span></div>
   <div class="sgr">${DS.map(d=>{const du=duty[p.id+'|'+d],o=!du&&offOn(p,d),c=[we(d)?'w':'',d===T?'td':'',o?'off':'',du&&du[0].np?'np':''].join(' ').trim();
    return `<span class="${c} ${WK[d]}"${du&&!du[0].np?` style="--c:${du[0].c}"`:''} data-t="${esc(p.name+' · '+fdl(d)+' '+WD[dow(d)]+': '+tipOf(p,d))}" onclick="toast(this.dataset.t)">${du?`<i>${esc(du[0].k)}</i><em>${esc(du.map(c=>c.s).join('+'))}</em>`:''}</span>`}).join('')}</div></div>`});
- h+=`</div><div class="hint" style="margin-top:8px">Натисніть на клітинку — хто, коли і що. <b>м/м</b> — нарядів минулого місяця, <b>з/м</b> — за цей місяць. ЧП (Ч) показано, але не враховано.</div></div>`;
+ h+=`</div></div>`;
  return h}
 let STM='grid',STS='g',STQ='';
 function stF(){const q=STQ.trim().toLowerCase();document.querySelectorAll('.sgp').forEach(e=>e.hidden=!!q&&!e.dataset.n.includes(q))}
