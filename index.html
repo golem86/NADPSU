@@ -334,6 +334,34 @@ button:focus-visible,.chips button:focus-visible,.foldh:focus-visible{outline:2p
 .seg button:not(.on):hover{background:rgba(128,128,128,.12)}
 }
 @media(prefers-reduced-motion:reduce){#hero svg,.skp svg,.skc,.day,.tabs button svg{transition:none}.skc.on::after{animation:none}}
+
+/* рухомі ефекти, версія 234 */
+#fxl{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+#fxl span{position:absolute;line-height:1;color:var(--ac);font-weight:800;will-change:transform,opacity;text-shadow:0 1px 2px rgba(0,0,0,.15)}
+.rpw{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.rpw i{position:absolute;border-radius:50%;background:currentColor}
+#hero{cursor:pointer}
+#scg{transform:translateX(calc(var(--px,0) * -16px));transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.mnav b::after{display:inline-block}
+@keyframes wig{25%{rotate:-14deg;scale:1.15}50%{rotate:10deg;scale:1.2}75%{rotate:-6deg;scale:1}}
+@keyframes bnc{40%{translate:0 -6px;scale:1.15}70%{translate:0 1px;scale:.95}}
+button[aria-label="Налаштування"] svg,#undob svg,#redob svg{transition:transform .45s cubic-bezier(.3,1.6,.5,1)}
+button[aria-label="Налаштування"]:active svg{transform:rotate(120deg)}
+#undob:active:not(:disabled) svg{transform:rotate(-50deg)}
+#redob:active:not(:disabled) svg{transform:rotate(50deg)}
+.mnav b:active::after,.day.td:active::after{animation:wig .6s}
+.tabs button:active svg{animation:bnc .45s}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
+#undob:hover:not(:disabled) svg{transform:rotate(-25deg)}
+#redob:hover:not(:disabled) svg{transform:rotate(25deg)}
+.mnav b:hover::after{animation:wig .7s}
+.day.td:hover::after{animation:wig .7s}
+.tabs button:hover svg{animation:bnc .5s}
+.top .ttl{cursor:pointer}
+.top .ttl:hover{animation:wig .6s}
+}
+@media(prefers-reduced-motion:reduce){#scg{transition:none;transform:none}.rpw,#fxl{display:none}}
 </style>
 </head>
 <body spellcheck="false">
@@ -350,8 +378,8 @@ button:focus-visible,.chips button:focus-visible,.foldh:focus-visible{outline:2p
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=233"></script>
-<script src="app.js?v=233"></script>
-<script type="module" src="cloud.js?v=233"></script>
+<script src="config.js?v=234"></script>
+<script src="app.js?v=234"></script>
+<script type="module" src="cloud.js?v=234"></script>
 </body>
 </html>

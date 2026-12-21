@@ -1278,7 +1278,7 @@ const wBox=(title,txt,btn,act)=>`<div class="warnbox"><b>${title}</b><div style=
 /* чи можна виконувати дію k; після перевірки поле закривається */
 function wDone(k){if(WK!==k||!wOk()){toast('Напишіть слово ПІДТВЕРДИТИ великими літерами');return false}WK=WW='';return true}
 function ask(k){if(CF===k){CF='';return true}CF=k;R();return false}
-function T_(t){tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday()}
+function T_(t){const ch=tab!==t;tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday();if(ch)fxIn(0,14)}
 let skipPop=false;
 function openSh(o){const was=!!SH;WK=WW='';if(o&&o.t==='set'&&!(SH&&SH.t==='set'))SETT=o.tab||(ACC.some(x=>x.status==='pending')?'acc':supN()?'sup':'');if(o&&o.t==='types'&&!(SH&&SH.t==='types'))TOPEN.clear();SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
 function closeSh(){if(!SH)return;SH=null;CF='';if(history.state&&history.state.sh){skipPop=true;history.back()}R()}
@@ -1286,7 +1286,7 @@ addEventListener('popstate',()=>{pkClose();if(skipPop){skipPop=false;return}if(S
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSh()});
 addEventListener('online',()=>R());addEventListener('offline',()=>R());
 const openDay=d=>{if(isDate(d)&&canEdit())openSh({t:'d',d})};
-function mv(s){let[y,m]=MONTH.split('-').map(Number);m+=s;if(m<1){m=12;y--}if(m>12){m=1;y++}CF='';setMonth(y+'-'+pad(m))}
+function mv(s){let[y,m]=MONTH.split('-').map(Number);m+=s;if(m<1){m=12;y--}if(m>12){m=1;y++}CF='';setMonth(y+'-'+pad(m));fxIn(s*28,0)}
 /* графік нового місяця — з початку; у статистиці й людях лишаємося на тому ж рядку, лише міняються дані */
 function setMonth(M){MONTH=M;if(tab==='g'){R();scrollTo(0,0);return}
  const el=()=>document.querySelector('.sgt,.stgrid,#pgr'),e0=el(),y0=scrollY,t0=e0&&y0>0?e0.getBoundingClientRect().top:null;R();const e=el();if(t0!==null&&e)scrollTo(0,Math.max(0,e.getBoundingClientRect().top+scrollY-t0))}
@@ -2147,4 +2147,24 @@ async function chkUpd(auto){if(!APPV||!navigator.onLine)return;
   toast('Вийшла нова версія сайту',{l:'Оновити',f:()=>location.reload()})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)chkUpd(true)});
 setTimeout(()=>chkUpd(true),3000);setInterval(()=>{if(!document.hidden)chkUpd(false)},10*60e3);
+/* ---------- рухомі ефекти, версія 234 ---------- */
+const FXM=matchMedia('(prefers-reduced-motion: reduce)');
+const FXE={ny:['❄','✨','⭐','❅','🎄'],winter:['❄','❅','✦','❆'],spring:['🌸','🌱','✿','🦋'],summer:['🌻','☀️','🦋','🍉'],autumn:['🍁','🍂','🍄','🌰'],love:['❤','💕','💗','💌'],velyk:['🥚','🐣','🌿','🌷'],nadpsu:['★','✦','🛡️','★'],filolog:['А','Ї','Є','Ґ','Ж','Щ','✒️'],psykh:['💭','💡','💜','Ψ'],inzhener:['⚙️','🔩','📐','🔧'],zviazok:['📡','✦','·—·','📻'],std:['✦','★','●','◆']};
+function fxBurst(x,y,n=14,sp=1){if(FXM.matches)return;let L=$('fxl');if(!L){L=document.createElement('div');L.id='fxl';L.setAttribute('aria-hidden','true');document.body.append(L)}
+ const E=FXE[skinOf(SKIN)]||FXE.std;
+ for(let i=0;i<n;i++){const s=document.createElement('span');s.textContent=E[i%E.length];const g=Math.random()*Math.PI*2,d=(40+Math.random()*70)*sp,r=(Math.random()-.5)*540,dx=Math.cos(g)*d,dy=Math.sin(g)*d;
+  s.style.cssText=`left:${x}px;top:${y}px;font-size:${13+Math.random()*12}px`;L.append(s);
+  s.animate([{transform:'translate(-50%,-50%) scale(.2)',opacity:1},{transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) rotate(${r/2}deg) scale(1)`,opacity:1,offset:.5},{transform:`translate(calc(-50% + ${dx*1.25}px),calc(-50% + ${dy+70}px)) rotate(${r}deg) scale(.7)`,opacity:0}],{duration:900+Math.random()*600,easing:'cubic-bezier(.2,.7,.4,1)'});
+  setTimeout(()=>s.remove(),1600)}}
+function fxIn(dx,dy){if(FXM.matches)return;const a=$('app');if(a&&a.animate)a.animate([{transform:`translate(${dx}px,${dy}px)`,opacity:.15},{transform:'none',opacity:1}],{duration:300,easing:'cubic-bezier(.2,.8,.3,1)'})}
+document.addEventListener('pointerdown',e=>{if(FXM.matches||e.button)return;const t=e.target.closest('button,.day,.foldh');if(!t||t.disabled||t.closest('#hero'))return;
+ const b=t.getBoundingClientRect(),z=Math.max(b.width,b.height)*2.2,w=document.createElement('span'),i=document.createElement('i');w.className='rpw';
+ i.style.cssText=`left:${e.clientX-b.left}px;top:${e.clientY-b.top}px;width:${z}px;height:${z}px`;w.append(i);
+ if(getComputedStyle(t).position==='static')t.style.position='relative';t.append(w);
+ i.animate([{transform:'translate(-50%,-50%) scale(0)',opacity:.3},{transform:'translate(-50%,-50%) scale(1)',opacity:0}],{duration:600,easing:'ease-out'});setTimeout(()=>w.remove(),650)},{passive:true});
+document.addEventListener('click',e=>{const t=e.target;
+ if(t.closest('#hero'))fxBurst(e.clientX,e.clientY,16);
+ else if(t.closest('.top .ttl'))fxBurst(e.clientX,e.clientY,10,.8);
+ else{const c=t.closest('.skc');if(c&&e.clientX)fxBurst(e.clientX,e.clientY,14)}});
+{const hr=$('hero');if(hr){hr.addEventListener('pointermove',e=>{const b=hr.getBoundingClientRect();hr.style.setProperty('--px',((e.clientX-b.left)/b.width-.5).toFixed(3))});hr.addEventListener('pointerleave',()=>hr.style.setProperty('--px','0'))}}
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
