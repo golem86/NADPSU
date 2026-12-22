@@ -526,7 +526,9 @@ const inSem=(r,d)=>d>=r.a&&(!r.b||d<=r.b);
    sem — для «Підсумків»: лише цей семестр і лише наряди, що вже відбулися */
 function stats(M,sem){const T0=today(),Q=sem||semOf(M.length>7?M:M===T0.slice(0,7)?T0:M+'-'+pad(dim(M))),sr=[Q.a?dnum(Q.a):0,Q.b?dnum(Q.b):9e9];M=M.slice(0,7);
  const t={};S.people.forEach(p=>t[p.id]={tot:0,we:0,mo:0,days:new Set(),last:0,cd:[],wd:[],sr});
- for(const d in S.days){const inS=inSem(Q,d);if(sem&&(d>=T0||!inS))continue;const x=S.days[d],dn=dnum(d),w=we(d),inM=d.startsWith(M);
+ for(const d in S.days){const inS=inSem(Q,d);if(sem&&(d>=T0||(Q.b&&d>Q.b)))continue;const x=S.days[d],dn=dnum(d),w=we(d),inM=d.startsWith(M);
+  /* «Підсумки»: з попередніх семестрів — лише дата останнього наряду */
+  if(sem&&!inS){new Set(cntIds(x)).forEach(i=>{const a=t[i];if(a&&dn>a.last)a.last=dn});continue}
   new Set(allIds(x)).forEach(i=>{const a=t[i];if(a)a.days.add(dn)});
   new Set(cntIds(x)).forEach(i=>{const a=t[i];if(!a)return;if(inS)a.tot++;a.cd.push(dn);if(w){if(inS)a.we++;a.wd.push(dn)}if(inM)a.mo++;if(dn>a.last)a.last=dn})}
  return t}
@@ -542,10 +544,10 @@ const inP=(L,r)=>{let n=0;for(const v of L)if(v>=r[0]&&v<=r[1])n++;return n};
 function wins(a,d){const P=per(dnum(d));return{wk:inP(a.cd,P.wk),mo:inP(a.cd,P.mo),hy:inP(a.cd,P.hy),yr:inP(a.cd,P.yr),weY:inP(a.wd,P.yr)}}
 /* «вартість» людини для дня: менше — раніше ставиться. Вирівнюємо за семестр (усі наряди, що рахуються, разом із ПР)
    і за цей місяць, а також не частіше ніж раз на тиждень;
-   у вихідні — хто менше ходив у вихідні за рік, і не ті, хто стояв цими ж або минулими/наступними вихідними */
+   у вихідні — хто менше ходив у вихідні за семестр (не за календарний рік: інакше 1 січня посеред семестру черга обнулялась би), і не ті, хто стояв цими ж або минулими/наступними вихідними */
 function cost(a,w,dn){const g=gap(a,dn),P=per(dn);
  let c=a.tot*10+inP(a.cd,P.mo)*15+inP(a.cd,P.wk)*40+(g<7?(7-g)*8:0)+a.last/1e7;
- if(w){c+=inP(a.wd,[Math.max(P.yr[0],a.sr[0]),Math.min(P.yr[1],a.sr[1])])*1000;for(const v of a.wd){const k=Math.abs(v-dn);if(k>=1&&k<=2)c+=5000;else if(k>=5&&k<=9)c+=2000}}
+ if(w){c+=inP(a.wd,a.sr)*1000;for(const v of a.wd){const k=Math.abs(v-dn);if(k>=1&&k<=2)c+=5000;else if(k>=5&&k<=9)c+=2000}}
  return c}
 let CMAP={};
 /* обирає до n людей по черзі (кожен наступний — з урахуванням уже обраних: конфлікти інтересів).
@@ -1436,6 +1438,7 @@ function naFix(){const L=naList();if(!L.length)return;snap();const ds=[...new Se
 function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
  let h=monthNav()+meCard();
  if(ed){const NA=naList();if(NA.length)h+=`<div class="warnbox nab"><b>⛔ ${NA.length} ${pl(NA.length,'людина стоїть','людини стоять','людей стоять')} у наряді, коли ${NA.length>1?'недоступні':'недоступна'}</b><div style="margin:4px 0 8px">${(NALL?NA:NA.slice(0,6)).map(z=>`<div>${esc(nm(z.i))} — ${fdl(z.d)} <button class="sec sm okb" onclick="dayOk('${z.d}','${z.k}',1)">Дозволити для цього дня</button></div>`).join('')}</div>${NA.length>6?`<button class="sec sm" style="width:100%;margin-bottom:8px" onclick="NALL=!NALL;R()">${NALL?'Згорнути':'Показати ще '+(NA.length-6)}</button>`:''}<button class="pri" onclick="naFix()">Замінити ${NA.length>1?'всіх':''} автоматично</button></div>`}
+ if(ed){const sd=semDue();if(sd)h+=`<div class="card"><div class="hint" style="margin:0 0 8px">Семестр триває з ${fdl(sd)} ${sd.slice(0,4)}, а дату наступного ще не вказано. Без неї підсумки й черга не почнуться заново.</div><button class="sec sm" onclick="openSh({t:'set',tab:'rul'})">Вказати дату нового семестру</button></div>`}
  if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="openSh({t:'set',tab:'ppl'})" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
  const gd=genDays(M),gen0=gd.some(d=>S.days[d]&&allIds(S.days[d]).length)||monthDaysFrom(M).some(d=>S.days[d]&&allIds(S.days[d]).length);
  let full=0,prob=0,emp=0,hid=0,np=0,nb=0;const mine=MINE&&!!ME;const WL=[];const cards=[];const fold=M===curMonth()&&!PASTO;
@@ -1887,7 +1890,7 @@ function addP(){const ex=new Set(S.people.map(p=>p.name.toLowerCase()));let skip
  toast(`Додано: ${add}`+(skip.length?`. Вже є у списку: ${skip.join(', ')}`:''))}
 function sheetP(id){const p=PP(id);if(!p||!canEdit())return null;const t=stats(MONTH)[p.id],T=today(),cf=S.conf.filter(c=>c.a===id||c.b===id);
  let h=`<div class="shh"><div><div class="sht">${esc(p.name)}</div><div class="mu">${RN[p.r]} · ${esc(gName(p.g))}${p.gone?' · вибув':''}</div></div>${xBtn}</div>
- ${(()=>{const t0=stats(T)[p.id],W=wins(t0,T);return`<div class="hint">Нарядів: цього тижня — ${W.wk}, місяця — ${W.mo}, семестру — ${t0.tot}, року — ${W.yr}; у вихідні за рік — ${W.weY}.</div>`})()}
+ ${(()=>{const t0=stats(T)[p.id],W=wins(t0,T);return`<div class="hint">Нарядів: цього тижня — ${W.wk}, місяця — ${W.mo}, семестру — ${t0.tot} (з них у вихідні — ${t0.we}), року — ${W.yr}. Разом із запланованими.</div>`})()}
  <div class="st">Дані</div>
  <label class="fld"><span>Прізвище</span><input type="text" value="${esc(p.name)}" onchange="ren('${id}',this.value)"></label>
  <label class="fld"><span>Стать</span><select onchange="mvK('${id}',this.value)">${SEX.map(k=>`<option value="${k}"${p.k===k?' selected':''}>${K1[k]}</option>`).join('')}</select></label>
@@ -2048,7 +2051,7 @@ function ssBy(k){if(SSK===k)SSD=-SSD;else{SSK=k;SSD=k==='n'||k==='g'||k==='last'
 let SSEM=null;
 const semDone=()=>semList().filter(r=>r.a<=today());
 const semHasM=(r,M)=>r.a<=M+'-'+pad(dim(M))&&(!r.b||r.b>=M+'-01');
-function ssSem(){const L=semDone(),r=L.find(x=>x.a===SSEM&&semHasM(x,MONTH))||L.slice().reverse().find(x=>semHasM(x,MONTH))||L[L.length-1];SSEM=r.a;return r}
+function ssSem(){const L=semDone(),k=L.find(x=>x.a===SSEM&&semHasM(x,MONTH));if(!k)SSEM=null;return k||L.slice().reverse().find(x=>semHasM(x,MONTH))||L[L.length-1]}
 function ssPick(a){const r=semDone().find(x=>x.a===a);if(!r)return;SSEM=a;
  if(!semHasM(r,MONTH)){let M=curMonth();if(r.b){M=r.b.slice(0,7);if(+r.b.slice(8)<15){const P=addD(M+'-01',-1).slice(0,7);if(semHasM(r,P))M=P}}return setMonth(M)}R()}
 function ssBtns(Q){const L=semDone().reverse();if(L.length<2)return'';
@@ -2059,13 +2062,13 @@ function Ss(inner){const Q=ssSem(),oldS=!!Q.b&&Q.b<today(),nxS=semList().find(r=
  const th=(k,l)=>`<th onclick="ssBy('${k}')" style="cursor:pointer;user-select:none;white-space:nowrap"${SSK===k?' aria-sort="'+(SSD>0?'ascending':'descending')+'"':''}>${l}${SSK===k?(SSD>0?' ▲':' ▼'):''}</th>`;
  const cur=SSK+'|'+SSD;
  const pm=(()=>{let[y0,m0]=MONTH.split('-').map(Number);m0--;if(m0<1){m0=12;y0--}return y0+'-'+pad(m0)})(),tp=stats(pm,Q),tdn=oldS?dnum(Q.b)+1:dnum(today());
- let h=(inner?'':monthNav())+ssBtns(Q)+`<div class="stseg"><button class="${SSA?'':'on'}" onclick="SSA=false;if(SSK==='g')SSK='n',SSD=1;R()">По групах</button><button class="${SSA?'on':''}" onclick="SSA=true;R()">Весь курс</button></div><div class="stbar"><select onchange="const v=this.value.split('|');SSK=v[0];SSD=+v[1];R()" aria-label="Сортування" style="width:100%">${SSO.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('')}${SSO.some(o=>o[0]===cur)?'':`<option selected>Своє сортування</option>`}</select></div><div class="hint">${oldS?`<b>Минулий семестр${Q.a?' з '+fdl(Q.a):''} по ${fdl(Q.b)} ${Q.b.slice(0,4)}.</b>`:`${Q.a?`<b>Семестр з ${fdl(Q.a)} ${Q.a.slice(0,4)}.</b> `:''}Рахуються лише наряди, які вже відбулися, — по ${fdl(addD(today(),-1))} включно. Сьогоднішній і заплановані сюди не входять.${nxS?` З ${fdl(nxS.a)} почнеться новий семестр: підсумки підуть заново, а ці лишаться за кнопкою «Минулий семестр».`:''}`} «${MN[m-1].slice(0,3)}.» — за вибраний місяць у межах семестру. «Вих.» — у суботу чи неділю за семестр. Наряди, що «не рахуються», тут не враховано. Натисніть на назву колонки, щоб сортувати за нею.</div>`;
+ let h=(inner?'':monthNav())+ssBtns(Q)+`<div class="stseg"><button class="${SSA?'':'on'}" onclick="SSA=false;if(SSK==='g')SSK='n',SSD=1;R()">По групах</button><button class="${SSA?'on':''}" onclick="SSA=true;R()">Весь курс</button></div><div class="stbar"><select onchange="const v=this.value.split('|');SSK=v[0];SSD=+v[1];R()" aria-label="Сортування" style="width:100%">${SSO.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('')}${SSO.some(o=>o[0]===cur)?'':`<option selected>Своє сортування</option>`}</select></div><div class="hint">${oldS?`<b>Минулий семестр${Q.a?' з '+fdl(Q.a):''} по ${fdl(Q.b)} ${Q.b.slice(0,4)}.</b>`:`${Q.a?`<b>Семестр з ${fdl(Q.a)} ${Q.a.slice(0,4)}.</b> `:''}${Q.a===today()?'Він почався сьогодні, тому підсумки поки нульові.':`Рахуються лише наряди, які вже відбулися, — по ${fdl(addD(today(),-1))} включно.`} Сьогоднішній і заплановані сюди не входять.${nxS?` З ${fdl(nxS.a)} почнеться новий семестр: підсумки підуть заново, а ці лишаться за кнопкою «Минулий семестр».`:''}`} «${MN[m-1].slice(0,3)}.» — за вибраний місяць у межах семестру. «Вих.» — у вихідні та свята за семестр. «Ост.» — останній наряд, навіть якщо він був у попередньому семестрі. Наряди, що «не рахуються», тут не враховано. Натисніть на назву колонки, щоб сортувати за нею.</div>`;
  h+='<div class="stgrid">';
  for(const g of SSA?[null]:oldS?[...new Set([...groups(),...S.people.filter(p=>p.gone&&t[p.id].tot).map(p=>p.g)])]:groups()){const L=(oldS?S.people.filter(p=>!p.gone||t[p.id].tot):active()).filter(p=>SSA||p.g===g).sort(cmp);if(!L.length)continue;
   const tots=L.map(p=>t[p.id].tot),mn=Math.min(...tots),mx=Math.max(...tots);
   h+=`<div class="stgc"><h3>${SSA?`Весь курс · ${L.length} ${pl(L.length,'людина','людини','людей')}`:esc(gName(g))}</h3><table class="sst"><tr>${th('n','Прізвище')}${SSA?th('g','Група'):''}${th('mo',MN[m-1].slice(0,3)+'.')}${th('we','Вих. (всього)')}${th('tot','Всього')}${th('last','Ост.')}<th class="dk">Мин. міс.</th><th class="dk">Без наряду, дн.</th></tr>`;
   const avg=L.reduce((z,p)=>z+t[p.id].mo,0)/L.length;
-  L.forEach(p=>{const a=t[p.id],cl=a.mo>max||a.mo-avg>=1.5?'hi':avg-a.mo>=1.5?'lo':'';h+=`<tr${ed?` onclick="openSh({t:'p',id:'${p.id}'})" style="cursor:pointer"`:''}${p.id===ME?' class="me"':''}><td>${esc(p.name.replace(/[^\s-]{17,}/g,w=>w.replace(/(.{8})(?=.{6})/g,'$1\u00ad')))} <span class="rk">${p.gone?'вибув':RS[p.r]}</span></td>${SSA?`<td class="mu">${esc(p.g||'—')}</td>`:''}<td${cl?` class="${cl}"`:''}>${a.mo}</td><td>${a.we}</td><td>${a.tot}</td><td class="mu">${a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'—'}</td><td class="dk">${tp[p.id]?tp[p.id].mo:0}</td><td class="dk">${(x=>x>0?tdn-x:'—')(Math.max(0,...a.cd.filter(v=>v<=tdn)))}</td></tr>`});
+  L.forEach(p=>{const a=t[p.id],cl=a.mo>max||a.mo-avg>=1.5?'hi':avg-a.mo>=1.5?'lo':'';h+=`<tr${ed?` onclick="openSh({t:'p',id:'${p.id}'})" style="cursor:pointer"`:''}${p.id===ME?' class="me"':''}><td>${esc(p.name.replace(/[^\s-]{17,}/g,w=>w.replace(/(.{8})(?=.{6})/g,'$1\u00ad')))} <span class="rk">${p.gone?'вибув':RS[p.r]}</span></td>${SSA?`<td class="mu">${esc(p.g||'—')}</td>`:''}<td${cl?` class="${cl}"`:''}>${a.mo}</td><td>${a.we}</td><td>${a.tot}</td><td class="mu">${a.last?fd(new Date(a.last*864e5).toISOString().slice(0,10)):'—'}</td><td class="dk">${tp[p.id]?tp[p.id].mo:0}</td><td class="dk">${a.last?tdn-a.last:'—'}</td></tr>`});
   h+=`</table><div class="hint">У середньому ${avg.toFixed(1).replace('.',',')} за місяць: <b class="dng">червоним</b> — помітно більше, <b style="color:var(--lo)">синім</b> — помітно менше. Усього нарядів: від ${mn} до ${mx}${mx-mn<=1?' — рівномірно ✓':''}</div></div>`}
  h+='</div>';
  if(!active().length)h+=`<div class="card empty"><div class="hint">Людей ще не додано.</div></div>`;
@@ -2101,10 +2104,16 @@ function setSec(k){let h='';
 let SEMD='';
 function semBox(){const L=S.set.sem||[],T=today();return`<div class="st">Семестри</div>${L.map(d=>`<div class="cf"><span><b>з ${fdl(d)} ${d.slice(0,4)}</b>${d>T?' · ще не почався':semOf(T).a===d?' · триває':''}</span><button class="sec sm${CF==='sem'+d?' dng':''}" onclick="semDel('${d}')">${CF==='sem'+d?'Точно прибрати?':'Прибрати'}</button></div>`).join('')||'<div class="hint">Дат ще немає — статистика рахується від самого початку.</div>'}
  <div class="row2" style="align-items:center;margin-top:8px"><input type="date" id="sem_d" value="${esc(SEMD)}" onchange="SEMD=this.value" aria-label="Початок семестру"><button class="sec" onclick="semAdd()">＋ Додати семестр</button></div>
- <div class="hint">З цієї дати підсумки й черга на автоматичний підбір рахуються заново. Графік і наряди минулих семестрів лишаються.</div>`}
+ <div class="hint">З цієї дати підсумки й черга на автоматичний підбір рахуються заново. Графік і наряди минулих семестрів лишаються. Ліміт на місяць — календарний, він від семестру не залежить.</div>`}
 function semAdd(){if(!canEdit())return;const d=($('sem_d')||{}).value||'';if(!isDate(d))return toast('Вкажіть дату початку семестру');if((S.set.sem||[]).includes(d))return toast('Така дата вже є');
- snap();S.set.sem=[...(S.set.sem||[]),d].sort();SEMD='';save();R();toast('Семестр з '+fdl(d)+' додано',{l:'Скасувати',f:doUndo})}
-function semDel(d){if(!canEdit()||!ask('sem'+d))return;snap();S.set.sem=(S.set.sem||[]).filter(x=>x!==d);save();R();toast('Дату прибрано',{l:'Скасувати',f:doUndo})}
+ if(Math.abs(dnum(d)-dnum(today()))>800)return toast('Перевірте рік: '+d.slice(0,4));
+ const nr=(S.set.sem||[]).find(z=>Math.abs(dnum(z)-dnum(d))<45);if(nr)return toast(`Надто близько до семестру з ${fdl(nr)} ${nr.slice(0,4)}. Щоб перенести дату — спершу приберіть стару`);
+ snap();S.set.sem=[...(S.set.sem||[]),d].sort();SEMD='';save();R();toast('Семестр з '+fdl(d)+' додано.'+semRe(d),{l:'Скасувати',f:doUndo})}
+/* графік після дати семестру вже складено за старою чергою — підказати перескласти */
+const semRe=d=>Object.keys(S.days).some(k=>k>today()&&k>=d&&allIds(S.days[k]).length)?' Графік після цієї дати вже складено — перескладіть його, щоб черга врахувала зміну':'';
+/* семестр триває понад 5 місяців, а наступного не вказано */
+function semDue(){const T=today(),L=semList();if(L.some(r=>r.a>T))return 0;const a=semOf(T).a||Object.keys(S.days).sort()[0];return a&&dnum(T)-dnum(a)>150?a:0}
+function semDel(d){if(!canEdit()||!ask('sem'+d))return;snap();S.set.sem=(S.set.sem||[]).filter(x=>x!==d);save();R();toast('Дату прибрано.'+semRe(d),{l:'Скасувати',f:doUndo})}
 function setMax(v){S.set.max=Math.max(1,Math.min(15,v|0||3));save();R()}
 function exp(){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),a=document.createElement('a');
  a.href=URL.createObjectURL(b);a.download='naryad-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('Файл збережено')}
