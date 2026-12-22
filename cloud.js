@@ -30,7 +30,7 @@ if (cfg) {
     const monthsMain = collection(db, 'naryad', 'main', 'months');
     const backRef = collection(db, 'naryad', 'main', 'backups');
     const dayRef = collection(db, 'naryad', 'main', 'daily');
-    /* «вітрина» для глядачів: pub/main + pub/main/months — без приміток про відсутність і налаштувань; пише лише редактор */
+    /* «вітрина» для глядачів: pub/main + pub/main/months — без причин відсутності й налаштувань; пише лише редактор */
     const pubRef = doc(db, 'pub', 'main');
     const pubMonthsRef = collection(db, 'pub', 'main', 'months');
     /* pub/main/ahead/{рррр-мм-дд} = {v: день} — дні за межею «Графік наперед»; правила відкривають їх глядачам по одному, коли настає час */
@@ -142,6 +142,17 @@ if (cfg) {
           const b = writeBatch(db);
           R.slice(i, i + 400).forEach((x) => b.delete(x));
           if (!i) b.set(doc(auditRef), { t: Date.now(), by, n: R.length, keys: ['support|' + u + '|видалено'] });
+          await b.commit();
+        }
+      },
+      /* видалити всі переписки до часу upto разом із фото */
+      async supDelAll(upto) {
+        const by = (auth.currentUser && auth.currentUser.email) || '', q = await getDocs(supRef), R = [];
+        q.forEach((d) => { const v = d.data(); if (v.t && v.t.toMillis && v.t.toMillis() <= upto) { R.push(d.ref); if (v.im) R.push(doc(supImgRef, v.im)); } });
+        for (let i = 0; i < R.length; i += 400) {
+          const b = writeBatch(db);
+          R.slice(i, i + 400).forEach((x) => b.delete(x));
+          if (!i) b.set(doc(auditRef), { t: Date.now(), by, n: R.length, keys: ['support|усі чати|видалено'] });
           await b.commit();
         }
       },

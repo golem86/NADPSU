@@ -1,13 +1,28 @@
 const CACHE = 'naryad-v11';
-const PRECACHE = ['./', './index.html', './config.js', './cloud.js', './manifest.webmanifest', './icon.svg'];
+const PRECACHE = ['./', './manifest.webmanifest?v=254', './icon-192.png?v=254'];
 const SDK_HOST = 'www.gstatic.com';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).catch(() => {})
-  );
+  event.waitUntil(precache().catch(() => {}));
 });
+
+// Після першого ж відвідування сайт має відкриватися без інтернету: беремо саме ті версії
+// файлів (?v=N), які вказано на сторінці, і бібліотеки, які підключає cloud.js
+async function precache() {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(PRECACHE.map((u) => new Request(u, { cache: 'no-cache' })));
+  const html = await (await cache.match('./')).text();
+  const own = html.match(/[a-z]+\.js\?v=\d+/g) || [];
+  await cache.addAll(own.map((u) => new Request('./' + u, { cache: 'no-cache' })));
+  const cloud = own.find((u) => u.startsWith('cloud.js'));
+  const code = cloud ? await (await cache.match('./' + cloud)).text() : '';
+  const ver = (code.match(/\bV\s*=\s*['"]([\d.]+)['"]/) || [])[1];
+  if (ver) {
+    const libs = [...new Set(code.match(/firebase-[a-z-]+\.js/g) || [])];
+    await cache.addAll(libs.map((f) => 'https://' + SDK_HOST + '/firebasejs/' + ver + '/' + f));
+  }
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -69,7 +84,7 @@ self.addEventListener('fetch', (event) => {
         /* спершу точно та сама версія; інша — лише якщо точної немає */
         caches.match(req).then((exact) => exact || caches.match(req, { ignoreSearch: true }).then((c) => c && mark(c, url))).then((cached) => {
           if (cached) return cached;
-          if (req.mode === 'navigate') return caches.match('./index.html');
+          if (req.mode === 'navigate') return caches.match('./');
           return Response.error();
         })
       )
