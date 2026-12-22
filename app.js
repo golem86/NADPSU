@@ -241,12 +241,15 @@ function save(){
    Для статистики також: допуски (t), ліміт на місяць і вихідні та свята; «групи, що не заступають» не публікуються */
 const cj=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,q)=>(o[q]=x[q],o),{}):x);
 let PUBP=null,PUBL=false;
+/* дні за межею «Графік наперед» публікуються окремо (ah|дата): правила бази відкривають їх глядачам самі, навіть якщо редактор не заходить */
+const AHMAX=62;
 function pubEnts(s){const m={};
  s.people.forEach(p=>m['people|'+p.id]=cj({id:p.id,name:p.name,r:p.r,k:p.k,g:p.g,gone:p.gone,t:p.t}));
  s.types.forEach(t=>m['types|'+t.id]=cj(t));
  m['set|']=cj({vd:s.set.vd,max:s.set.max,hol:s.set.hol,brk:s.set.brk,wrk:s.set.wrk,sem:s.set.sem});
  const lim=s.set.vd>0?addD(today(),s.set.vd-1):'';
- for(const d in s.days)if(!lim||d<=lim){const{ok,...v}=s.days[d];if(ok&&!Object.keys(v.s||{}).length&&!(v.ex||[]).length)continue;m['d|'+d]=cj(v)}
+ const far=lim?addD(lim,AHMAX):'';
+ for(const d in s.days)if(!lim||d<=far){const{ok,...v}=s.days[d];if(ok&&!Object.keys(v.s||{}).length&&!(v.ex||[]).length)continue;m[(lim&&d>lim?'ah|':'d|')+d]=cj(v)}
  return m}
 let PUBG='';
 function pubGroups(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.setGroups)return;const g=[...new Set(S.people.filter(p=>!p.gone&&p.g).map(p=>String(p.g)))].sort((x,y)=>x.localeCompare(y,'uk',{numeric:true})),j=g.join('|');if(j===PUBG)return;PUBG=j;window.CLOUD.setGroups(g).catch(z=>{console.error(z);PUBG=''})}
@@ -256,6 +259,7 @@ function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.p
   Object.values(M.people||{}).forEach(v=>m['people|'+v.id]=cj(v));Object.values(M.types||{}).forEach(v=>m['types|'+v.id]=cj(v));
   if(M.set)m['set|']=cj(M.set);
   for(const ym in r.MO){const dd=(r.MO[ym]&&r.MO[ym].d)||{};for(const k in dd)m['d|'+ym+'-'+k]=cj(dd[k])}
+  for(const d in r.AH||{})m['ah|'+d]=cj(r.AH[d]);
   PUBP=m;PUBL=false;pubSync()}).catch(e=>{console.error(e);PUBL=false});return}
  const cur=pubEnts(S),ops=[];
  for(const k in cur)if(cur[k]!==PUBP[k]){const[kk,id]=k.split('|');ops.push({k:kk,id,val:JSON.parse(cur[k])})}
@@ -264,7 +268,7 @@ function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.p
  PUBP=cur;
  for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400),true).catch(e=>{console.error(e);PUBP=null;toast('Не вдалося оновити вітрину для глядачів: '+(e.code||e.message))})}
 /* колбеки з cloud.js */
-window.onCloudAuth=r=>{ROLE=r;CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false;SUP=[];SUPT='';SUPR={};SUPO='';SAB=null;for(const k in SPI)delete SPI[k];for(const k in SPH)delete SPH[k];MYR=null;PFN='';PFO=false}R()};
+window.onCloudAuth=r=>{ROLE=r;AHD={};AHL=null;AHT='';CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false;SUP=[];SUPT='';SUPR={};SUPO='';SAB=null;for(const k in SPI)delete SPI[k];for(const k in SPH)delete SPH[k];MYR=null;PFN='';PFO=false}R()};
 /* ---------- технічна підтримка ----------
    SUP — повідомлення {id,u,ed,tx,t,ok}: глядач отримує лише свої, редактор — усі; null — недоступно.
    SUPT — чернетка глядача, SUPR — чернетки відповідей, SUPO — чия переписка відкрита в редактора */
@@ -466,8 +470,16 @@ async function edDel(m){if(!canEdit())return;if(!isOwn())return toast('Приб�
  const back={email:m,name:rec.name||'',pat:rec.pat||'',status:'approved',kind:rec.kind||'officer',grp:rec.grp||'',rank:rec.rank||'',pid,by,t:Date.now(),t2:Date.now()};
  try{await window.CLOUD.editorsChange({list:EDL.filter(v=>v!==m),info:EDI.filter(i=>i.email!==m),setAccess:back,what:'-'+m});toast('Доступ редактора прибрано, залишився перегляд: '+m)}catch(x){toast('Не вдалося: '+(x.code||x.message))}}
 window.onCloudData=(M,MO)=>{try{cloudData(M,MO)}catch(e){console.error(e);CERR='Не вдалося прочитати дані зі спільної бази: '+e.message;CST='error';R()}};
-function cloudData(M,MO){
- const days={};for(const m in MO){const dd=(MO[m]&&MO[m].d)||{};for(const k in dd)days[m+'-'+k]=dd[k]}
+/* глядач: дні, які відкрилися вже після останнього візиту редактора */
+let AHD={},AHN=0,AHT='',AHL=null;
+async function aheadLoad(){if(ROLE!=='vw'||!AHL||!window.CLOUD||!window.CLOUD.ahead)return;const n=++AHN,T=today(),vd=((AHL[0]&&AHL[0].set)||{}).vd|0,L=[];AHT=T;
+ for(let i=0;i<vd;i++){const d=addD(T,i),m=AHL[1][d.slice(0,7)];if(!(m&&m.d&&m.d[d.slice(8)]))L.push(d)}
+ const r=await Promise.all(L.map(d=>window.CLOUD.ahead(d)));if(n!==AHN||ROLE!=='vw'||!AHL)return;
+ const A={};L.forEach((d,i)=>{if(r[i])A[d]=r[i]});if(JSON.stringify(A)===JSON.stringify(AHD))return;AHD=A;cloudData(AHL[0],AHL[1],true)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AHT&&AHT!==today())aheadLoad()});
+function cloudData(M,MO,again){
+ const days=ROLE==='vw'?{...AHD}:{};if(!again){AHL=[M,MO];if(ROLE==='vw')setTimeout(aheadLoad,0)}
+ for(const m in MO){const dd=(MO[m]&&MO[m].d)||{};for(const k in dd)days[m+'-'+k]=dd[k]}
  CEMPTY=!M||!(M.people||M.types);
  S=migrate({people:Object.values((M&&M.people)||{}),types:Object.values((M&&M.types)||{}),conf:Object.values((M&&M.conf)||{}),set:(M&&M.set)||{},days});
  PREV=CEMPTY?{}:ents(S);LASTJ=CEMPTY?'':JSON.stringify(S);const first=CST!=='ready';CST='ready';

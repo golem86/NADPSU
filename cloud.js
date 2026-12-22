@@ -33,6 +33,8 @@ if (cfg) {
     /* «вітрина» для глядачів: pub/main + pub/main/months — без приміток про відсутність і налаштувань; пише лише редактор */
     const pubRef = doc(db, 'pub', 'main');
     const pubMonthsRef = collection(db, 'pub', 'main', 'months');
+    /* pub/main/ahead/{рррр-мм-дд} = {v: день} — дні за межею «Графік наперед»; правила відкривають їх глядачам по одному, коли настає час */
+    const pubAheadRef = collection(db, 'pub', 'main', 'ahead');
     const accessRef = collection(db, 'access');
     /* технічна підтримка: support/{id} = {u: пошта глядача, ed: відповідь редактора?, tx, t, n?: хто відповів (якщо не власник), ok?: закрито,
        im?: id фото в supimg, a/b?: «не можу заступити» з/по} ; supimg/{id} = {u, d: JPEG у data-адресі, t} */
@@ -163,8 +165,11 @@ if (cfg) {
       /* поточний вміст вітрини (для порівняння перед записом) */
       async pubRead() {
         const s = await getDoc(pubRef); const q = await getDocs(pubMonthsRef); const MO = {}; q.forEach((d) => { MO[d.id] = d.data(); });
-        return { M: s.exists() ? s.data() : null, MO };
+        const a = await getDocs(pubAheadRef); const AH = {}; a.forEach((d) => { AH[d.id] = d.data().v; });
+        return { M: s.exists() ? s.data() : null, MO, AH };
       },
+      /* глядач: день наперед, якщо він уже відкритий; інакше null */
+      async ahead(d) { try { const s = await getDoc(doc(pubAheadRef, d)); return s.exists() ? s.data().v : null; } catch (e) { return null; } },
       /* ops: [{k:'people'|'types'|'conf'|'set'|'d', id, val}] ; val === null — видалити */
       write(ops, pub) {
         const mainRef = pub ? pubRef : mainDoc, monthsRef = pub ? pubMonthsRef : monthsMain;
@@ -176,7 +181,10 @@ if (cfg) {
         }
         for (const o of ops) {
           const v = o.val === null ? deleteField() : o.val;
-          if (o.k === 'd') {
+          if (o.k === 'ah') {
+            const ref = doc(pubAheadRef, o.id);
+            if (o.val === null) b.delete(ref); else b.set(ref, { v: o.val });
+          } else if (o.k === 'd') {
             const ref = doc(monthsRef, o.id.slice(0, 7));
             const fp = new FieldPath('d', o.id.slice(8));
             b.set(ref, { d: { [o.id.slice(8)]: v } }, { mergeFields: [fp] });
