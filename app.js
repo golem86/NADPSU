@@ -2033,8 +2033,8 @@ function delConf(id){snap();S.conf=S.conf.filter(c=>c.id!==id);save();R()}
 /* ---------- статистика: таблиці по днях місяця (як у паперових відомостях) ---------- */
 let STV='ch';
 const isSgt=p=>p.r&&p.r!=='sol';
-function stLists(){const A=active(),CH=S.types.find(isCH),DK=S.types.find(isDK),CFs=S.types.filter(isCF),dorm=CFs.some(T=>isCG(T)&&A.some(p=>can(p,T)||canPF(p,T))),G0=groups(),L=[];
- if(CH)L.push(['ch','ЧК, ЧФ, ПЧФ'+(dorm?', ЧГ, ПЧГ':''),A.filter(p=>can(p,CH)||CFs.some(T=>can(p,T)||canPF(p,T)))]);
+function stLists(){const A=active(),CH=S.types.find(isCH),DK=S.types.find(isDK),CFs=S.types.filter(T=>isCF(T)&&!isCG(T)),/* гуртожиток (ЧГ, ПЧГ) сюди не входить — його видно в «Хлопцях» і в групах */G0=groups(),L=[];
+ if(CH)L.push(['ch','ЧК, ЧФ, ПЧФ',A.filter(p=>can(p,CH)||CFs.some(T=>can(p,T)||canPF(p,T)))]);
  if(DK)L.push(['dm','Хлопці',A.filter(p=>p.k==='m'&&can(p,DK))],['df','Дівчата',A.filter(p=>p.k==='f'&&can(p,DK))]);
  G0.forEach(g=>L.push(['g:'+g,g||'Без групи',A.filter(p=>p.g===g)]));return L}
 function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===STV))STV=L[0][0];
