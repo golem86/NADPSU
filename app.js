@@ -2169,7 +2169,7 @@ document.addEventListener('click',e=>{const t=e.target;
  else{const c=t.closest('.skc');if(c&&e.clientX)fxBurst(e.clientX,e.clientY,14)}});
 {const hr=$('hero');if(hr){hr.addEventListener('pointermove',e=>{const b=hr.getBoundingClientRect();hr.style.setProperty('--px',((e.clientX-b.left)/b.width-.5).toFixed(3))});hr.addEventListener('pointerleave',()=>hr.style.setProperty('--px','0'))}}
 /* ---------- тема «Воїни» (arena): жаринки, прожектор, ударна хвиля (з лабораторної 3.11) ---------- */
-var ARN=null;
+var ARN; /* без =null: перший R() викликає arenaFx раніше за цей рядок, і присвоєння губило б уже створених воїнів */
 function arenaFx(on){
  if(on&&matchMedia('(prefers-reduced-motion: reduce)').matches)on=false;
  if(!on){if(ARN){cancelAnimationFrame(ARN.raf);ARN.c.remove();ARN.sp.remove();ARN.wl.remove();ARN.wr.remove();removeEventListener('pointermove',ARN.mv);removeEventListener('pointerdown',ARN.dn);removeEventListener('resize',ARN.rs);ARN=null}return}
