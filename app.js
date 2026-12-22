@@ -117,7 +117,9 @@ const holOf=d=>typeof S!=='undefined'&&S&&S.set&&S.set.hol?S.set.hol.find(h=>h.d
    тому порожні місця — не зауваження; додати наряд на окремий день вручну можна (sl.on) */
 const brkOf=d=>typeof S!=='undefined'&&S&&S.set&&S.set.brk?S.set.brk.find(r=>d>=r.a&&d<=r.b):null;
 const sched=(T,d)=>T.wd.includes(dow(d))&&!brkOf(d);
-const we=d=>{const w=dow(d);return w===0||w===6||!!holOf(d)};
+/* робочі суботи й неділі: S.set.wrk = [дати] */
+const wknd=d=>dow(d)%6===0,wrkOf=d=>typeof S!=='undefined'&&!!S&&!!S.set&&Array.isArray(S.set.wrk)&&S.set.wrk.includes(d);
+const we=d=>(wknd(d)&&!wrkOf(d))||!!holOf(d);
 const dnum=d=>Math.round(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8))/864e5);
 const pl=(n,a,b,c)=>{const m10=n%10,m100=n%100;return m10===1&&m100!==11?a:m10>=2&&m10<=4&&(m100<10||m100>=20)?b:c};
 const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
@@ -149,6 +151,7 @@ function migrate(s){
  const old=s.set||{};s.set={sem:Array.isArray(old.sem)?[...new Set(old.sem.filter(isDate))].sort():['2027-01-12'],max:Math.max(1,Math.min(15,old.max|0||3)),
   goff:(Array.isArray(old.goff)?old.goff:[]).filter(g=>g&&typeof g.g==='string').map(g=>({id:String(g.id||uid('g')),g:g.g,t:String(g.t||''),a:isDate(g.a)?g.a:'',b:isDate(g.b)?g.b:'',...(g.n?{n:String(g.n).slice(0,100)}:{})})),
   hol:(Array.isArray(old.hol)?old.hol:[]).filter(h=>h&&isDate(h.d)).map(h=>({id:String(h.id||uid('h')),d:h.d,n:String(h.n||'').slice(0,60)})).sort((a,b)=>a.d<b.d?-1:1),
+  wrk:[...new Set((Array.isArray(old.wrk)?old.wrk:[]).filter(d=>isDate(d)&&wknd(d)))].sort(),
   brk:(Array.isArray(old.brk)?old.brk:[]).filter(r=>r&&isDate(r.a)&&isDate(r.b)&&r.a<=r.b).map(r=>({id:String(r.id||uid('b')),a:r.a,b:r.b,n:String(r.n||'').slice(0,60)})).sort((x,y)=>x.a<y.a?-1:1),
   vd:Math.max(0,Math.min(366,old.vd|0))};
  if(!Array.isArray(s.types)||!s.types.length){s.types=DEF_TYPES();if(old.comp&&combos(s.types[1]).includes(old.comp))s.types[1].comp=old.comp}
@@ -241,7 +244,7 @@ let PUBP=null,PUBL=false;
 function pubEnts(s){const m={};
  s.people.forEach(p=>m['people|'+p.id]=cj({id:p.id,name:p.name,r:p.r,k:p.k,g:p.g,gone:p.gone,t:p.t}));
  s.types.forEach(t=>m['types|'+t.id]=cj(t));
- m['set|']=cj({vd:s.set.vd,max:s.set.max,hol:s.set.hol,brk:s.set.brk,sem:s.set.sem});
+ m['set|']=cj({vd:s.set.vd,max:s.set.max,hol:s.set.hol,brk:s.set.brk,wrk:s.set.wrk,sem:s.set.sem});
  const lim=s.set.vd>0?addD(today(),s.set.vd-1):'';
  for(const d in s.days)if(!lim||d<=lim){const{ok,...v}=s.days[d];if(ok&&!Object.keys(v.s||{}).length&&!(v.ex||[]).length)continue;m['d|'+d]=cj(v)}
  return m}
@@ -766,20 +769,25 @@ let HOL={a:'',b:'',n:''};
 function holBox(){const T=today(),L=(S.set.hol||[]).filter(h=>h.d>=T);if(!HOL.a||HOL.a<T)HOL.a=T;if(!HOL.b||HOL.b<HOL.a)HOL.b=HOL.a;
  if(!FOLD.hol)return`<button class="foldh" onclick="foldTg('hol')" aria-expanded="false"><span class="st" style="margin:0">Додати вихідний</span><span class="mu" style="font-size:13px">показати ▸</span></button>`;
  return`<button class="foldh" onclick="foldTg('hol')" aria-expanded="true"><span class="st" style="margin:0">Додати вихідний</span><span class="mu" style="font-size:13px">сховати ▾</span></button>
- ${L.length?L.map(h=>`<div class="cf"><span><b>${fdl(h.d)}</b> ${WD[dow(h.d)]}${h.n?' · '+esc(h.n):''}</span><button class="sec sm" onclick="holDel('${h.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Додаткових вихідних немає.</div>'}
+ ${L.length?L.map(h=>`<div class="cf"><span><b>${fdl(h.d)}</b> ${WD[dow(h.d)]}${h.n?' · '+esc(h.n):''}</span><button class="sec sm" onclick="holDel('${h.id}')" aria-label="Видалити">✕</button></div>`).join(''):'<div class="hint">Додаткових вихідних немає.</div>'}${(S.set.wrk||[]).filter(d=>d>=T).map(wrkRow).join('')}
  <div class="row2" style="margin-top:8px"><input type="date" value="${HOL.a}" onchange="HOL.a=this.value;if(HOL.b<HOL.a){HOL.b=HOL.a;R()}" aria-label="З якого числа"><input type="date" value="${HOL.b}" min="${HOL.a}" onchange="HOL.b=this.value" aria-label="По яке число"></div>
  <input type="text" style="width:100%;margin-top:8px" placeholder="Назва (напр., Різдво) — необов’язково" value="${esc(HOL.n)}" oninput="HOL.n=this.value">
  <button class="pri" style="margin-top:8px" onclick="holAdd()">Додати вихідний</button>
- <div class="hint">У ці дні наряди розподіляються як у суботу й неділю: вихідні чергуються між людьми рівномірно. Дні позначено в графіку та статистиці. Коли вихідний мине, він перейде в «Минулі вихідні», а в графіку й статистиці лишиться.</div>${holPast()}`}
+ <div class="hint">У ці дні наряди розподіляються як у суботу й неділю: вихідні чергуються між людьми рівномірно. Дні позначено в графіку та статистиці. Коли вихідний мине, він перейде в «Минулі зміни вихідних», а в графіку й статистиці лишиться.</div>
+ <div class="hint">Щоб зробити робочою суботу чи неділю, натисніть на цей день у графіку.</div>${holPast()}`}
 function holAdd(){if(!canEdit())return;const a=HOL.a,b=HOL.b;if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати');if(dnum(b)-dnum(a)>60)return toast('Не більше 60 днів за раз');
- snap();const have=new Set((S.set.hol||[]).map(h=>h.d));let n=0;S.set.hol=S.set.hol||[];for(let d=a;d<=b;d=addD(d,1))if(!have.has(d)){S.set.hol.push({id:uid('h'),d,n:HOL.n.trim().slice(0,60)});n++}
+ snap();const have=new Set((S.set.hol||[]).map(h=>h.d));let n=0;S.set.hol=S.set.hol||[];S.set.wrk=(S.set.wrk||[]).filter(d=>d<a||d>b);for(let d=a;d<=b;d=addD(d,1))if(!have.has(d)){S.set.hol.push({id:uid('h'),d,n:HOL.n.trim().slice(0,60)});n++}
  S.set.hol.sort((x,y)=>x.d<y.d?-1:1);HOL.n='';save();R();toast(n?`Додано ${n} ${pl(n,'вихідний','вихідні','вихідних')}`:'Ці дні вже вихідні',{l:'Скасувати',f:doUndo})}
 function holDel(id){if(!canEdit())return;const h=(S.set.hol||[]).find(z=>z.id===id);if(!h)return;snap();S.set.hol=S.set.hol.filter(z=>z.id!==id);save();R();
- const w=[0,6].includes(dow(h.d));toast(w?`${fdl(h.d)}: позначку прибрано, але це ${WDL[dow(h.d)]} — день лишається вихідним`:`${fdl(h.d)} — тепер робочий день`,{l:'Скасувати',f:doUndo})}
-/* минулі додані вихідні: згорнутий список, щоб не захаращував розділ */
+ toast(we(h.d)?`${fdl(h.d)}: позначку прибрано, але це ${WDL[dow(h.d)]} — день лишається вихідним`:`${fdl(h.d)} — тепер робочий день`,{l:'Скасувати',f:doUndo})}
+/* зробити день робочим: прибирає доданий вихідний, а суботу чи неділю позначає робочою; dayRest — повертає вихідний */
+function dayWork(d){if(!canEdit()||!isDate(d))return;snap();S.set.hol=(S.set.hol||[]).filter(h=>h.d!==d);if(wknd(d)&&!wrkOf(d))S.set.wrk=[...(S.set.wrk||[]),d].sort();save();R();toast(`${fdl(d)} — тепер робочий день`,{l:'Скасувати',f:doUndo})}
+function dayRest(d){if(!canEdit())return;snap();S.set.wrk=(S.set.wrk||[]).filter(z=>z!==d);save();R();toast(`${fdl(d)} — знову вихідний`,{l:'Скасувати',f:doUndo})}
+const wrkRow=d=>`<div class="cf"><span><b>${fdl(d)}</b> ${WD[dow(d)]} · робочий день</span><button class="sec sm" onclick="dayRest('${d}')">Повернути вихідний</button></div>`;
+/* минулі додані вихідні й робочі суботи та неділі: згорнутий список, щоб не захаращував розділ */
 let HOLP=false;
-function holPast(){const L=(S.set.hol||[]).filter(h=>h.d<today()).reverse();if(!L.length)return'';
- return`<button class="sec sm" style="width:100%;margin-top:8px" onclick="HOLP=!HOLP;R()" aria-expanded="${HOLP}">Минулі вихідні · ${L.length} ${HOLP?'▾':'▸'}</button>`+(HOLP?L.map(h=>`<div class="cf"><span><b>${fdl(h.d)}</b> ${WD[dow(h.d)]}${h.n?' · '+esc(h.n):''}</span><button class="sec sm" onclick="holDel('${ejs(h.id)}')">Зробити робочим</button></div>`).join('')+'<div class="hint">Наряди цього дня лишаться, але в статистиці й черзі рахуватимуться як у будній день.</div>':'')}
+function holPast(){const T=today(),L=[...(S.set.hol||[]).filter(h=>h.d<T),...(S.set.wrk||[]).filter(d=>d<T).map(d=>({d,w:1}))].sort((a,b)=>a.d<b.d?1:-1);if(!L.length)return'';
+ return`<button class="sec sm" style="width:100%;margin-top:8px" onclick="HOLP=!HOLP;R()" aria-expanded="${HOLP}">Минулі зміни вихідних · ${L.length} ${HOLP?'▾':'▸'}</button>`+(HOLP?L.map(h=>h.w?wrkRow(h.d):`<div class="cf"><span><b>${fdl(h.d)}</b> ${WD[dow(h.d)]}${h.n?' · '+esc(h.n):''}</span><button class="sec sm" onclick="dayWork('${h.d}')">Зробити робочим</button></div>`).join('')+'<div class="hint">Наряди робочого дня лишаються, але в статистиці й черзі рахуються як у будній день.</div>':'')}
 /* прибрати людей з нарядів і підібрати інших на ці дні */
 function swapBusy(busy){snap();const ds=[...new Set(busy.map(z=>z.d))];busy.forEach(z=>S.days[z.d]&&removeFrom(S.days[z.d],z.id));refillDays(ds);save();R();const e=ds.reduce((n,d)=>n+(S.days[d]?emptyCount(d,S.days[d]):0),0);toast(e?`Замінено, але ${e} ${pl(e,'місце','місця','місць')} не заповнено`:'Замінено ✓',{l:'Скасувати',f:doUndo})}
 function goffDel(id){if(!canEdit())return;snap();S.set.goff=(S.set.goff||[]).filter(r=>r.id!==id);save();R();toast('Група знову заступає',{l:'Скасувати',f:doUndo})}
@@ -1394,7 +1402,7 @@ function dayCard(d,x,iss,T,o){o=o||{};const c=['day'];if(we(d))c.push('we');if(d
   return `<div class="ln"><span class="tg">${esc(Ty.short)}</span>${sl.ids.map((v,j)=>chip(v,sl.pin[j],fut,hl,d)).join('')}</div>`}).join('');
  x.ex.forEach(e=>b+=`<div class="ln"><span class="tg x">${esc(e.n)}</span>${e.ids.map((v,j)=>chip(v,e.pin[j],fut,hl,d)).join('')}${e.nc&&!cpN(e.n)?'<small class="mu">не рах.</small>':''}</div>`);
  if(!b){const r=brkOf(d);b=`<div class="ln mu" style="font-size:14px">${r?(r.n?esc(r.n)+' — ':'')+'без нарядів':'нарядів немає'}</div>`}
- return `<div class="${c.join(' ')}"${o.noid?'':` id="d_${d}"`}${canEdit()?` onclick="openDay('${d}')" role="button" tabindex="0"`:''}><div class="dd"><b>${o.full?fd(d):+d.slice(8)}</b><small>${WD[dow(d)]}</small>${d===T?'<em>сьогодні</em>':holOf(d)?`<em class="hl" title="${esc(holOf(d).n||'Вихідний')}">вихідний</em>`:''}</div><div class="dc">${b}</div>${iss.length&&canEdit()?`<div class="wa" title="${esc(iss.join('\n'))}">⚠${iss.length>1?iss.length:''}</div>`:''}</div>`}
+ return `<div class="${c.join(' ')}"${o.noid?'':` id="d_${d}"`}${canEdit()?` onclick="openDay('${d}')" role="button" tabindex="0"`:''}><div class="dd"><b>${o.full?fd(d):+d.slice(8)}</b><small>${WD[dow(d)]}</small>${d===T?'<em>сьогодні</em>':holOf(d)?`<em class="hl" title="${esc(holOf(d).n||'Вихідний')}">вихідний</em>`:wrkOf(d)?'<em class="hl">робочий</em>':''}</div><div class="dc">${b}</div>${iss.length&&canEdit()?`<div class="wa" title="${esc(iss.join('\n'))}">⚠${iss.length>1?iss.length:''}</div>`:''}</div>`}
 function setupWarn(){const w=[],a=active();
  if(!a.length)return w;
  if(!S.types.length){w.push('Немає жодного виду наряду — натисніть «Види нарядів».');return w}
@@ -1503,10 +1511,12 @@ function slotRow(d,x,st,key,i,l,v,pin,past,cands,T){
  const sid='so_'+key.replace(/[^a-z0-9]/gi,'_')+'_'+i;
  return `<div class="slot"><span class="lb">${esc(l)}</span><span class="slw" onclick="pkOpen(event,'${sid}','${ejs(l)}')"><select id="${sid}" class="slsel" onchange="setSlot('${d}','${key}',${i},this.value)" onkeydown="if(event.key==='Enter'||event.key===' ')pkOpen(event,'${sid}','${ejs(l)}')" aria-label="${esc(l)}">${optsFor(d,x,st,key,i,cands,v,T)}</select></span>${v&&!past?`<button class="pinb${pin?' on':''}" onclick="tp('${d}','${key}',${i})" title="${pin?'Поставлено вручну — не зміниться при складанні. Натисніть, щоб віддати автомату.':'Підібрано автоматично — може змінитися при складанні. Натисніть, щоб закріпити.'}">${pin?'📌 ручн.':'авто'}</button>${key.startsWith('t:')&&!(T&&T.man)?`<button class="sec sm" style="width:40px;padding-left:0;padding-right:0" onclick="reOne('${d}','${key.slice(2)}',${i})" title="Замінити цю людину іншою" aria-label="Замінити ${esc(l)}">🔄</button>`:''}`:''}</div>`}
 function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days[d]||ND(),st=stats(d),all=issues0(d,x,index()),pe=pastEmpty(d,x,1);if(pe)all.push(emptyTx(pe));const iss=all.filter(t=>!okd(x,t)),oks=all.filter(t=>okd(x,t));
- let h=`<div class="shh"><div><div class="sht">${fdl(d)} ${d.slice(0,4)}</div><div class="mu">${WDL[dow(d)]}${we(d)?' · вихідний':''}${d===T?' · сьогодні':past?' · минулий день':''}</div></div>${xBtn}</div>`
+ let h=`<div class="shh"><div><div class="sht">${fdl(d)} ${d.slice(0,4)}</div><div class="mu">${WDL[dow(d)]}${we(d)?' · вихідний':wrkOf(d)?' · робочий день':''}${d===T?' · сьогодні':past?' · минулий день':''}</div></div>${xBtn}</div>`
   +`<div class="dnav"><button class="sec sm" onclick="openDay('${addD(d,-1)}')">‹ ${fd(addD(d,-1))}</button><button class="sec sm" onclick="openDay('${addD(d,1)}')">${fd(addD(d,1))} ›</button></div><div class="hint" style="margin:-2px 0 6px;text-align:center">Можна гортати дні пальцем вліво / вправо</div>`
   +`<button class="foldh" onclick="DOPT=!DOPT;R()" aria-expanded="${DOPT}" style="margin-bottom:4px"><span class="mu" style="font-size:13px">Кількість людей і хто може заступати</span><span class="mu" style="font-size:13px">${DOPT?'сховати ▾':'показати ▸'}</span></button>`;
- {const H=holOf(d);if(H)h+=`<div class="okbox"><b>Доданий вихідний${H.n?' · '+esc(H.n):''}</b><div>Наряди цього дня рахуються як у вихідний.</div><button class="sec sm" style="margin-top:6px" onclick="holDel('${ejs(H.id)}')">Зробити робочим днем</button></div>`}
+ {const H=holOf(d),W=wrkOf(d);
+  if(we(d))h+=`<div class="cf"><span>${H?'Доданий вихідний'+(H.n?' · '+esc(H.n):''):'Вихідний день'}</span><button class="sec sm" style="width:auto" onclick="dayWork('${d}')">Зробити робочим днем</button></div>`;
+  else if(W)h+=`<div class="cf"><span>${dow(d)?'Робоча субота':'Робоча неділя'}: наряди рахуються як у будній день</span><button class="sec sm" style="width:auto" onclick="dayRest('${d}')">Повернути вихідний</button></div>`}
  {const r=brkOf(d);if(r)h+=`<div class="okbox"><b>Період без нарядів${r.n?' · '+esc(r.n):''}</b><div>${brkP(r)}. Якщо наряд потрібен саме цього дня — додайте його нижче.</div></div>`}
  if(past)h+=`<div class="hint">Минулий день: внесіть, хто фактично заступав, — це врахується в обліку.</div>`;
  if(iss.length){const P=past?null:fixPlan(d,x,index()),fx=P&&(P.rm.length||P.ext.length||dkFixable(x,d));
