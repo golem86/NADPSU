@@ -363,12 +363,12 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 }
 @media(prefers-reduced-motion:reduce){#scg{transition:none;transform:none}.rpw,#fxl{display:none}}
 
-/* тема «Арена» (з лабораторної 3.11), версія 235 */
+/* тема «Воїни» (arena) (з лабораторної 3.11), версія 235 */
 :root[data-theme][data-skin="arena"],[data-skin="arena"]{--bg:#020204;--card:#0c0c12;--tx:#f4f4f8;--mu:#9aa3b5;--ac:#ff4466;--on:#1a0008;--bd:#262633;--chip:#15151d;--we:#1d0d12;--weB:#5a1e28;--bad:#ffa04d;--badS:#2e1a0c;--ok:#5fd18a;--okS:#10261a;--wT:#ffb75e;--lo:#7fb0ff;--top:#07070b;--topT:#ffffff;--s2:#1a0309;--h1:#14070b;--h2:#0c0406;--t1:#2a0a12;--acs:rgba(255,68,102,.16);--sh:none;--sg:#ff123d;color-scheme:dark}
 :root[data-theme][data-skin="arena"]{background:radial-gradient(ellipse at 50% -15%,rgba(255,18,61,.32),transparent 60%),radial-gradient(ellipse at 50% 110%,rgba(255,68,0,.18),transparent 50%),repeating-linear-gradient(45deg,rgba(255,255,255,.022) 0 1px,transparent 1px 18px),repeating-linear-gradient(-45deg,rgba(255,255,255,.022) 0 1px,transparent 1px 18px),#020204;background-attachment:fixed}
 #arfx{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:-1}
 #arsp{position:fixed;left:0;top:0;width:440px;height:440px;border-radius:50%;background:radial-gradient(circle,rgba(255,18,61,.22),transparent 72%);pointer-events:none;z-index:-1;opacity:0;transition:opacity .4s;will-change:transform}
-:root[data-skin="arena"] #hero{background:radial-gradient(ellipse 420px 50% at 50% 50%,rgba(255,40,40,.3),rgba(255,18,61,.12) 50%,transparent);box-shadow:none}:root[data-skin="arena"] #hero ellipse{display:none}
+:root[data-skin="arena"] #hero{height:10px;overflow:visible;background:none;box-shadow:none}:root[data-skin="arena"] #hero svg{display:none}:root[data-skin="arena"] #hero::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;height:240px;background:radial-gradient(ellipse 520px 100% at 50% 0,rgba(255,40,40,.24),rgba(255,18,61,.08) 55%,transparent);pointer-events:none}
 .skp[data-skin="arena"]{background:linear-gradient(90deg,#020204 18%,rgba(2,2,4,.55) 55%,transparent 85%),url(arena-r.webp) 100% 30%/cover no-repeat,#020204}
 .emb{animation:emb 4s linear infinite}
 @keyframes emb{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-150px);opacity:0}}
@@ -416,8 +416,8 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=240"></script>
-<script src="app.js?v=240"></script>
-<script type="module" src="cloud.js?v=240"></script>
+<script src="config.js?v=241"></script>
+<script src="app.js?v=241"></script>
+<script type="module" src="cloud.js?v=241"></script>
 </body>
 </html>

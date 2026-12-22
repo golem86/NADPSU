@@ -867,9 +867,9 @@ const ADD={tx:'',k:'m',r:'sol',g:'',t:[]};
 /* ---------- оформлення (теми) ----------
    SKIN — вибір цього пристрою: std, season (за порою року) або конкретна тема. Кольори — у index.html ([data-skin]),
    тут — малюнок угорі сторінки. Малюнок бере кольори з тих самих змінних, тому має і денний, і нічний вигляд */
-const LS_SKIN='nar_skin',SKN={std:'Звичайна',season:'За порою року',winter:'Зима',spring:'Весна',summer:'Літо',autumn:'Осінь',ny:'Новорічна',nadpsu:'НАДПСУ',velyk:'Великдень',love:'День закоханих',filolog:'Філологи',psykh:'Психологи',inzhener:'Інженери',zviazok:'Зв’язківці',arena:'Арена'};
-const SKG=[['Основні',['std','nadpsu','arena']],['Свята',['ny','velyk','love']],['Пори року',['winter','spring','summer','autumn']],['Спеціальності',['filolog','psykh','inzhener','zviazok']]];
-let SKIN=localStorage.getItem(LS_SKIN)||'arena';{const o={pole:'winter',lviv:'autumn',iceberg:'winter',avia:'summer',med:'autumn',deep:'summer',arcade:'zviazok',vino:'love',vyshnia:'love',desert:'autumn',flamingo:'summer',forest:'nadpsu',cats:'autumn',sea:'winter',tropic:'summer',rainbow:'summer',kordon:'winter',vyshyv:'love',petryk:'summer',kyiv:'zviazok',karpaty:'nadpsu',lavanda:'zviazok',rain:'winter',aurora:'zviazok',sakura:'spring',limon:'summer',mint:'summer',papir:'std',graphite:'std',mandry:'autumn',mrii:'love',kuli:'summer',bdzhilka:'autumn',rudyi:'autumn',solodke:'love',shakhy:'std',zorepad:'zviazok',spokij:'autumn',disko:'psykh',space:'zviazok',neon:'psykh',sunset:'summer',bagattia:'autumn',cozy:'autumn',knyhy:'filolog',terminal:'inzhener',noir:'std',camo:'nadpsu'}[SKIN];if(o){SKIN=o;localStorage.setItem(LS_SKIN,o)}}if(!SKN[SKIN])SKIN='std';
+const LS_SKIN='nar_skin',SKN={std:'Звичайна',season:'За порою року',winter:'Зима',spring:'Весна',summer:'Літо',autumn:'Осінь',ny:'Новорічна',nadpsu:'НАДПСУ',velyk:'Великдень',love:'День закоханих',filolog:'Філологи',psykh:'Психологи',inzhener:'Інженери',zviazok:'Зв’язківці',arena:'Воїни'};
+const SKG=[['Основні',['nadpsu','std','arena']],['Свята',['ny','velyk','love']],['Пори року',['winter','spring','summer','autumn']],['Спеціальності',['filolog','psykh','inzhener','zviazok']]];
+let SKIN=localStorage.getItem(LS_SKIN)||'nadpsu';{const o={pole:'winter',lviv:'autumn',iceberg:'winter',avia:'summer',med:'autumn',deep:'summer',arcade:'zviazok',vino:'love',vyshnia:'love',desert:'autumn',flamingo:'summer',forest:'nadpsu',cats:'autumn',sea:'winter',tropic:'summer',rainbow:'summer',kordon:'winter',vyshyv:'love',petryk:'summer',kyiv:'zviazok',karpaty:'nadpsu',lavanda:'zviazok',rain:'winter',aurora:'zviazok',sakura:'spring',limon:'summer',mint:'summer',papir:'std',graphite:'std',mandry:'autumn',mrii:'love',kuli:'summer',bdzhilka:'autumn',rudyi:'autumn',solodke:'love',shakhy:'std',zorepad:'zviazok',spokij:'autumn',disko:'psykh',space:'zviazok',neon:'psykh',sunset:'summer',bagattia:'autumn',cozy:'autumn',knyhy:'filolog',terminal:'inzhener',noir:'std',camo:'nadpsu'}[SKIN];if(o){SKIN=o;localStorage.setItem(LS_SKIN,o)}}if(!SKN[SKIN])SKIN='std';
 /* «за порою року»: з 20 грудня по 14 січня — новорічна */
 function skinOf(k){if(k!=='season')return k;const d=today().slice(5);return d>='12-20'||d<='01-14'?'ny':['winter','winter','spring','spring','spring','summer','summer','summer','autumn','autumn','autumn','winter'][+d.slice(0,2)-1]}
 const scFir=(x,y,h,c,sn)=>{const w=h*.3;let s=`<path d="M${x-h*.03} ${y}h${h*.06}v${-h*.14}h${-h*.06}z" fill="#5b3d28"/>`;
@@ -2168,7 +2168,7 @@ document.addEventListener('click',e=>{const t=e.target;
  else if(t.closest('.top .ttl'))fxBurst(e.clientX,e.clientY,10,.8);
  else{const c=t.closest('.skc');if(c&&e.clientX)fxBurst(e.clientX,e.clientY,14)}});
 {const hr=$('hero');if(hr){hr.addEventListener('pointermove',e=>{const b=hr.getBoundingClientRect();hr.style.setProperty('--px',((e.clientX-b.left)/b.width-.5).toFixed(3))});hr.addEventListener('pointerleave',()=>hr.style.setProperty('--px','0'))}}
-/* ---------- тема «Арена»: жаринки, прожектор, ударна хвиля (з лабораторної 3.11) ---------- */
+/* ---------- тема «Воїни» (arena): жаринки, прожектор, ударна хвиля (з лабораторної 3.11) ---------- */
 var ARN=null;
 function arenaFx(on){
  if(on&&matchMedia('(prefers-reduced-motion: reduce)').matches)on=false;
