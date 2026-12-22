@@ -307,7 +307,7 @@ button:focus-visible,.chips button:focus-visible,.foldh:focus-visible{outline:2p
 .tabs button::before{content:"";position:absolute;top:3px;left:50%;width:56px;height:30px;margin-left:-28px;border-radius:15px;background:var(--acs);transform:scale(.3,.6);opacity:0;transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .2s}
 .tabs button.on::before{transform:none;opacity:1}
 .skc{position:relative;transition:transform .25s cubic-bezier(.3,1.5,.5,1),box-shadow .25s,border-color .2s}
-.skp{overflow:hidden}
+.skp{overflow:hidden}.skc.np{padding:0}.skc.np .skp{height:104px}.skc.np .nd img{height:80px}
 .skp svg{transition:transform .6s cubic-bezier(.2,.8,.2,1);transform-origin:50% 100%}
 .skc.on::after{content:"✓";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--ac);color:var(--on);font:800 13px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card),0 2px 6px rgba(0,0,0,.25);animation:ckp .35s cubic-bezier(.3,1.7,.5,1)}
 @keyframes ckp{from{transform:scale(0) rotate(-90deg)}}
@@ -416,8 +416,8 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=242"></script>
-<script src="app.js?v=242"></script>
-<script type="module" src="cloud.js?v=242"></script>
+<script src="config.js?v=243"></script>
+<script src="app.js?v=243"></script>
+<script type="module" src="cloud.js?v=243"></script>
 </body>
 </html>
