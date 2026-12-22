@@ -1815,7 +1815,8 @@ function printM(){if(GMR.M!==MONTH)GMR={M:MONTH,a:MONTH+'-01',b:MONTH+'-'+pad(di
 /* ---------- вкладка «Люди» ---------- */
 const rkOpts=sel=>Object.keys(RN).map(r=>`<option value="${r}"${sel===r?' selected':''}>${RN[r]}</option>`).join('');
 const groups=()=>[...new Set(active().map(p=>p.g))].sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'uk',{numeric:true}));
-const tShort=p=>S.types.filter(T=>!T.man&&baseT(T)===T&&can(p,T)).map(T=>T.short).join(', ');
+/* допуски для картки в «Людях»: помічник (ПЧФ, ПЧГ) — окремий допуск, його теж треба показати */
+const tShort=p=>S.types.filter(T=>!T.man&&baseT(T)===T).flatMap(T=>[can(p,T)?T.short:'',isCF(T)&&canPF(p,T)?pfS(T):'']).filter(Boolean).join(', ');
 const addTs=()=>ADD.t||[];
 function addTt(id,on){const c=addTs().filter(i=>i!==id);if(on)c.push(id);ADD.t=c}
 function gList(){return `<datalist id="glist">${groups().filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`}
