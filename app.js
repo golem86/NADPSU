@@ -1243,21 +1243,25 @@ function snap(r,pre){UNDO=pre||JSON.stringify(S);UNDON=UST.length;backup(UNDO,r|
 /* ---------- щоденні резервні копії (стан на 00:00) ----------
    Перед першою зміною за день (або при першому відкритті редактором) у базу пишеться стан,
    який був до будь-яких змін цього дня, — тобто стан на 00:00. Якщо в якийсь день ніхто нічого
-   не змінював, стан того дня такий самий, як у найближчої попередньої копії. Тримаються 8 днів. */
+   не змінював, стан того дня такий самий, як у найближчої попередньої копії. Тримаються BKEEP днів. */
+const BKEEP=31;
 let DAYOK='',DL=null,DERR='',BKD='',BKW='';
 function ensureDay(j){if(MODE!=='cloud'||!window.CLOUD||!canEdit()||!j)return;const d=today();if(DAYOK===d)return;DAYOK=d;
  window.CLOUD.dayGet(d).then(x=>{if(x)return;return window.CLOUD.daySet(d,(x=>({d,t:Date.now(),j,n:x.n,dd:x.d}))(sumJ(j))).then(()=>{DL=null;
-  window.CLOUD.dayList().then(L=>L.filter(b=>b.d<addD(d,-8)).forEach(b=>window.CLOUD.dayDel(b.d).catch(()=>{}))).catch(()=>{})})}).catch(e=>{console.error('day',e);DAYOK=''})}
-async function loadDays(){DERR='';try{DL=(await window.CLOUD.dayList()).sort((a,b)=>a.d<b.d?1:-1)}catch(e){console.error(e);DL=[];DERR='Не вдалося завантажити: '+(e.code||e.message)}if(SH&&SH.t==='bk')R()}
-function bkRows(){const T=today(),rows=[];for(let i=0;i<7;i++){const d=addD(T,-i),b=(DL||[]).find(x=>x.d<=d);rows.push({d,b})}return rows}
+  for(let i=1;i<=10;i++)window.CLOUD.dayDel(addD(d,-BKEEP-i)).catch(()=>{})})}).catch(e=>{console.error('day',e);DAYOK=''})}
+async function loadDays(){DERR='';try{DL=(await window.CLOUD.dayList()).sort((a,b)=>a.d<b.d?1:-1);DL.filter(b=>b.d<addD(today(),-BKEEP-1)).forEach(b=>window.CLOUD.dayDel(b.d).catch(()=>{}))}catch(e){console.error(e);DL=[];DERR='Не вдалося завантажити: '+(e.code||e.message)}if(SH&&SH.t==='bk')R()}
+let BKN=7;
+function bkRows(){const T=today(),rows=[];for(let i=0;i<BKN;i++){const d=addD(T,-i),b=(DL||[]).find(x=>x.d<=d);rows.push({d,b})}return rows}
 function sheetBk(){if(!canEdit())return null;
- let h=`<div class="shh"><div><div class="sht">Резервні копії</div><div class="mu">Стан графіка на 00:00 кожного дня за останній тиждень</div></div>${xBtn}</div>`;
+ let h=`<div class="shh"><div><div class="sht">Резервні копії</div><div class="mu">Стан графіка на 00:00 кожного дня за останній місяць</div></div>${xBtn}</div>`;
  if(MODE!=='cloud')return h+'<div class="hint">Щоденні копії працюють лише зі спільною базою. Користуйтеся «Зберегти файл».</div>';
  if(DL==null){setTimeout(loadDays,0);return h+'<div class="hint">Завантаження…</div>'}
  if(DERR)h+=`<div class="warnbox">${esc(DERR)}</div>`;
  const cur=sumJ(JSON.stringify(S));
  h+=`<div class="hint">Зараз: ${cur.n} ${pl(cur.n,'людина','людини','людей')}, ${cur.d} ${pl(cur.d,'день','дні','днів')} у графіку.</div>`;
  h+=bkRows().map(({d,b})=>`<div class="of"><span><b>${fdl(d)}, ${WD[dow(d)]}</b> · 00:00${d===today()?' <span class="mu">(сьогодні)</span>':''}<br><span class="mu">${b?`${b.n} ${pl(b.n,'людина','людини','людей')}, ${b.dd} ${pl(b.dd,'день','дні','днів')} у графіку`:'копії немає'}</span></span>${b?`<button class="sec sm" onclick="bkAsk('${d}')">${BKD===d?'Скасувати':'Повернути'}</button>`:''}</div>${b&&BKD===d?bkConf(d):''}`).join('');
+ if(BKN<BKEEP)h+=`<button class="sec wide" onclick="BKN=BKEEP;R()" style="margin:4px 0 8px">Показати старіші (до ${BKEEP} днів)</button>`;
+ h+=`<button class="sec wide" onclick="exp()" style="margin:0 0 4px">⬇ Зберегти копію у файл</button><div class="hint">Файл лишається у вас, навіть якщо з базою щось станеться. Радимо зберігати його раз на тиждень. У ньому персональні дані — не пересилайте стороннім.</div>`;
  return h+`<div class="hint">Копія створюється автоматично перед першою зміною кожного дня, тож це стан графіка на початок дня (00:00). «Повернути» — графік стане таким, як був тоді; повернення можна скасувати кнопкою «Скасувати» у повідомленні або ↶.</div>`}
 /* повернення копії замінює весь графік — підтверджуємо словом, як і доступ редактора */
 function bkConf(d){return`<div class="warnbox"><b>Замінити поточний графік станом на 00:00 ${fdl(d)}?</b><div style="margin:4px 0 8px">Зміни, внесені пізніше, зникнуть — в усіх редакторів і глядачів. Щоб підтвердити, напишіть <b>ПІДТВЕРДИТИ</b> великими літерами.</div>
@@ -1383,7 +1387,10 @@ async function loginG(){const e=$('lge'),b=$('lgg');if(!window.CLOUD){e.textCont
  b.disabled=true;e.textContent='';
  try{await window.CLOUD.loginGoogle();b.disabled=false}
  catch(err){b.disabled=false;const k=err.code||'';e.textContent=k==='app/not-editor'?'Цей акаунт Google не додано до редакторів.':k==='auth/operation-not-allowed'?'Вхід через Google ще не ввімкнено у Firebase.':k==='auth/unauthorized-domain'?'Цей сайт не додано в Authorized domains у Firebase':k==='auth/network-request-failed'?'Немає інтернету':'Помилка: '+(k||err.message)}}
-function logout(){if(window.CLOUD)window.CLOUD.logout();closeSh()}
+async function logout(force){closeSh();if(!window.CLOUD)return;
+ try{if(await window.CLOUD.logout(force)==='pending')return toast('Є зміни, ще не надіслані в базу (немає інтернету?). Якщо вийти зараз, вони зникнуть.',{l:'Вийти все одно',f:()=>logout(true)})}
+ catch(e){console.error(e);return toast('Не вдалося вийти: '+(e.code||e.message))}
+ try{localStorage.removeItem(LS_ME);localStorage.removeItem(LS_SUP)}catch(e){}}
 function Empty(){
  if(ROLE!=='ed')return `<div class="card empty"><b>Графік ще не заповнено</b><div class="hint">Адміністратор ще не вніс дані. Зазирніть пізніше.</div></div>`;
  const L=loadLocal(),n=L.people.length;
@@ -2110,8 +2117,8 @@ function setSec(k){let h='';
  if(k==='acc')return h+`<div class="st">Що бачать глядачі</div>
  <label class="fld"><span>Графік наперед</span><select onchange="setVd(this.value)" style="width:auto">${[0,1,2,3,4,5,6,7,10,14,21,30].map(n=>`<option value="${n}"${(S.set.vd||0)===n?' selected':''}>${n?n+' '+pl(n,'день','дні','днів'):'усі дні'}</option>`).join('')}</select></label>
  <div class="hint">${S.set.vd?`Зараз глядачі бачать дні до <b>${fdl(visTo())}</b> включно (рахуючи від сьогодні). Минулі дні видно завжди.`:'Глядачі бачать увесь складений графік.'} Редактор завжди бачить усе.</div>`+accSec();
- if(k==='bk')return h+`<div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього тижня.</div>
- <button class="sec wide" onclick="DL=null;BKD=BKW='';openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за тиждень (00:00 кожного дня)</button>`;
+ if(k==='bk')return h+`<div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього місяця.</div>
+ <button class="sec wide" onclick="DL=null;BKN=7;BKD=BKW='';openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за місяць (00:00 кожного дня)</button>`;
  if(MODE==='cloud'&&ROLE)h+=meHtml();
  if(MODE==='cloud'&&ROLE)h+=`<div class="st">Обліковий запис</div><div class="hint">Ви увійшли як ${(window.CLOUD&&window.CLOUD.email&&window.CLOUD.email())?'<b>'+esc(window.CLOUD.email().replace(/@naryad\.local$/,' (спільний код)'))+'</b> · ':''}${ROLE==='ed'?'<b>редактор</b> — можете змінювати графік':'<b>перегляд</b> — лише дивитися'}. Зміни бачать усі одразу.</div><button class="wide out" onclick="logout()">Вийти</button>`;
  else if(MODE==='local')h+=`<div class="st">Спільний доступ</div><div class="hint">Зараз дані лише на цьому пристрої. Щоб інші бачили той самий графік і могли його редагувати, підключіть спільну базу — інструкція у файлі SETUP.md.</div>`;

@@ -8,7 +8,7 @@ if (cfg) {
     const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
     const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
     const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDoc, getDocs, deleteDoc, query, orderBy, where, limit, serverTimestamp, runTransaction } = fs;
+    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDoc, getDocs, deleteDoc, query, orderBy, where, limit, serverTimestamp, runTransaction, terminate, clearIndexedDbPersistence, waitForPendingWrites } = fs;
 
     const app = initializeApp(cfg);
     const auth = getAuth(app);
@@ -45,6 +45,26 @@ if (cfg) {
       if (window.onCloudSupport) window.onCloudSupport(L);
     }, (e) => { console.error(e); if (window.onCloudSupport) window.onCloudSupport(null); });
     let unsub = [];
+    /* Дані бази кешуються в браузері (щоб сайт працював без інтернету). Після виходу або втрати доступу цей кеш стираємо:
+       на спільному комп'ютері в ньому лишилися б прізвища й графік. MARK — чий кеш зараз на пристрої (ed | vw). */
+    const MARK = 'nar_cache', TRIED = 'nar_wiped';
+    const mark = () => { try { return localStorage.getItem(MARK) || ''; } catch (e) { return ''; } };
+    const setMark = (v) => { try { v ? localStorage.setItem(MARK, v) : localStorage.removeItem(MARK); } catch (e) { /* без сховища немає й кешу */ } };
+    let started = false;
+    const wipe = async () => {
+      const live = started;
+      unsub.forEach((f) => f());
+      unsub = [];
+      if (live) { try { await terminate(db); } catch (e) { console.error(e); } }
+      /* інша вкладка сайту може ще тримати кеш — вона теж закриває його, тому пробуємо кілька разів */
+      for (let i = 0; i < 6; i++) {
+        try { await clearIndexedDbPersistence(db); setMark(''); break; } catch (e) { await new Promise((r) => setTimeout(r, 400)); }
+      }
+      /* зупинена база вже не працює — відкриваємо сторінку заново */
+      if (live) location.reload();
+    };
+    /* доступ забрали: стираємо кеш один раз за сеанс вкладки (щоб не перезавантажувати по колу) */
+    const wipeOnce = () => { try { if (sessionStorage.getItem(TRIED)) return false; sessionStorage.setItem(TRIED, '1'); } catch (e) { return false; } wipe(); return true; };
 
     window.CLOUD = {
       /* Вхід через Google: адреси зі списку EDITORS — редактор, будь-яка інша адреса Google подає заявку на перегляд */
@@ -123,7 +143,14 @@ if (cfg) {
           await b.commit();
         }
       },
-      logout() { return signOut(auth); },
+      /* вихід: спершу дочекатися надсилання змін; якщо не вийшло — 'pending' (вийти все одно: force). Кеш стирає onAuthStateChanged */
+      async logout(force) {
+        if (!force) {
+          try { await Promise.race([waitForPendingWrites(db), new Promise((r, j) => setTimeout(() => j(new Error('timeout')), 4000))]); } catch (e) { return 'pending'; }
+        }
+        await signOut(auth);
+        return '';
+      },
       /* попередні стани: окремі документи naryad/main/backups/{час} */
       backup(o) { return setDoc(doc(backRef, String(o.t)), o); },
       async listBackups() { const q = await getDocs(query(backRef, orderBy('t', 'desc'))); const r = []; q.forEach((d) => r.push(d.data())); return r; },
@@ -164,7 +191,9 @@ if (cfg) {
     };
 
     /* підписка на дані: редактор — основна база, глядач — вітрина */
-    const startData = (src) => {
+    const startData = (src, role) => {
+      setMark(role);
+      try { sessionStorage.removeItem(TRIED); } catch (e) { /* нічого */ }
       let M, MO, gotM = false, gotMo = false;
       const push = () => { if (gotM && gotMo) window.onCloudData(M, MO); };
       return [
@@ -176,7 +205,8 @@ if (cfg) {
     onAuthStateChanged(auth, async (u) => {
       unsub.forEach((f) => f());
       unsub = [];
-      if (!u) { window.onCloudAuth(null); return; }
+      if (!u) { window.onCloudAuth(null); wipe(); return; }
+      started = true;
       if (!u.email || u.emailVerified === false) { signOut(auth); return; }
       const email = u.email.toLowerCase();
       let editor = isOwner(u);
@@ -186,7 +216,7 @@ if (cfg) {
       }
       if (editor) {
         window.onCloudAuth('ed');
-        unsub.push(...startData({ m: mainDoc, ms: monthsMain }));
+        unsub.push(...startData({ m: mainDoc, ms: monthsMain }, 'ed'));
         unsub.push(onSnapshot(adminRef, (s) => { const L = s.exists() ? (s.data().list || []) : []; if (!isOwner(u) && !L.includes(email)) { location.reload(); return; } if (window.onCloudEditors) window.onCloudEditors(L, s.exists() ? (s.data().info || []) : []); }, () => {}));
         unsub.push(onSnapshot(accessRef, (s) => { const L = []; s.forEach((d) => L.push(d.data())); if (window.onCloudAccessList) window.onCloudAccessList(L); }, () => {}));
         unsub.push(supWatch(query(supRef, orderBy('t', 'desc'), limit(400))));
@@ -202,15 +232,19 @@ if (cfg) {
           stopData();
           /* якщо людину щойно зробили редактором — перезавантажити, щоб відкрився редактор */
           try { const ad = await getDoc(adminRef); if ((ad.data().list || []).includes(email)) { location.reload(); return; } } catch (e) { /* не редактор */ }
+          if (mark() && !s.metadata.fromCache && wipeOnce()) return;
           window.onCloudAccess('new');
           return;
         }
         const st = s.data().status;
+        /* колишній редактор: у кеші ще повна база — стираємо, далі лише вітрина */
+        if (mark() === 'ed' && !s.metadata.fromCache && wipeOnce()) return;
         if (st === 'approved') {
-          if (!dataUn.length) { window.onCloudAuth('vw'); window.onCloudMe(s.data().pid || '', s.data()); dataUn = startData({ m: pubRef, ms: pubMonthsRef }); dataUn.push(supWatch(query(supRef, where('u', '==', email)))); }
+          if (!dataUn.length) { window.onCloudAuth('vw'); window.onCloudMe(s.data().pid || '', s.data()); dataUn = startData({ m: pubRef, ms: pubMonthsRef }, 'vw'); dataUn.push(supWatch(query(supRef, where('u', '==', email)))); }
           else window.onCloudMe(s.data().pid || '', s.data());
         } else {
           stopData();
+          if (mark() && !s.metadata.fromCache && wipeOnce()) return;
           window.onCloudAccess(st === 'denied' ? 'denied' : 'pending');
         }
       }, (e) => window.onCloudErr(e)));
