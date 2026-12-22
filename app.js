@@ -2059,6 +2059,8 @@ function St(){const M=MONTH,N=dim(M),T=today(),L=stLists();if(!L.some(l=>l[0]===
  if(STS!=='g'){const z=q=>tm[q.id]?tm[q.id].mo:0;const q=(k,s)=>(a,b)=>s*((tm[a.id]||{})[k]-(tm[b.id]||{})[k])||byName(a,b);
   P.sort(STS==='lo'?(a,b)=>z(a)-z(b)||byName(a,b):STS==='hi'?(a,b)=>z(b)-z(a)||byName(a,b):q(...({th:['tot',-1],tl:['tot',1],we:['we',-1],ol:['last',1],nw:['last',-1]}[STS]||['mo',-1])))}
  let h=monthNav()+seg+anb+`<div class="chips stc">${L.map(([kk,t])=>`<button class="${kk===STV?'on':''}" onclick="STV='${ejs(kk)}';R()">${esc(t)}</button>`).join('')}</div>`;
+ STW={title,P,DS,duty,leg:stLeg,M};
+ if(canAn()&&P.length)h+=`<button class="sec wide" style="margin:0 0 8px" onclick="stWord()">⬇ Завантажити Word · ${esc(title)}</button>`;
  h+=`<div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px"><b style="font-size:16px">${esc(title)}</b><span class="mu" style="font-size:13px">${P.length} ${pl(P.length,'людина','людини','людей')}</span></div>
  <div class="stbar"><input type="search" id="stq" placeholder="🔍 Прізвище" value="${esc(STQ)}" oninput="STQ=this.value;stF()" autocomplete="off"><select onchange="STS=this.value;R()" aria-label="Сортування">${STSO.map(([v,l])=>`<option value="${v}"${STS===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
  if(!P.length)return h+`<div class="hint">Нікого немає.</div></div>`;
@@ -2169,7 +2171,7 @@ function anXml(D){const x=s=>esc(String(s).replace(/[\u0000-\u0008\u000b\u000c\u
  +par(`За особовий склад курсантів (спортсменів) ${anWho()} ${anPer(D)}:`,'w:after="200"',{c:1,b:1})
  +`<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar>${mg}</w:tblCellMar></w:tblPr><w:tblGrid>${W.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`
  +row(['№ з/п','П.І.Б.','Несення служби в добовому наряді (кількість)','Середнє навантаження за місяць','Середнє навантаження за рік','Примітка'],1)
- +D.P.map((r,i)=>row([i+1+'.','Курсант '+r.p.name,r.n,n1(r.mo),r.yr,r.nt])).join('')+`</w:tbl>`
+ +D.P.map((r,i)=>row([i+1+'.','Курсант '+r.p.name,r.n,n1(r.mo),r.yr,''])).join('')+`</w:tbl>`
  +par('*При підрахуванні навантажень за рік брати до уваги періоди відпусток та відряджень о/с.','w:before="200"',{sz:20})
  +`<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`}
 /* .docx — це zip; пишемо його без стиснення самі, щоб не підключати бібліотеку */
@@ -2180,15 +2182,35 @@ function zipOf(F){const E=new TextEncoder(),C=[],D=[];let off=0;
  F.forEach(([n,s])=>{const N=E.encode(n),B=E.encode(s),q=[[2,20],[2,0x800],[2,0],[2,tm],[2,dt],[4,crc(B)],[4,B.length],[4,B.length],[2,N.length],[2,0]],h=hd(0x04034b50,q);
   D.push(h,N,B);C.push(hd(0x02014b50,[[2,20],...q,[2,0],[2,0],[2,0],[4,0],[4,off]]),N);off+=h.length+N.length+B.length});
  const cs=C.reduce((s,u)=>s+u.length,0);return new Blob([...D,...C,hd(0x06054b50,[[2,0],[2,0],[2,F.length],[2,F.length],[4,cs],[4,off],[2,0]])],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
-function anDoc(D){const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',O='http://schemas.openxmlformats.org/',M='application/vnd.openxmlformats-officedocument.wordprocessingml.';
+function anDoc(D){return docxOf(anXml(D))}
+function docxOf(body){const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',O='http://schemas.openxmlformats.org/',M='application/vnd.openxmlformats-officedocument.wordprocessingml.';
  return zipOf([['[Content_Types].xml',`${X}<Types xmlns="${O}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${M}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${M}styles+xml"/></Types>`],
  ['_rels/.rels',`${X}<Relationships xmlns="${O}package/2006/relationships"><Relationship Id="rId1" Type="${O}officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
  ['word/_rels/document.xml.rels',`${X}<Relationships xmlns="${O}package/2006/relationships"><Relationship Id="rId1" Type="${O}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
  ['word/styles.xml',`${X}<w:styles xmlns:w="${O}wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="uk-UA"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`],
- ['word/document.xml',anXml(D)]])}
+ ['word/document.xml',body]])}
 function anWord(){if(!canAn())return;const D=anData();if(D.none||!D.P.length)return toast('За цей період даних немає');
  const a=document.createElement('a');a.href=URL.createObjectURL(anDoc(D));
  a.download=`Аналіз нарядів ${anWho()} ${AN.per==='m'?mName(AN.m):fdy(D.a)+'-'+fdy(D.b)}.docx`.replace(/[\\/:*?"<>|]/g,'');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Файл Word збережено')}
+
+/* ---------- статистика «По днях» у Word ---------- */
+let STW=null;
+function stXml(D){const x=s=>esc(String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')),N=D.DS.length,dw=Math.floor((15704-450-2400-600)/N),W=[450,2400,...D.DS.map(()=>dw),600];
+ const par=(t,o={})=>`<w:p><w:pPr><w:spacing w:before="0" w:after="${o.a||0}"/>${o.l?'':'<w:jc w:val="center"/>'}</w:pPr><w:r><w:rPr>${o.b?'<w:b/><w:bCs/>':''}<w:sz w:val="${o.sz||16}"/><w:szCs w:val="${o.sz||16}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r></w:p>`;
+ const cell=(t,i,o={})=>`<w:tc><w:tcPr><w:tcW w:w="${W[i]}" w:type="dxa"/>${o.f?`<w:shd w:val="clear" w:color="auto" w:fill="${o.f}"/>`:''}<w:vAlign w:val="center"/></w:tcPr>${par(t,o)}</w:tc>`;
+ const fill=i=>i>1&&i<N+2&&we(D.DS[i-2])?'D9D9D9':'';
+ const row=(L,o={})=>`<w:tr><w:trPr><w:cantSplit/>${o.h?'<w:tblHeader/>':''}</w:trPr>${L.map((t,i)=>cell(t,i,{b:o.h,f:fill(i),l:i===1&&!o.h})).join('')}</w:tr>`;
+ const bd=['top','left','bottom','right','insideH','insideV'].map(k=>`<w:${k} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join(''),mg=['top','left','bottom','right'].map(k=>`<w:${k} w:w="20" w:type="dxa"/>`).join('');
+ return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`
+ +par(`Наряди за ${mName(D.M)} року · ${D.title}`,{b:1,sz:24,a:160})
+ +`<w:tbl><w:tblPr><w:tblW w:w="${W.reduce((s,w)=>s+w,0)}" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar>${mg}</w:tblCellMar></w:tblPr><w:tblGrid>${W.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`
+ +row(['№','П.І.Б.',...D.DS.map(d=>+d.slice(8)),'Всього'],{h:1})
+ +D.P.map((p,n)=>{let k=0;const C=D.DS.map(d=>{const du=D.duty[p.id+'|'+d];if(!du)return'';k+=du.length;return du.map(c=>c.k).join('+')});return row([n+1,p.name,...C,k])}).join('')+'</w:tbl>'
+ +par(D.leg.map(([k,c,n])=>k+' — '+n).join('; '),{l:1,sz:16})
+ +`<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="567" w:right="567" w:bottom="567" w:left="567" w:header="284" w:footer="284" w:gutter="0"/></w:sectPr></w:body></w:document>`}
+function stWord(){if(!canAn()||!STW||!STW.P.length)return;
+ const a=document.createElement('a');a.href=URL.createObjectURL(docxOf(stXml(STW)));
+ a.download=`Наряди по днях ${STW.title} ${mName(STW.M)}.docx`.replace(/[\\/:*?"<>|]/g,'');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Файл Word збережено')}
 
 /* ---------- налаштування ---------- */
 /* закладки налаштувань редактора; глядач бачить лише тему й обліковий запис */
