@@ -400,6 +400,10 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 :root[data-skin="arena"] .tabs{border-top:1px solid #2a0a12;box-shadow:0 -6px 24px rgba(255,18,61,.12)}
 :root[data-skin="arena"] .mnav b::after{content:" 🔥"}
 @media(prefers-reduced-motion:reduce){:root[data-skin="arena"] #app .card::before,.emb,.lsr{animation:none}.emb,.lsr{display:none}#arfx,#arsp{display:none}.arw{transform:none!important}}
+/* свайп вкладок: сусідня сторінка поруч із поточною, під верхньою панеллю й меню */
+.swgw{position:fixed;inset:0;z-index:1;overflow:hidden;pointer-events:none}.swg{position:absolute;top:0;bottom:0;overflow:hidden;box-sizing:border-box;will-change:transform}body.swc{overflow-x:clip}
+.swg main{padding-bottom:92px}
+#app{touch-action:pan-y pinch-zoom}
 </style>
 </head>
 <body spellcheck="false">
@@ -416,8 +420,8 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=256"></script>
-<script src="app.js?v=256"></script>
-<script type="module" src="cloud.js?v=256"></script>
+<script src="config.js?v=257"></script>
+<script src="app.js?v=257"></script>
+<script type="module" src="cloud.js?v=257"></script>
 </body>
 </html>

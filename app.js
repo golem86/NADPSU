@@ -15,7 +15,7 @@ const CATS=['ch','f','m'];
 const KN={ch:'Чергові',f:'Дівчата',m:'Хлопці'};
 const K1={ch:'Черговий',f:'Дівчина',m:'Хлопець'};
 const RN={sol:'Солдат',msg:'Мол. сержант',sgt:'Сержант',ssg:'Ст. сержант',gsg:'Гол. сержант'};
-const RS={sol:'солд.',msg:'мол. серж.',sgt:'серж.',ssg:'ст. серж.',gsg:'гол. серж.'};
+const RS={sol:'солд.',msg:'мол. с-нт',sgt:'с-нт',ssg:'ст. с-нт',gsg:'гол. с-нт'};
 const ALLWD=[0,1,2,3,4,5,6];
 const DEF_TYPES=()=>[
  {id:'ch',name:'Черговий курсу',short:'ЧК',slots:1,cats:['ch'],comp:'',same:false,cnt:true,wd:ALLWD.slice(),o:0},
@@ -1342,7 +1342,7 @@ const wBox=(title,txt,btn,act)=>`<div class="warnbox"><b>${title}</b><div style=
 /* чи можна виконувати дію k; після перевірки поле закривається */
 function wDone(k){if(WK!==k||!wOk()){toast('Напишіть слово ПІДТВЕРДИТИ великими літерами');return false}WK=WW='';return true}
 function ask(k){if(CF===k){CF='';return true}CF=k;R();return false}
-function T_(t,dx){const ch=tab!==t;tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday();if(ch)fxIn(dx||0,dx?0:14)}
+function T_(t,dx,quiet){const ch=tab!==t&&!quiet;tab=t;CF='';closeSh();R();scrollTo(0,0);if(t==='g')scrollToday();if(ch)fxIn(dx||0,dx?0:14)}
 let skipPop=false;
 function openSh(o){const was=!!SH;WK=WW='';if(o&&o.t==='set'&&!(SH&&SH.t==='set'))SETT=o.tab||(ACC.some(x=>x.status==='pending')?'acc':supN()?'sup':'');if(o&&o.t==='types'&&!(SH&&SH.t==='types'))TOPEN.clear();SH=o;CF='';XO=0;SHF=true;if(!was)history.pushState({sh:1},'');R()}
 function closeSh(){if(!SH)return;SH=null;CF='';if(history.state&&history.state.sh){skipPop=true;history.back()}R()}
@@ -1600,16 +1600,44 @@ let SW=null;
 document.addEventListener('touchstart',e=>{if(!SH||SH.t!=='d'||e.touches.length!==1||/SELECT|INPUT|TEXTAREA/.test(e.target.tagName))return SW=null;const t=e.touches[0];SW={x:t.clientX,y:t.clientY,ts:Date.now()}},{passive:true});
 document.addEventListener('touchend',e=>{if(!SW||!SH||SH.t!=='d')return;const t=e.changedTouches[0],dx=t.clientX-SW.x,dy=t.clientY-SW.y;const ok=Math.abs(dx)>70&&Math.abs(dy)<Math.abs(dx)*.5&&Date.now()-SW.ts<700;SW=null;
  if(ok){const d=addD(SH.d,dx<0?1:-1);openDay(d);const b=$('sb');if(b){b.style.transition='none';b.style.transform=`translateX(${dx<0?40:-40}px)`;b.style.opacity='.4';requestAnimationFrame(()=>{b.style.transition='transform .18s,opacity .18s';b.style.transform='';b.style.opacity=''})}}},{passive:true});
-/* свайп по сторінці — сусідня вкладка (Графік · Люди · Статистика). Не заважає: таблицям, що гортаються вбік, полям,
-   відкритим вікнам і системному жесту «назад» від краю екрана */
-let TW=null;
+/* свайп по сторінці — сусідня вкладка (Графік · Люди · Статистика): сторінка йде за пальцем, поруч видно сусідню.
+   Відпустили далі третини екрана або різко змахнули — перехід, інакше повертається назад. Не заважає: таблицям, що
+   гортаються вбік, полям, відкритим вікнам і системному жесту «назад» від краю екрана */
+let TW=null,TWE=null;/* TW — жест, TWE — завершення анімації, що ще триває */
 const hScr=e=>{for(;e&&e!==document.body;e=e.parentElement)if(e.scrollWidth>e.clientWidth+4&&/auto|scroll/.test(getComputedStyle(e).overflowX))return true;return false};
-document.addEventListener('touchstart',e=>{TW=null;if(SH||CST!=='ready'||$('pk')||e.touches.length!==1||!e.target.closest)return;const t=e.touches[0];
- if(t.clientX<24||t.clientX>innerWidth-24||e.target.closest('select,input,textarea,.tabs,#toast')||hScr(e.target))return;TW={x:t.clientX,y:t.clientY,ts:Date.now()}},{passive:true});
-document.addEventListener('touchcancel',()=>{TW=null},{passive:true});
-document.addEventListener('touchend',e=>{const w=TW;TW=null;if(!w||SH||$('pk'))return;const t=e.changedTouches[0],dx=t.clientX-w.x,dy=t.clientY-w.y;
- if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*.5||Date.now()-w.ts>700)return;
- const L=['g','p','t'].filter(k=>!$('t_'+k).hidden),n=L[L.indexOf(tab)+(dx<0?1:-1)];if(n)T_(n,dx<0?40:-40)},{passive:true});
+const twNb=s=>{const L=['g','p','t'].filter(k=>!$('t_'+k).hidden);return L[L.indexOf(tab)+s]};
+/* сусідня сторінка поруч із поточною; у вікнах, ширших за 900px, ширина сторінок різна — без неї */
+function twGhost(w,s){if(w.o){w.o.parentNode.remove();w.o=null}w.s=s;w.n=twNb(s);if(!w.n||w.W>=900)return;
+ const a=$('app'),r=a.getBoundingClientRect(),keep=tab;let h='';
+ try{tab=w.n;h=w.n==='g'?G():w.n==='p'?Pp():St()}catch(e){console.error(e);return}finally{tab=keep}
+ const o=document.createElement('div');o.className='swg';o.setAttribute('aria-hidden','true');o.inert=true;
+ o.style.cssText=`left:${r.left-w.x0}px;width:${r.width}px;transform:translateX(${s*w.W}px)`;
+ o.innerHTML=`<main id="app" style="margin-top:${r.top+scrollY}px" class="${(ROLE==='ed'?'':'ro')+(w.n==='t'?' stpg':'')}">${h}</main>`;const b0=document.createElement('div');b0.className='swgw';b0.append(o);document.body.append(b0);
+ const d=w.n==='g'&&o.querySelector('[id="d_'+today()+'"]');if(d){const b=d.getBoundingClientRect();o.scrollTop+=b.top+b.height/2-innerHeight/2}
+ o.querySelectorAll('main [id]').forEach(e=>e.removeAttribute('id'));w.o=o}
+function twMove(w,x){w.x0=x;$('app').style.transform=`translateX(${x}px)`;if(w.o)w.o.style.transform=`translateX(${x+w.s*w.W}px)`}
+function twEnd(w,go){const a=$('app'),x=go?-w.s*w.W:0,ms=FXM.matches?0:Math.round(120+130*Math.min(1,Math.abs(x-w.x0)/w.W));
+ [a,w.o].forEach(e=>{if(e)e.style.transition=`transform ${ms}ms cubic-bezier(.2,.8,.3,1)`});twMove(w,x);
+ let t=0;const fin=()=>{if(TWE!==fin)return;TWE=null;clearTimeout(t);a.style.transition=a.style.transform='';document.body.classList.remove('swc');
+  if(go&&!SH&&twNb(w.s)===w.n){T_(w.n,0,1);if(w.n==='g'){const d=$('d_'+today());if(d)d.scrollIntoView({block:'center'})}}
+  if(w.o)w.o.parentNode.remove()};TWE=fin;t=setTimeout(fin,ms+20)}
+/* рух і кінець слухаємо на самому елементі під пальцем: якщо сторінку тим часом перемалювали, до document події вже не дійдуть */
+document.addEventListener('touchmove',()=>{},{passive:false});
+document.addEventListener('touchstart',e=>{const hs=e.target.closest&&hScr(e.target);if(TW&&TW.on)twEnd(TW,false);TW=null;if(TWE)TWE();if(SH||CST!=='ready'||$('pk')||e.touches.length!==1||!e.target.closest)return;const t=e.touches[0];
+ if(t.clientX<24||t.clientX>innerWidth-24||e.target.closest('select,input,textarea,.tabs,.top,#toast')||hs)return;TW={x:t.clientX,y:t.clientY,x0:0,s:0,on:false,W:document.documentElement.clientWidth,P:[[t.clientX,e.timeStamp]]};
+ const el=e.target,c=new AbortController(),sg=c.signal,off=f=>v=>{c.abort();f(v)};
+ el.addEventListener('touchmove',twOnMove,{passive:false,signal:sg});el.addEventListener('touchend',off(twOnUp),{signal:sg});el.addEventListener('touchcancel',off(twOnStop),{signal:sg})},{passive:true});
+function twOnMove(e){const w=TW;if(!w)return;const t=e.touches[0],dx=t.clientX-w.x,dy=t.clientY-w.y;
+ if(e.touches.length!==1||SH){TW=null;if(w.on)twEnd(w,false);return}
+ if(!w.on){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(Math.abs(dx)<Math.abs(dy)*1.3){TW=null;return}w.on=true;w.x+=dx<0?-10:10;if(w.W<=680)document.body.classList.add('swc')}
+ if(e.cancelable)e.preventDefault();
+ const m=t.clientX-w.x,s=m<0?1:-1;if(s!==w.s)twGhost(w,s);
+ w.P.push([t.clientX,e.timeStamp]);while(w.P.length>2&&e.timeStamp-w.P[0][1]>100)w.P.shift();
+ twMove(w,w.n?m:m*.2)}
+function twOnStop(){const w=TW;TW=null;if(w&&w.on)twEnd(w,false)}
+function twOnUp(e){const w=TW;TW=null;if(!w||!w.on)return;
+ const A=w.P[0],B=w.P[w.P.length-1],v=e.timeStamp-B[1]>80?0:(B[0]-A[0])/Math.max(1,B[1]-A[1]),d=-w.s*w.x0,f=-w.s*v;
+ twEnd(w,!!w.n&&f>-.2&&(d>w.W/3||(f>.35&&d>20)))}
 function xform(d){return `<div class="xf"><div class="st" style="margin-top:4px">Новий разовий наряд</div>
  <input type="text" placeholder="Назва (наприклад, ЧП)" value="${esc(X.n)}" oninput="X.n=this.value" id="xn">
  <label class="fld"><span>Скільки людей</span><input type="number" min="1" max="20" value="${X.c}" oninput="X.c=+this.value"></label>
