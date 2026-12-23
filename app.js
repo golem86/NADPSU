@@ -2371,12 +2371,14 @@ function updTry(back){if(!UPV||document.hidden)return;let done='';try{done=sessi
 let UPB=null;try{const o=JSON.parse(sessionStorage.getItem('updAt')||'null');sessionStorage.removeItem('updAt');if(o&&Date.now()-o.t<60e3){UPB=o;if(/^[a-z]$/.test(o.tab))tab=o.tab;if(/^\d{4}-\d\d$/.test(o.m))MONTH=o.m;PASTO=!!o.p;STM=o.stm||STM;STV=o.stv||STV;STS=o.sts||STS}}catch(e){}
 function updBack(){if(!UPB)return false;const y=UPB.y;UPB=null;setTimeout(()=>scrollTo(0,y),40);return true}
 /* телефон «заснув» — з'єднання з базою могло завмерти, відкриваємо його наново й отримуємо пропущені зміни */
+/* не під час входу й заявки: перепідключення обриває запити «хто ця людина» та список груп */
+let RSYT=0;function resync(){if(!(CST==='ready'||(CST==='wait'&&CWAIT!=='new'))||Date.now()-RSYT<30e3||!window.CLOUD||!window.CLOUD.resync)return;RSYT=Date.now();window.CLOUD.resync().then(aheadLoad).catch(()=>{})}
 function wake(){if(DAYT!==today()){DAYT=today();safeR();aheadLoad()}
- if(HIDT&&Date.now()-HIDT>15e3&&window.CLOUD&&window.CLOUD.resync)window.CLOUD.resync().then(aheadLoad).catch(()=>{});
+ if(HIDT&&Date.now()-HIDT>60e3)resync();
  HIDT=0;if(UPV)updTry(true);else chkUpd().then(()=>updTry(true))}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)HIDT=Date.now();else wake()});
 addEventListener('pageshow',e=>{if(e.persisted){HIDT=1;wake()}});
-addEventListener('online',()=>{if(window.CLOUD&&window.CLOUD.resync)window.CLOUD.resync().then(aheadLoad).catch(()=>{});chkUpd()});
+addEventListener('online',()=>{resync();chkUpd()});
 setTimeout(chkUpd,3000);
 setInterval(()=>{if(document.hidden)return;if(DAYT!==today()){DAYT=today();safeR();aheadLoad()}
  if(UPV)updTry();else if(Date.now()-UPT>=60e3)chkUpd()},5000);

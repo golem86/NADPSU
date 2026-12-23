@@ -42,6 +42,8 @@ if (cfg) {
     const supImgRef = collection(db, 'supimg');
     const supPhoto = (b, u, d) => { if (!d) return {}; const r = doc(supImgRef); b.set(r, { u, d, t: serverTimestamp() }); return { im: r.id }; };
     let resyncP = null;
+    /* зв'язок саме перервався — пробуємо ще раз, а не вважаємо, що даних немає */
+    const getRetry = async (r) => { for (let i = 0; ; i++) { try { return await getDoc(r); } catch (e) { if (i > 3 || !e || e.code !== 'unavailable') throw e; await new Promise((q) => setTimeout(q, 400 * (i + 1))); } } };
     const supWatch = (q) => onSnapshot(q, (s) => {
       const L = [];
       s.forEach((d) => { const v = d.data({ serverTimestamps: 'estimate' }); L.push({ id: d.id, u: v.u, ed: !!v.ed, tx: v.tx, n: v.n || '', im: v.im || '', a: v.a || '', b: v.b || '', ok: !!v.ok, t: v.t && v.t.toMillis ? v.t.toMillis() : Date.now() }); });
@@ -105,7 +107,7 @@ if (cfg) {
         return setDoc(doc(accessRef, email), { email, name: String(o.name || '').slice(0, 100), status: 'pending', t: Date.now(), kind: o.kind === 'officer' ? 'officer' : 'cadet', grp: String(o.grp || '').slice(0, 12), rank: String(o.rank || '').slice(0, 40), pat: String(o.pat || '').slice(0, 40) });
       },
       /* список груп для форми заявки (публікує редактор) */
-      async groups() { const s = await getDoc(doc(db, 'meta', 'groups')); return s.exists() ? (s.data().list || []) : []; },
+      async groups() { const s = await getRetry(doc(db, 'meta', 'groups')); return s.exists() ? (s.data().list || []) : []; },
       setGroups(list) { return setDoc(doc(db, 'meta', 'groups'), { list }); },
       delAccess(email) { return deleteDoc(doc(accessRef, email)); },
       owners: EDITORS,
@@ -236,7 +238,7 @@ if (cfg) {
       const email = u.email.toLowerCase();
       let editor = isOwner(u);
       if (!editor) {
-        try { const s = await getDoc(adminRef); editor = s.exists() && (s.data().list || []).includes(email); } catch (e) { editor = false; }
+        try { const s = await getRetry(adminRef); editor = s.exists() && (s.data().list || []).includes(email); } catch (e) { editor = false; }
         if (auth.currentUser !== u) return;
       }
       if (editor) {
@@ -256,7 +258,7 @@ if (cfg) {
         if (!s.exists()) {
           stopData();
           /* якщо людину щойно зробили редактором — перезавантажити, щоб відкрився редактор */
-          try { const ad = await getDoc(adminRef); if ((ad.data().list || []).includes(email)) { location.reload(); return; } } catch (e) { /* не редактор */ }
+          try { const ad = await getRetry(adminRef); if ((ad.data().list || []).includes(email)) { location.reload(); return; } } catch (e) { /* не редактор */ }
           if (mark() && !s.metadata.fromCache && wipeOnce()) return;
           window.onCloudAccess('new');
           return;
