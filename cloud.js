@@ -8,7 +8,7 @@ if (cfg) {
     const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
     const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
     const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDoc, getDocs, deleteDoc, query, orderBy, where, limit, serverTimestamp, runTransaction, terminate, clearIndexedDbPersistence, waitForPendingWrites } = fs;
+    const { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, writeBatch, FieldPath, deleteField, setDoc, getDoc, getDocs, deleteDoc, query, orderBy, where, limit, serverTimestamp, runTransaction, terminate, clearIndexedDbPersistence, waitForPendingWrites, disableNetwork, enableNetwork } = fs;
 
     const app = initializeApp(cfg);
     const auth = getAuth(app);
@@ -41,6 +41,7 @@ if (cfg) {
     const supRef = collection(db, 'support');
     const supImgRef = collection(db, 'supimg');
     const supPhoto = (b, u, d) => { if (!d) return {}; const r = doc(supImgRef); b.set(r, { u, d, t: serverTimestamp() }); return { im: r.id }; };
+    let resyncP = null;
     const supWatch = (q) => onSnapshot(q, (s) => {
       const L = [];
       s.forEach((d) => { const v = d.data({ serverTimestamps: 'estimate' }); L.push({ id: d.id, u: v.u, ed: !!v.ed, tx: v.tx, n: v.n || '', im: v.im || '', a: v.a || '', b: v.b || '', ok: !!v.ok, t: v.t && v.t.toMillis ? v.t.toMillis() : Date.now() }); });
@@ -145,6 +146,11 @@ if (cfg) {
           await b.commit();
         }
       },
+      /* відкрити з'єднання з базою наново (після «сну» телефона воно може завмерти); незбережені зміни лишаються в черзі */
+      resync() {
+        if (!resyncP) resyncP = (async () => { try { await disableNetwork(db); } finally { await enableNetwork(db); } })().finally(() => { resyncP = null; });
+        return resyncP;
+      },
       /* видалити всі переписки до часу upto разом із фото */
       async supDelAll(upto) {
         const by = (auth.currentUser && auth.currentUser.email) || '', q = await getDocs(supRef), R = [];
@@ -180,7 +186,7 @@ if (cfg) {
         return { M: s.exists() ? s.data() : null, MO, AH };
       },
       /* глядач: день наперед, якщо він уже відкритий; інакше null */
-      async ahead(d) { try { const s = await getDoc(doc(pubAheadRef, d)); return s.exists() ? s.data().v : null; } catch (e) { return null; } },
+      async ahead(d) { try { const s = await getDoc(doc(pubAheadRef, d)); return s.exists() ? s.data().v : null; } catch (e) { return e && e.code === 'permission-denied' ? null : undefined; /* undefined — немає зв'язку, день невідомий */ } },
       /* ops: [{k:'people'|'types'|'conf'|'set'|'d', id, val}] ; val === null — видалити */
       write(ops, pub) {
         const mainRef = pub ? pubRef : mainDoc, monthsRef = pub ? pubMonthsRef : monthsMain;

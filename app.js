@@ -485,15 +485,14 @@ let AHD={},AHN=0,AHT='',AHL=null;
 async function aheadLoad(){if(ROLE!=='vw'||!AHL||!window.CLOUD||!window.CLOUD.ahead)return;const n=++AHN,T=today(),vd=((AHL[0]&&AHL[0].set)||{}).vd|0,L=[];AHT=T;
  for(let i=0;i<vd;i++){const d=addD(T,i),m=AHL[1][d.slice(0,7)];if(!(m&&m.d&&m.d[d.slice(8)]))L.push(d)}
  const r=await Promise.all(L.map(d=>window.CLOUD.ahead(d)));if(n!==AHN||ROLE!=='vw'||!AHL)return;
- const A={};L.forEach((d,i)=>{if(r[i])A[d]=r[i]});if(JSON.stringify(A)===JSON.stringify(AHD))return;AHD=A;cloudData(AHL[0],AHL[1],true)}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AHT&&AHT!==today())aheadLoad()});
+ const A={};L.forEach((d,i)=>{const v=r[i]===undefined?AHD[d]:r[i];if(v)A[d]=v});if(JSON.stringify(A)===JSON.stringify(AHD))return;AHD=A;cloudData(AHL[0],AHL[1],true)}
 function cloudData(M,MO,again){
  const days=ROLE==='vw'?{...AHD}:{};if(!again){AHL=[M,MO];if(ROLE==='vw')setTimeout(aheadLoad,0)}
  for(const m in MO){const dd=(MO[m]&&MO[m].d)||{};for(const k in dd)days[m+'-'+k]=dd[k]}
  CEMPTY=!M||!(M.people||M.types);
  S=migrate({people:Object.values((M&&M.people)||{}),types:Object.values((M&&M.types)||{}),conf:Object.values((M&&M.conf)||{}),set:(M&&M.set)||{},days});
  PREV=CEMPTY?{}:ents(S);LASTJ=CEMPTY?'':JSON.stringify(S);const first=CST!=='ready';CST='ready';
- if(!CEMPTY&&canEdit()){ensureDay(LASTJ);pubSync()}safeR();if(first&&tab==='g')scrollToday()}
+ if(!CEMPTY&&canEdit()){ensureDay(LASTJ);pubSync()}safeR();if(first&&!updBack()&&tab==='g')scrollToday()}
 window.onCloudErr=e=>{console.error(e);const c=(e&&e.code)||'';
  CERR=c==='permission-denied'?'Немає доступу до бази. Перевірте правила (Rules) у Firebase.':'Помилка зʼєднання зі спільною базою: '+(c||e.message||e);
  if(CST!=='ready'){CST='error';R()}else toast(CERR)};
@@ -2352,17 +2351,35 @@ function imApply(){if(!canEdit()||!IMP)return;const P=IMP,{CH,DK}=imTypes();snap
 
 /* ---------- старт ---------- */
 R();scrollToday();
-/* автооновлення: коли на сайті виходить нова версія, відкрита сторінка підтягує її сама.
-   Повернулися на вкладку — оновлюємо одразу (якщо нічого не відкрито й не вводиться); під час роботи — лише пропонуємо. */
+/* автооновлення. Дані приходять наживо самі; тут — нова версія сайту, з'єднання після «сну» телефона й зміна доби.
+   Щохвилини питаємо лише заголовок сторінки (ETag, менше 1 КБ); саму сторінку читаємо, коли він змінився. Сторінка перезавантажується сама,
+   коли людина не торкається екрана й нічого не відкрито та не введено, і повертається на те саме місце. */
 const APPV=(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1];
-async function chkUpd(auto){if(!APPV||!navigator.onLine)return;
- try{const t=await fetch('./?u='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'');const v=(t.match(/app\.js\?v=(\d+)/)||[])[1];
-  if(!v||(v===APPV&&!window.__stale))return;
-  const ae=document.activeElement,busy=SH||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
-  if(auto&&!busy&&sessionStorage.getItem('updTo')!==v){sessionStorage.setItem('updTo',v);location.reload();return}
-  toast('Вийшла нова версія сайту',{l:'Оновити',f:()=>location.reload()})}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)chkUpd(true)});
-setTimeout(()=>chkUpd(true),3000);setInterval(()=>{if(!document.hidden)chkUpd(false)},10*60e3);
+let UPV='',UPE='',UPT=0,UPN=false,ACTT=Date.now(),HIDT=0,DAYT=today();
+['pointerdown','touchmove','keydown','wheel','scroll'].forEach(e=>addEventListener(e,()=>{ACTT=Date.now()},{passive:true,capture:true}));
+async function chkUpd(){if(!APPV||!navigator.onLine)return;UPT=Date.now();
+ try{const h=await fetch('./?u=1',{method:'HEAD',cache:'no-store'}),e=(h.ok&&h.headers.get('etag'))||'';if(e&&e===UPE&&!window.__stale)return;
+  const g=await fetch('./?u=1',{cache:'no-store'}),t=g.ok?await g.text():'';const v=(t.match(/app\.js\?v=(\d+)/)||[])[1];
+  /* запам'ятовуємо лише коли заголовок і сторінка — з однієї версії */if(v&&g.headers.get('etag')===e)UPE=e;UPV=v&&(v!==APPV||window.__stale)?v:'';if(UPV)updTry()}catch(e){}}
+const updBusy=()=>{const a=document.activeElement;return!!SH||!!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||[...document.querySelectorAll('input[type=text],input[type=search],textarea')].some(e=>e.value)};
+function updGo(){try{sessionStorage.setItem('updTo',UPV);sessionStorage.setItem('updAt',JSON.stringify({t:Date.now(),tab,m:MONTH,y:Math.round(scrollY),p:PASTO,stm:STM,stv:STV,sts:STS}))}catch(e){}location.reload()}
+/* back — щойно повернулися на вкладку: оновлюємо одразу; інакше чекаємо паузи (редакторові, який може скасувати дію, — довшої) */
+function updTry(back){if(!UPV||document.hidden)return;let done='';try{done=sessionStorage.getItem('updTo')}catch(e){done=UPV}
+ if(done!==UPV&&!updBusy()&&(back||Date.now()-ACTT>(canEdit()&&(UNDO||UST.length||RST.length)?120e3:15e3)))return updGo();
+ if(!UPN&&(done===UPV||updBusy())){UPN=true;toast('Вийшла нова версія сайту',{l:'Оновити',f:updGo})}}
+/* після самостійного оновлення — та сама вкладка, місяць і місце */
+let UPB=null;try{const o=JSON.parse(sessionStorage.getItem('updAt')||'null');sessionStorage.removeItem('updAt');if(o&&Date.now()-o.t<60e3){UPB=o;if(/^[a-z]$/.test(o.tab))tab=o.tab;if(/^\d{4}-\d\d$/.test(o.m))MONTH=o.m;PASTO=!!o.p;STM=o.stm||STM;STV=o.stv||STV;STS=o.sts||STS}}catch(e){}
+function updBack(){if(!UPB)return false;const y=UPB.y;UPB=null;setTimeout(()=>scrollTo(0,y),40);return true}
+/* телефон «заснув» — з'єднання з базою могло завмерти, відкриваємо його наново й отримуємо пропущені зміни */
+function wake(){if(DAYT!==today()){DAYT=today();safeR();aheadLoad()}
+ if(HIDT&&Date.now()-HIDT>15e3&&window.CLOUD&&window.CLOUD.resync)window.CLOUD.resync().then(aheadLoad).catch(()=>{});
+ HIDT=0;if(UPV)updTry(true);else chkUpd().then(()=>updTry(true))}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)HIDT=Date.now();else wake()});
+addEventListener('pageshow',e=>{if(e.persisted){HIDT=1;wake()}});
+addEventListener('online',()=>{if(window.CLOUD&&window.CLOUD.resync)window.CLOUD.resync().then(aheadLoad).catch(()=>{});chkUpd()});
+setTimeout(chkUpd,3000);
+setInterval(()=>{if(document.hidden)return;if(DAYT!==today()){DAYT=today();safeR();aheadLoad()}
+ if(UPV)updTry();else if(Date.now()-UPT>=60e3)chkUpd()},5000);
 /* ---------- рухомі ефекти, версія 234 ---------- */
 const FXM=matchMedia('(prefers-reduced-motion: reduce)');
 const FXE={ny:['❄','✨','⭐','❅','🎄'],winter:['❄','❅','✦','❆'],spring:['🌸','🌱','✿','🦋'],summer:['🌻','☀️','🦋','🍉'],autumn:['🍁','🍂','🍄','🌰'],love:['❤','💕','💗','💌'],velyk:['🥚','🐣','🌿','🌷'],nadpsu:['★','✦','🛡️','★'],filolog:['А','Ї','Є','Ґ','Ж','Щ','✒️'],psykh:['💭','💡','💜','Ψ'],inzhener:['⚙️','🔩','📐','🔧'],zviazok:['📡','✦','·—·','📻'],std:['✦','★','●','◆'],arena:['🔥','⚔️','🛡️','✦']};
