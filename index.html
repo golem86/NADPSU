@@ -106,7 +106,7 @@ html{overflow-x:clip}
 :root[data-theme="dark"] #hero{--brd:#d6e4f2}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #hero{--brd:#d6e4f2}}
 @media(prefers-color-scheme:dark){}
 .skh{font-size:12px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);margin:14px 2px 0}
-.bob{animation:bob 3.400s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(3px) rotate(1.500deg)}}.bm{animation:bm 4s ease-in-out infinite alternate}@keyframes bm{from{opacity:.08}to{opacity:.34}}.jmp{animation:jmp 7s ease-in-out infinite}@keyframes jmp{0%,55%{transform:translate(-30px,46px) rotate(30deg);opacity:0}62%{opacity:1}75%{transform:translate(0,0) rotate(0)}88%{transform:translate(30px,44px) rotate(-30deg);opacity:1}92%,to{opacity:0;transform:translate(30px,46px)}}.stm{animation:stm 2.600s ease-in-out infinite}@keyframes stm{from{transform:translateY(4px);opacity:0}40%{opacity:.75}to{transform:translateY(-10px);opacity:0}}.flk{animation:flk 1.700s ease-in-out infinite alternate}@keyframes flk{to{opacity:.6;transform:scale(.96)}}.flk{transform-box:fill-box;transform-origin:50% 100%}.fl2{animation:flk .25s linear infinite alternate;transform-box:fill-box;transform-origin:50% 0}.rk{animation:rk 4s ease-in-out infinite alternate}@keyframes rk{to{transform:translate(14px,-8px)}}.au{animation:au 7s ease-in-out infinite alternate}@keyframes au{from{transform:translateX(-30px);opacity:.55}to{transform:translateX(30px);opacity:1}}.tw{animation:tw 2.600s ease-in-out infinite alternate}@keyframes tw{to{opacity:.15}}.mill{animation:mill 7s linear infinite}@keyframes mill{to{transform:rotate(360deg)}}
+.bob{animation:bob 3.400s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(3px) rotate(1.500deg)}}.bm{animation:bm 4s ease-in-out infinite alternate}@keyframes bm{from{opacity:.08}to{opacity:.34}}.jmp{animation:jmp 7s ease-in-out infinite}@keyframes jmp{0%,55%{transform:translate(-30px,46px) rotate(30deg);opacity:0}62%{opacity:1}75%{transform:translate(0,0) rotate(0)}88%{transform:translate(30px,44px) rotate(-30deg);opacity:1}92%,to{opacity:0;transform:translate(30px,46px)}}.stm{animation:stm 2.600s ease-in-out infinite}@keyframes stm{from{transform:translateY(4px);opacity:0}40%{opacity:.75}to{transform:translateY(-10px);opacity:0}}.flk{animation:flk 1.700s ease-in-out infinite alternate}@keyframes flk{to{opacity:.6;transform:scale(.96)}}.flk{transform-box:fill-box;transform-origin:50% 100%}.fl2{animation:flk .25s linear infinite alternate;transform-box:fill-box;transform-origin:50% 0}svg .rk{animation:rk 4s ease-in-out infinite alternate}@keyframes rk{to{transform:translate(14px,-8px)}}.au{animation:au 7s ease-in-out infinite alternate}@keyframes au{from{transform:translateX(-30px);opacity:.55}to{transform:translateX(30px);opacity:1}}.tw{animation:tw 2.600s ease-in-out infinite alternate}@keyframes tw{to{opacity:.15}}.mill{animation:mill 7s linear infinite}@keyframes mill{to{transform:rotate(360deg)}}
 .skp .bob,.skp .bm,.skp .jmp,.skp .stm,.skp .flk,.skp .fl2,.skp .rk,.skp .au,.skp .tw,.skp .mill{animation:none}.skp .jmp,.skp .stm{display:none}@media(prefers-reduced-motion:reduce){.bob,.bm,.jmp,.stm,.flk,.fl2,.rk,.au,.tw,.mill{animation:none}.jmp,.stm{display:none}}
 :root[data-skin="ny"] .nyt::before{content:"✨ "}:root[data-skin="ny"] .nyt::after{content:" ✨"}
 :root[data-skin="nadpsu"] #hero{box-shadow:inset 0 -6px 0 #f2cd00,inset 0 -3px 0 #2f6fd0}:root[data-skin="nadpsu"] .nd b{color:#fff}:root[data-skin="nadpsu"] .nd img{filter:drop-shadow(0 0 8px rgba(255,230,0,.25)) drop-shadow(0 3px 6px rgba(0,0,0,.4))}:root[data-skin="nadpsu"]{--nv:rgba(10,30,12,.14)}
@@ -311,7 +311,7 @@ button:focus-visible,.chips button:focus-visible,.foldh:focus-visible{outline:2p
 .skp svg{transition:transform .6s cubic-bezier(.2,.8,.2,1);transform-origin:50% 100%}
 .skc.on::after{content:"✓";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--ac);color:var(--on);font:800 13px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card),0 2px 6px rgba(0,0,0,.25);animation:ckp .35s cubic-bezier(.3,1.7,.5,1)}
 @keyframes ckp{from{transform:scale(0) rotate(-90deg)}}
-#hero{pointer-events:auto;-webkit-tap-highlight-color:transparent}
+#hero{pointer-events:auto;-webkit-tap-highlight-color:transparent;will-change:transform;contain:paint}#hero.off *{animation-play-state:paused!important}@media(max-width:899px){:root[data-skin="ny"] #hero :is(.lt,.tw,.smk,.sw,.mill,.rot,.flk){animation:none}}
 #hero svg{transition:transform 1.4s cubic-bezier(.2,.8,.2,1),filter 1s;transform-origin:50% 100%}
 #hero:active svg{transform:translateX(-50%) scale(1.05);filter:saturate(1.2) brightness(1.05)}
 @media(prefers-reduced-motion:no-preference){
@@ -420,8 +420,8 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=261"></script>
-<script src="app.js?v=261"></script>
-<script type="module" src="cloud.js?v=261"></script>
+<script src="config.js?v=262"></script>
+<script src="app.js?v=262"></script>
+<script type="module" src="cloud.js?v=262"></script>
 </body>
 </html>
