@@ -2392,11 +2392,18 @@ function fxBurst(x,y,n=14,sp=1){if(FXM.matches)return;let L=$('fxl');if(!L){L=do
   s.animate([{transform:'translate(-50%,-50%) scale(.2)',opacity:1},{transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) rotate(${r/2}deg) scale(1)`,opacity:1,offset:.5},{transform:`translate(calc(-50% + ${dx*1.25}px),calc(-50% + ${dy+70}px)) rotate(${r}deg) scale(.7)`,opacity:0}],{duration:900+Math.random()*600,easing:'cubic-bezier(.2,.7,.4,1)'});
   setTimeout(()=>s.remove(),1600)}}
 function fxIn(dx,dy){if(FXM.matches)return;const a=$('app');if(a&&a.animate)a.animate([{transform:`translate(${dx}px,${dy}px)`,opacity:.15},{transform:'none',opacity:1}],{duration:300,easing:'cubic-bezier(.2,.8,.3,1)'})}
-document.addEventListener('pointerdown',e=>{if(FXM.matches||e.button)return;const t=e.target.closest('button,.day,.foldh');if(!t||t.disabled||t.closest('#hero'))return;
+/* «хвиля» від натискання. Палець міг лише почати гортати — чекаємо 90 мс (або відпускання) і не показуємо, якщо сторінка поїхала */
+let RPT=0,RPE=null;const rpOff=()=>{clearTimeout(RPT);RPT=0;RPE=null};
+document.addEventListener('pointerdown',e=>{rpOff();if(e.pointerType!=='touch')return ripple(e);RPE=e;RPT=setTimeout(()=>{const p=RPE;rpOff();if(p)ripple(p)},90)},{passive:true});
+document.addEventListener('pointermove',e=>{if(RPE&&Math.hypot(e.clientX-RPE.clientX,e.clientY-RPE.clientY)>6)rpOff()},{passive:true});
+document.addEventListener('pointerup',()=>{const p=RPE;rpOff();if(p)ripple(p)},{passive:true});
+document.addEventListener('pointercancel',()=>{rpOff();document.querySelectorAll('.rpw').forEach(w=>w.remove())},{passive:true});
+addEventListener('scroll',rpOff,{passive:true});
+function ripple(e){if(FXM.matches||e.button)return;const t=e.target.closest&&e.target.closest('button,.day,.foldh');if(!t||!t.isConnected||t.disabled||t.closest('#hero'))return;
  const b=t.getBoundingClientRect(),z=Math.max(b.width,b.height)*2.2,w=document.createElement('span'),i=document.createElement('i');w.className='rpw';
  i.style.cssText=`left:${e.clientX-b.left}px;top:${e.clientY-b.top}px;width:${z}px;height:${z}px`;w.append(i);
  if(getComputedStyle(t).position==='static')t.style.position='relative';t.append(w);
- i.animate([{transform:'translate(-50%,-50%) scale(0)',opacity:.3},{transform:'translate(-50%,-50%) scale(1)',opacity:0}],{duration:600,easing:'ease-out'});setTimeout(()=>w.remove(),650)},{passive:true});
+ i.animate([{transform:'translate(-50%,-50%) scale(0)',opacity:.3},{transform:'translate(-50%,-50%) scale(1)',opacity:0}],{duration:600,easing:'ease-out'});setTimeout(()=>w.remove(),650)}
 document.addEventListener('click',e=>{const t=e.target;
  if(t.closest('#hero'))fxBurst(e.clientX,e.clientY,16);
  else if(t.closest('.top .ttl'))fxBurst(e.clientX,e.clientY,10,.8);

@@ -152,7 +152,7 @@ textarea{width:100%;min-height:96px;resize:vertical}
 .warnbox{background:var(--badS);color:var(--bad);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
 .wnd{border-top:1px solid var(--bd);margin-top:8px;padding-top:8px}.wnd ul{margin:2px 0 4px}.wnd li{margin:0!important}.wndd{background:none;border:0;padding:4px 0;color:inherit;font-weight:700;font-size:14px;cursor:pointer}.warnbox ul{margin:4px 0 0;padding-left:18px}.warnbox li{margin-bottom:8px}.okb{width:auto;margin-top:4px;padding:4px 10px;font-size:13px}.okbox{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0;color:var(--mu)}.okbox>div{margin-top:6px}
 .day{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:10px 12px;margin:7px 0;cursor:pointer;position:relative}
-.day:hover{border-color:var(--ac)}
+@media(hover:hover){.day:hover{border-color:var(--ac)}}
 .day.we{background:var(--we);border-color:var(--weB)}
 .day.td{box-shadow:0 0 0 2px var(--ac)}
 .day.past{opacity:.6}
@@ -200,7 +200,7 @@ body:has(#sh:not([hidden])) .sh{max-height:calc(100dvh - 64px)}
 .xf input[type=text]{width:100%}
 .exb{border-top:1px dashed var(--bd);margin-top:14px}
 .pr{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin:6px 0;cursor:pointer}
-.pr:hover{border-color:var(--ac)}
+@media(hover:hover){.pr:hover{border-color:var(--ac)}}
 .total{margin:16px 4px 0;font-size:15px}
 .pr.gh{background:var(--chip);margin-top:10px}.pr.gh .chev{font-size:18px}
 .pr.na{border-left:4px solid var(--bad)}
@@ -339,7 +339,7 @@ button:focus-visible,.chips button:focus-visible,.foldh:focus-visible{outline:2p
 #fxl{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
 #fxl span{position:absolute;line-height:1;color:var(--ac);font-weight:800;will-change:transform,opacity;text-shadow:0 1px 2px rgba(0,0,0,.15)}
 .rpw{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
-.rpw i{position:absolute;border-radius:50%;background:currentColor}
+.rpw i{position:absolute;border-radius:50%;background:currentColor;opacity:0}
 #hero{cursor:pointer}
 #scg{transform:translateX(calc(var(--px,0) * -16px));transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .mnav b::after{display:inline-block}
@@ -420,8 +420,8 @@ button[aria-label="Налаштування"]:hover svg{transform:rotate(90deg)}
 <div id="sh" hidden></div>
 <div id="toast" role="status"></div>
 <div id="pr"></div>
-<script src="config.js?v=262"></script>
-<script src="app.js?v=262"></script>
-<script type="module" src="cloud.js?v=262"></script>
+<script src="config.js?v=263"></script>
+<script src="app.js?v=263"></script>
+<script type="module" src="cloud.js?v=263"></script>
 </body>
 </html>
