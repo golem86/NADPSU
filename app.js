@@ -157,7 +157,7 @@ function migrate(s){
   hol:(Array.isArray(old.hol)?old.hol:[]).filter(h=>h&&isDate(h.d)).map(h=>({id:String(h.id||uid('h')),d:h.d,n:String(h.n||'').slice(0,60)})).sort((a,b)=>a.d<b.d?-1:1),
   wrk:[...new Set((Array.isArray(old.wrk)?old.wrk:[]).filter(isDate))].sort(),
   brk:(Array.isArray(old.brk)?old.brk:[]).filter(r=>r&&isDate(r.a)&&isDate(r.b)&&r.a<=r.b).map(r=>({id:String(r.id||uid('b')),a:r.a,b:r.b,n:String(r.n||'').slice(0,60)})).sort((x,y)=>x.a<y.a?-1:1),
-  vd:Math.max(0,Math.min(366,old.vd|0))};
+  vd:Math.max(0,Math.min(366,old.vd|0)),...(old.apv===true?{apv:true}:{})};
  if(!Array.isArray(s.types)||!s.types.length){s.types=DEF_TYPES();if(old.comp&&combos(s.types[1]).includes(old.comp))s.types[1].comp=old.comp}
  s.types=s.types.filter(t=>t&&typeof t==='object').map(normType).sort((a,b)=>a.o-b.o);
  /* вбудовані наряди (ПЧЧ, ЧГ): самі в жоден день не ставляться (wd порожній), нікому не дозволені, поки не позначать у картках */
@@ -197,6 +197,7 @@ function migrate(s){
   }
   if(!x.s||typeof x.s!=='object'||Array.isArray(x.s))x.s={};
   if(Array.isArray(x.ok)&&x.ok.length)x.ok=[...new Set(x.ok.map(k=>String(k).slice(0,12)))].slice(0,60);else delete x.ok;
+  if(x.ap&&x.ap.t>0&&typeof x.ap.h==='string')x.ap={t:+x.ap.t,h:x.ap.h.slice(0,12),...(x.ap.by?{by:String(x.ap.by).slice(0,100)}:{})};else delete x.ap;
   for(const tid in x.s){const sl=x.s[tid];if(!sl||typeof sl!=='object'||Array.isArray(sl)){delete x.s[tid];continue}
    const len=Array.isArray(sl.ids)?sl.ids.length:0;if(!(sl.n>0))delete sl.n;else sl.n=Math.min(20,sl.n|0);normSlot(sl,Math.max(TT[tid]?(sl.n||TT[tid].slots):1,len));
    if(sl.comp&&!(typeof sl.comp==='string'&&/^[fm]+$/.test(sl.comp)&&sl.comp.length===sl.ids.length))delete sl.comp;
@@ -251,10 +252,14 @@ const AHMAX=62;
 function pubEnts(s){const m={};
  s.people.forEach(p=>m['people|'+p.id]=cj({id:p.id,name:p.name,r:p.r,k:p.k,g:p.g,gone:p.gone,t:p.t,off:(p.off||[]).map(o=>({from:o.from,to:o.to})),hold:p.hold?{from:p.hold.from}:null}));
  s.types.forEach(t=>m['types|'+t.id]=cj(t));
- m['set|']=cj({vd:s.set.vd,max:s.set.max,hol:s.set.hol,brk:s.set.brk,wrk:s.set.wrk,sem:s.set.sem});
+ m['set|']=cj({vd:s.set.vd,max:s.set.max,hol:s.set.hol,brk:s.set.brk,wrk:s.set.wrk,sem:s.set.sem,...(s.set.apv?{apv:true}:{})});
  const lim=s.set.vd>0?addD(today(),s.set.vd-1):'';
  const far=lim?addD(lim,AHMAX):'';
- for(const d in s.days)if(!lim||d<=far){const{ok,...v}=s.days[d];if(ok&&!Object.keys(v.s||{}).length&&!(v.ex||[]).length)continue;m[(lim&&d>lim?'ah|':'d|')+d]=cj(v)}
+ const T=today();
+ for(const d in s.days)if(!lim||d<=far){let{ok,ap,...v}=s.days[d];if(ok&&!Object.keys(v.s||{}).length&&!(v.ex||[]).length)continue;if(ap)v.ap={t:ap.t,h:ap.h};
+  /* «лише затверджені»: день, змінений після затвердження, лишається для глядачів таким, яким його затвердили; незатверджений не публікуємо зовсім */
+  if(s.set.apv&&d>=T&&apSt(v)!=='ok'){const o=ap&&PUBP&&(PUBP['d|'+d]||PUBP['ah|'+d]);v=o?JSON.parse(o):null;if(!v||!v.ap||v.ap.t!==ap.t||apSt(v)!=='ok')continue}
+  m[(lim&&d>lim?'ah|':'d|')+d]=cj(v)}
  return m}
 let PUBG='';
 function pubGroups(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.setGroups)return;const g=[...new Set(S.people.filter(p=>!p.gone&&p.g).map(p=>String(p.g)))].sort((x,y)=>x.localeCompare(y,'uk',{numeric:true})),j=g.join('|');if(j===PUBG)return;PUBG=j;window.CLOUD.setGroups(g).catch(z=>{console.error(z);PUBG=''})}
@@ -695,7 +700,7 @@ function regLbl(){const L=regDays(REG.a,REG.b);if(!L.length)return'';const a=L[0
 function regBox(){regInit();const l=regLbl();
  return`<div class="row2" style="margin:0 0 10px"><label class="dl">з<input type="date" id="rga" value="${REG.a}" min="${today()}" onchange="regSet('a')"></label><label class="dl">по<input type="date" id="rgb2" value="${REG.b}" min="${today()}" onchange="regSet('b')"></label></div>
  <button class="pri" id="rgo" onclick="genRange()"${l?'':' disabled'}>${l||'Оберіть дати від сьогодні'}</button>
- <div class="hint">Те, що ви поставили вручну (📌), не зміниться. Минулі дні й сьогоднішній наряд не чіпає.</div>`}
+ <div class="hint">Те, що ви поставили вручну (📌), не зміниться. Минулі дні й сьогоднішній наряд не чіпає.${apUsed()?' Затверджені дні, склад яких зміниться, треба буде затвердити ще раз.':''}</div>`}
 /* дати змінюються без перемальовування полів — можна спокійно вводити з клавіатури */
 function regSet(w){const A=$('rga'),B=$('rgb2');if(isDate(A.value)&&isDate(B.value)&&B.value<A.value){if(w==='a')B.value=A.value;else A.value=B.value}
  REG.a=A.value;REG.b=B.value;const l=regLbl(),g=$('rgo');g.disabled=!l;g.textContent=l||'Оберіть дати від сьогодні'}
@@ -1241,7 +1246,8 @@ function diffL(a,b){try{a=JSON.parse(a);b=JSON.parse(b)}catch(e){return 'Змі�
  const C=Object.values(ch);if(C.length===1)out.push(C[0][0]+': '+C[0][1].join(', '));
  else if(C.length>1){const w=[...new Set(C.flatMap(c=>c[1]))];out.push(`${C.length} ${pl(C.length,'людина','людини','людей')}: `+w.join(', '))}
  const dk=new Set([...Object.keys(a.days||{}),...Object.keys(b.days||{})]);let dn=0;dk.forEach(k=>{if(JSON.stringify((a.days||{})[k]||null)!==JSON.stringify((b.days||{})[k]||null))dn++});
- if(dn)out.push(dn===1?'Графік: '+fd([...dk].find(k=>JSON.stringify((a.days||{})[k]||null)!==JSON.stringify((b.days||{})[k]||null))):`Графік: ${dn} ${pl(dn,'день','дні','днів')}`);
+ const noAp=o=>{const{ap,...v}=o||{};return JSON.stringify(v)},apOnly=dn&&[...dk].every(k=>noAp((a.days||{})[k])===noAp((b.days||{})[k]));
+ if(apOnly){const c=z=>Object.values(z.days||{}).filter(q=>q.ap).length;out.push((c(b)<c(a)?'Знято затвердження: ':'Затвердження: ')+apN(dn))}else if(dn)out.push(dn===1?'Графік: '+fd([...dk].find(k=>JSON.stringify((a.days||{})[k]||null)!==JSON.stringify((b.days||{})[k]||null))):`Графік: ${dn} ${pl(dn,'день','дні','днів')}`);
  if(JSON.stringify(a.conf||[])!==JSON.stringify(b.conf||[]))out.push((b.conf||[]).length>(a.conf||[]).length?'Додано конфлікт інтересів':(b.conf||[]).length<(a.conf||[]).length?'Видалено конфлікт інтересів':'Конфлікт інтересів');
  if(JSON.stringify(a.types||[])!==JSON.stringify(b.types||[])){const ta=(a.types||[]).map(t=>t.id),tb=(b.types||[]).map(t=>t.id);
   const nt=(b.types||[]).filter(t=>!ta.includes(t.id)),dt=(a.types||[]).filter(t=>!tb.includes(t.id));
@@ -1425,13 +1431,13 @@ function toCloud(withLocal){S=withLocal?loadLocal():migrate(null);CEMPTY=false;P
 function chip(id,pin,showPin,hl,d){if(!id)return '<span class="ch em">—</span>';const p=PP(id),na=d&&p&&canEdit()&&d>=today()&&offOn(p,d);
  return `<span class="ch${pin&&showPin?' pn':''}${hl&&hl===id?' hl':''}${na?' na':''}"${na?` title="Недоступний${na.note?': '+esc(na.note):''}"`:''}>${na?'⛔ ':''}${esc(nm(id))}${p&&p.g?`<small class="cg">${esc(p.g)}</small>`:''}</span>`}
 function dayCard(d,x,iss,T,o){o=o||{};const c=['day'];if(we(d))c.push('we');if(d===T)c.push('td');if(d<T&&!o.nodim)c.push('past');if(iss.length&&canEdit())c.push('bad');
- x=x||ND();const fut=d>=T&&canEdit(),hl=o.hl||ME;
- let b=shownTypes(d,x).map(Ty=>{const sl=x.s[Ty.id]||{ids:Array(Ty.slots).fill(''),pin:[]};
+ x=x||ND();const fut=d>=T&&canEdit(),hl=o.hl||ME,wait=!canEdit()&&S.set.apv&&d>=T&&!allIds(x).length;
+ let b=wait?'':shownTypes(d,x).map(Ty=>{const sl=x.s[Ty.id]||{ids:Array(Ty.slots).fill(''),pin:[]};
   if(isCF(Ty))return sl.ids.map((v,j)=>`<div class="ln"><span class="tg">${j?pfS(Ty):cfS(Ty)}</span>${chip(v,sl.pin[j],fut,hl,d)}</div>`).join('');
   return `<div class="ln"><span class="tg">${esc(Ty.short)}</span>${sl.ids.map((v,j)=>chip(v,sl.pin[j],fut,hl,d)).join('')}</div>`}).join('');
  x.ex.forEach(e=>b+=`<div class="ln"><span class="tg x">${esc(e.n)}</span>${e.ids.map((v,j)=>chip(v,e.pin[j],fut,hl,d)).join('')}${e.nc&&!cpN(e.n)?'<small class="mu">не рах.</small>':''}</div>`);
- if(!b){const r=brkOf(d);b=`<div class="ln mu" style="font-size:14px">${r?(r.n?esc(r.n)+' — ':'')+'без нарядів':'нарядів немає'}</div>`}
- return `<div class="${c.join(' ')}"${o.noid?'':` id="d_${d}"`}${canEdit()?` onclick="openDay('${d}')" role="button" tabindex="0"`:''}><div class="dd"><b>${o.full?fd(d):+d.slice(8)}</b><small>${WD[dow(d)]}</small>${d===T?'<em>сьогодні</em>':holOf(d)||(we(d)&&!wknd(d))?`<em class="hl" title="${esc((holOf(d)||{}).n||(holOf(d)?'Вихідний':'День перед вихідним'))}">вихідний</em>`:wrkOf(d)?'<em class="hl">робочий</em>':''}</div><div class="dc">${b}</div>${iss.length&&canEdit()?`<div class="wa" title="${esc(iss.join('\n'))}">⚠${iss.length>1?iss.length:''}</div>`:''}</div>`}
+ if(!b){const r=brkOf(d);b=`<div class="ln mu" style="font-size:14px">${r?(r.n?esc(r.n)+' — ':'')+'без нарядів':wait?'ще не затверджено':'нарядів немає'}</div>`}
+ return `<div class="${c.join(' ')}"${o.noid?'':` id="d_${d}"`}${canEdit()?` onclick="openDay('${d}')" role="button" tabindex="0"`:''}><div class="dd"><b>${o.full?fd(d):+d.slice(8)}</b><small>${WD[dow(d)]}</small>${d===T?'<em>сьогодні</em>':holOf(d)||(we(d)&&!wknd(d))?`<em class="hl" title="${esc((holOf(d)||{}).n||(holOf(d)?'Вихідний':'День перед вихідним'))}">вихідний</em>`:wrkOf(d)?'<em class="hl">робочий</em>':''}${apTag(d,x)}</div><div class="dc">${b}</div>${iss.length&&canEdit()?`<div class="wa" title="${esc(iss.join('\n'))}">⚠${iss.length>1?iss.length:''}</div>`:''}</div>`}
 function setupWarn(){const w=[],a=active();
  if(!a.length)return w;
  if(!S.types.length){w.push('Немає жодного виду наряду — натисніть «Види нарядів».');return w}
@@ -1449,7 +1455,7 @@ function meCard(){const p=ME&&PP(ME);
  const T=today(),L=Object.keys(S.days).filter(d=>d>=T&&vis(d)&&allIds(S.days[d]).includes(ME)).sort().slice(0,6);
  const lab=d=>{const x=S.days[d],s=allSlots(x).find(z=>z[2]===ME);return s?dutyLbl(s):''};
  return `<div class="card me"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(p.name)}</b>${MELOCK?'':'<button class="sec sm" onclick="setMe(\'\')">Змінити</button>'}</div>
- <div class="hint">${L.length?'Найближчі наряди: '+L.map(d=>`<b>${fd(d)}</b> ${WD[dow(d)]} (${esc(lab(d))})`).join(', '):'Найближчих нарядів немає.'}</div>
+ <div class="hint">${L.length?'Найближчі наряди: '+L.map(d=>`<b>${fd(d)}</b> ${WD[dow(d)]} (${esc(lab(d))})${apUsed()&&apSt(S.days[d])!=='ok'?' — ще не затверджено':''}`).join(', '):!canEdit()&&S.set.apv?'Серед затверджених днів ваших нарядів немає.':'Найближчих нарядів немає.'}</div>
  <div class="seg" style="margin-top:8px"><button class="${MINE?'':'on'}" onclick="setMine(0)">Увесь графік</button><button class="${MINE?'on':''}" onclick="setMine(1)">Лише мої наряди</button></div>
 </div>`}
 let MINE=localStorage.getItem(LS+'_mine')==='1';function setMine(v){MINE=!!v;localStorage.setItem(LS+'_mine',v?'1':'0');R()}
@@ -1465,6 +1471,52 @@ function setMe(v){ME=v;localStorage.setItem(LS_ME,v);R();if(!v)setTimeout(()=>{c
 function meItems(q){q=q.trim().toLowerCase();const L=active().filter(p=>!q||p.name.toLowerCase().includes(q)).sort(byName);
  if(!q)return `<div class="hint" style="margin:0">Почніть вводити прізвище — з'явиться список.</div>`;
  return L.length?L.slice(0,12).map(p=>`<button class="sec" style="text-align:left" onclick="setMe('${p.id}')">${esc(p.name)} <span class="mu">${esc(p.g||'')}</span></button>`).join(''):`<div class="hint" style="margin:0">Нікого не знайдено.</div>`}
+/* ---------- затвердження графіка ----------
+   x.ap = {t — коли, by — хто (глядачам не публікується), h — код складу на той момент}. Змінили склад — код інший, і день треба затвердити ще раз.
+   Рахується лише склад: позначки «авто / ручн.» і порожні місця затвердження не скасовують.
+   S.set.apv — глядачі бачать лише затверджені дні; без нього незатверджені видно з позначкою «проєкт».
+   Доки жодного дня не затверджено, позначок немає взагалі */
+const apI=L=>(L||[]).join(',').replace(/,+$/,'');
+const apH=x=>okK(JSON.stringify([Object.keys(x.s||{}).sort().map(k=>[k,apI(x.s[k].ids)]).filter(z=>z[1]),(x.ex||[]).map(e=>[e.n,apI(e.ids),!!e.nc]).filter(z=>z[1])]));
+const apSt=x=>!x||!x.ap?'':x.ap.h===apH(x)?'ok':'chg';
+const apUsed=()=>!!S.set.apv||Object.values(S.days).some(x=>x.ap);
+const apHas=d=>!!S.days[d]&&allIds(S.days[d]).length>0;
+const apN=n=>n+' '+pl(n,'день','дні','днів');
+/* дати одним рядком: 25, 26, 28 грудня */
+const apDts=L=>{const N=6,m={};L.slice(0,N).forEach(d=>(m[d.slice(0,7)]=m[d.slice(0,7)]||[]).push(d));return Object.values(m).map(a=>a.map(d=>+d.slice(8)).join(', ')+' '+fdl(a[0]).split(' ')[1]).join(', ')+(L.length>N?` і ще ${L.length-N}`:'')};
+const apWho=a=>supDt(a.t)+(a.by&&canEdit()?' · '+esc(a.by):'');
+function apTag(d,x){if(d<today()||!x||!allIds(x).length||!apUsed())return'';const s=apSt(x);
+ return s==='ok'?`<em class="apo" title="Затверджено ${apWho(x.ap)}">✓ затв.</em>`:s?'<em class="apc" title="Змінено після затвердження">змінено</em>':'<em class="apc" title="Ще не затверджено, може змінитися">проєкт</em>'}
+/* глядач: рядок угорі графіка — до якої дати затверджено */
+function apBanner(){if(canEdit()||!apUsed()||MONTH<curMonth())return'';const T=today(),L=Object.keys(S.days).filter(d=>d>=T&&vis(d)&&apHas(d)).sort(),ok=L.filter(d=>apSt(S.days[d])==='ok'),ch=L.filter(d=>apSt(S.days[d])==='chg');
+ let k=0;while(k<L.length&&apSt(S.days[L[k]])==='ok')k++;const only=!!S.set.apv,at=ok.length?`<div class="hint" style="margin:2px 0 0">Останнє затвердження — ${supDt(Math.max(...ok.map(d=>S.days[d].ap.t)))}</div>`:'';
+ if(!ok.length&&!ch.length)return`<div class="card apb"><b>Графік ще не затверджено</b><div class="hint" style="margin:2px 0 0">${only?'Він з’явиться тут, щойно редактор його затвердить.':'Це проєкт: наряди ще можуть змінитися.'}</div></div>`;
+ const full=k===L.length,h=full?`✓ Графік затверджено до ${fdl(L[L.length-1])}`:k?`✓ Затверджено до ${fdl(L[k-1])}`:ok.length?'Затверджено не всі дні':'Графік змінюється';
+ return`<div class="card apb${full?' on':''}"><b>${h}</b>${full?(only?'<div class="hint" style="margin:2px 0 0">Наступні дні з’являться після затвердження.</div>':''):`<div class="hint" style="margin:2px 0 0">${ch.length?'Змінено після затвердження: '+apDts(ch)+'. ':''}Дні з позначкою «проєкт» або «змінено» ще можуть змінитися.</div>`}${at}</div>`}
+/* редактор: картка «Затвердження» під підсумком місяця */
+let APO=false,APB='';
+const apDays=()=>monthDaysFrom(MONTH).filter(apHas);
+const apTodo=()=>apDays().filter(d=>d<=APB&&apSt(S.days[d])!=='ok');
+function apBox(){if(APO&&APB.slice(0,7)!==MONTH)APO=false;const L=apDays();if(!L.length)return'';const by=s=>L.filter(d=>apSt(S.days[d])===s),ok=by('ok'),ch=by('chg'),n=L.length-ok.length;
+ const last=ok.length?S.days[ok.reduce((a,b)=>S.days[b].ap.t>S.days[a].ap.t?b:a)].ap:null;
+ let h=`<div class="card" id="apcard"><div class="st" style="margin-top:0">Затвердження</div><b>${!n?'✓ Затверджено до '+fdl(L[L.length-1]):ok.length?`Затверджено ${ok.length} з ${L.length} днів`:'Графік ще не затверджено'}</b>`
+  +(last?`<div class="hint" style="margin:2px 0 0">Востаннє — ${apWho(last)}</div>`:'')+(ch.length?`<div class="warnbox">Змінено після затвердження: ${apDts(ch)}. Затвердьте ще раз${S.set.apv?' — доти глядачі бачать попередній затверджений склад':''}.</div>`:'')
+  +`<div class="hint">${S.set.apv?'Глядачі бачать лише затверджені дні.':apUsed()?'Незатверджені дні глядачі бачать із позначкою «проєкт».':'Після затвердження глядачі побачать позначку «затверджено», а решта днів матиме позначку «проєкт».'} <a href="#" onclick="event.preventDefault();openSh({t:'set',tab:'acc'})">Змінити</a></div>`;
+ if(n&&!APO)h+=`<button class="pri" onclick="apOpen()">Затвердити графік · ${apN(n)}</button>`;
+ if(n&&APO)h+=`<label class="fld"><span>Затвердити по</span><input type="date" id="apd" style="width:auto" value="${APB}" min="${L[0]}" max="${L[L.length-1]}" onchange="apSet(this.value)"></label><div id="apsm">${apSum()}</div><div class="row2"><button class="sec" onclick="APO=false;R()">Скасувати</button><button class="pri" style="margin:0" id="apgo" onclick="apGo()">Затвердити</button></div>`;
+ return h+'</div>'}
+function apOpen(){if(!canEdit())return;const L=apDays();if(!L.length)return;APO=true;APB=L[L.length-1];R();const e=$('apcard');if(e)e.scrollIntoView({block:'center'})}
+function apSum(){const L=apTodo(),ix=index();if(!L.length)return'<div class="hint">До цієї дати все вже затверджено.</div>';let w=0,e=0;L.forEach(d=>{const x=S.days[d];if(issues(d,x,ix).length)w++;e+=emptyCount(d,x)});
+ return`<div class="hint">Буде затверджено ${apN(L.length)}: ${apDts(L)}.</div>${w||e?`<div class="warnbox">Зверніть увагу: ${[w?`із зауваженнями — ${apN(w)}`:'',e?`вільних місць — ${e}`:''].filter(Boolean).join(', ')}. Затвердити можна і так.</div>`:''}`}
+/* без перемальовування картки: на iPhone воно закрило б вибір дати */
+function apSet(v){if(!isDate(v))return;APB=v;$('apsm').innerHTML=apSum();$('apgo').disabled=!apTodo().length}
+function apPut(L){const t=Date.now(),by=MODE==='cloud'?String(meNm()||'').slice(0,100):'';L.forEach(d=>{const x=S.days[d];x.ap={t,h:apH(x),...(by?{by}:{})}})}
+function apGo(){if(!canEdit())return;const L=apTodo();if(!L.length)return toast('До цієї дати все вже затверджено');snap();apPut(L);APO=false;save();R();toast(`Затверджено: ${apN(L.length)}`,{l:'Скасувати',f:doUndo})}
+function apDay(d,on){if(!canEdit()||!apHas(d))return;snap();if(on)apPut([d]);else delete S.days[d].ap;save();R();toast(on?`Затверджено ${fdl(d)}`:'Затвердження знято',{l:'Скасувати',f:doUndo})}
+function apRow(d,x){if(d<today()||!apHas(d))return'';const s=apSt(x);
+ return`<div class="cf"><span>${s==='ok'?'<b>✓ Затверджено</b><br><span class="mu">'+apWho(x.ap)+'</span>':s?'<b>Змінено після затвердження</b>':'Ще не затверджено'}</span>${s==='ok'?`<button class="sec sm" style="width:auto" onclick="apDay('${d}',0)">Зняти</button>`:`<button class="sec sm" style="width:auto" onclick="apDay('${d}',1)">${s?'Затвердити ще раз':'Затвердити день'}</button>`}</div>`}
+function setApv(v){if(!canEdit())return;snap();if(v)S.set.apv=true;else delete S.set.apv;save();R();const T=today(),n=Object.keys(S.days).filter(d=>d>=T&&apHas(d)&&apSt(S.days[d])!=='ok').length;
+ toast(v?'Глядачі бачать лише затверджені дні'+(n?`. Зараз не затверджено ${apN(n)}`:''):'Глядачі бачать і незатверджені дні',{l:'Скасувати',f:doUndo})}
 /* скільки днів наперед бачать глядачі (0 — усі) */
 const visTo=()=>S.set.vd>0?addD(today(),S.set.vd-1):'';
 const vis=d=>canEdit()||!S.set.vd||d<=visTo();
@@ -1478,7 +1530,7 @@ let PASTO=false,NALL=false;
 function naList(){const T=today(),L=[];Object.keys(S.days).filter(d=>d>=T).sort().forEach(d=>{const x=S.days[d];new Set(allIds(x)).forEach(i=>{const p=PP(i);const o=p&&offOn(p,d);if(o&&!okd(x,offTx1(p,o)))L.push({d,i,k:okK(offTx1(p,o))})})});return L}
 function naFix(){const L=naList();if(!L.length)return;snap();const ds=[...new Set(L.map(z=>z.d))];L.forEach(z=>removeFrom(S.days[z.d],z.i));refillDays(ds);save();R();toast(`Замінено: ${L.length}`,{l:'Скасувати',f:doUndo})}
 function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
- let h=monthNav()+meCard();
+ let h=monthNav()+apBanner()+meCard();
  if(ed){const NA=naList();if(NA.length)h+=`<div class="warnbox nab"><b>⛔ ${NA.length} ${pl(NA.length,'людина стоїть','людини стоять','людей стоять')} у наряді, коли ${NA.length>1?'недоступні':'недоступна'}</b><div style="margin:4px 0 8px">${(NALL?NA:NA.slice(0,6)).map(z=>`<div>${esc(nm(z.i))} — ${fdl(z.d)} <button class="sec sm okb" onclick="dayOk('${z.d}','${z.k}',1)">Дозволити для цього дня</button></div>`).join('')}</div>${NA.length>6?`<button class="sec sm" style="width:100%;margin-bottom:8px" onclick="NALL=!NALL;R()">${NALL?'Згорнути':'Показати ще '+(NA.length-6)}</button>`:''}<button class="pri" onclick="naFix()">Замінити ${NA.length>1?'всіх':''} автоматично</button></div>`}
  if(ed){const sd=semDue();if(sd)h+=`<div class="card"><div class="hint" style="margin:0 0 8px">Семестр триває з ${fdl(sd)} ${sd.slice(0,4)}, а дату наступного ще не вказано. Без неї підсумки й черга не почнуться заново.</div><button class="sec sm" onclick="openSh({t:'set',tab:'rul'})">Вказати дату нового семестру</button></div>`}
  if(!active().length)return h+(ed?`<div class="card empty"><b>Почнімо!</b><div class="hint">Спершу додайте людей і позначте, в які наряди вони можуть заступати. Потім поверніться сюди й натисніть «Скласти графік».</div><button class="pri" onclick="openSh({t:'set',tab:'ppl'})" style="margin-top:10px">Додати людей</button></div>`:`<div class="card empty"><div class="hint">Графік ще не заповнено.</div></div>`);
@@ -1504,6 +1556,7 @@ function G(){const M=MONTH,T=today(),ix=index(),n=dim(M),ed=canEdit();
   +(emp?`<div class="hint">Попереду ще ${emp} ${pl(emp,'вільне місце','вільні місця','вільних місць')} (позначено «—»).</div>`:'')
   +(canGen?regBox():`<div class="hint">Місяць уже минув. Щоб змінити або внести наряд, натисніть на потрібний день.</div>`)
   +`</div>`
+  +apBox()
   +`<div class="card">${gsBox()}</div>`
   +`<div class="hint">Натисніть на день, щоб змінити склад або додати наряд (ЧП тощо).</div>`}
  return h+cards.join('')}
@@ -1547,6 +1600,7 @@ function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days
   if(we(d))h+=`<div class="cf"><span>${H?'Доданий вихідний'+(H.n?' · '+esc(H.n):''):offD(d)?'Вихідний день':'Вихідний, бо наступний день вихідний'}</span><button class="sec sm" style="width:auto" onclick="dayWork('${d}')">Зробити робочим днем</button></div>`;
   else if(W)h+=`<div class="cf"><span>${['Робоча неділя',,,,,,'Робоча субота'][dow(d)]||'Робочий день'}: рахується як будній день</span><button class="sec sm" style="width:auto" onclick="dayRest('${d}')">Повернути вихідний</button></div>`}
  {const r=brkOf(d);if(r)h+=`<div class="okbox"><b>Період без нарядів${r.n?' · '+esc(r.n):''}</b><div>${brkP(r)}. Якщо наряд потрібен саме цього дня — додайте його нижче.</div></div>`}
+ h+=apRow(d,x);
  if(past)h+=`<div class="hint">Минулий день: внесіть, хто фактично заступав, — це врахується в обліку.</div>`;
  if(iss.length){const P=past?null:fixPlan(d,x,index()),fx=P&&(P.rm.length||P.ext.length||dkFixable(x,d));
   h+=`<div class="warnbox"><b>Зауваження</b><ul>${iss.map(s=>`<li>${esc(s)}<br><button class="sec sm okb" onclick="dayOk('${d}','${okK(s)}',1)">Дозволити лише цього дня</button></li>`).join('')}</ul>${fx?`<button class="pri" style="margin-top:6px" onclick="fixBtn('${d}')">🔧 Замінити людей, щоб прибрати зауваження</button><div class="hint" style="margin:4px 0 0">Замінить лише тих, через кого зауваження${P.ext.length?' (якщо людина стоїть поруч «авто» — заміна буде в тому дні)':''}${dkFixable(x,d)?'; ДК, що не відповідає ЧК за званнями чи складом, перескладеться цілим':''}; інші місця не зміняться.</div>`:''}</div>`}
@@ -1767,9 +1821,9 @@ function setT(id,f,v){const T=TY(id);if(!T)return;
 function permBlock(T){const a=active();let n=a.filter(p=>can(p,T)).length,G=groups(),B=baseT(T);
  if(isCF(T)){const m=a.filter(p=>canPF(p,T)).length;n=n+'</b> як '+esc(cfS(T))+' і <b>'+m+'</b> як '+pfS(T)+'<b>'}
  if(B!==T)return`<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length} — ті самі люди, що й у «${esc(B.name)}» (${esc(B.short)}). Окремо не налаштовується: змінюйте допуски в ${esc(B.short)}.</div>`;
- return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. ${pmKeys(T).length?'Допуск можна змінити тут або':'Окремо для кожного —'} у картці людини (вкладка «Люди»). Щоб група якийсь час не заступала — вкладка «Графік» → «Налаштування графіка» → «Хто не заступає».</div>${pmKeys(T).map(([k,s],i,A)=>`<div class="pmr">${A.length>1?`<b>${esc(s)}</b>`:''}<button class="sec sm" onclick="pmOpen('${ejs(k)}','${ejs(s)}',true)">🔍 Додати людину</button><button class="sec sm" onclick="pmOpen('${ejs(k)}','${ejs(s)}',false)">Допущені (${pmHas(T,k).length})</button></div>`).join('')}`}
-/* допуски прямо в налаштуваннях наряду: для ЧК, ЧФ + ПЧФ, ЧГ + ПЧГ, ПЧЧ. k — ключ допуску в p.t (помічник — «id~p») */
-const pmKeys=T=>isCF(T)?[[T.id,cfS(T)],[T.id+'~p',pfS(T)]]:isCH(T)||isPV(T)?[[T.id,T.short]]:[];
+ return `<div class="hint">Хто може заступати: <b>${n}</b> з ${a.length}. Допуск можна змінити тут або у картці людини (вкладка «Люди»). Щоб група якийсь час не заступала — вкладка «Графік» → «Налаштування графіка» → «Хто не заступає».</div>${pmKeys(T).map(([k,s],i,A)=>`<div class="pmr">${A.length>1?`<b>${esc(s)}</b>`:''}<button class="sec sm" onclick="pmOpen('${ejs(k)}','${ejs(s)}',true)">🔍 Додати людину</button><button class="sec sm" onclick="pmOpen('${ejs(k)}','${ejs(s)}',false)">Допущені (${pmHas(T,k).length})</button></div>`).join('')}`}
+/* допуски прямо в налаштуваннях наряду — для кожного виду, що складається автоматично. k — ключ допуску в p.t (помічник — «id~p») */
+const pmKeys=T=>isCF(T)?[[T.id,cfS(T)],[T.id+'~p',pfS(T)]]:T.man?[]:[[T.id,T.short]];
 const pmOk=(T,p)=>!T.sex||p.k===T.sex;
 const pmHas=(T,k)=>active().filter(p=>pmOk(T,p)&&p.t.includes(k)).sort(byName);
 /* вікно з пошуком: add — кому ще не дали допуск, інакше — хто вже має. Натиснення одразу змінює допуск, повторне — повертає */
@@ -2262,7 +2316,9 @@ function setSec(k){let h='';
  <div class="hint">Понад ліміт автоматично ставить лише тоді, коли інших вільних людей для наряду не лишилось.</div>`+semBox()+confBox();
  if(k==='acc')return h+`<div class="st">Що бачать глядачі</div>
  <label class="fld"><span>Графік наперед</span><select onchange="setVd(this.value)" style="width:auto">${[0,1,2,3,4,5,6,7,10,14,21,30].map(n=>`<option value="${n}"${(S.set.vd||0)===n?' selected':''}>${n?n+' '+pl(n,'день','дні','днів'):'усі дні'}</option>`).join('')}</select></label>
- <div class="hint">${S.set.vd?`Зараз глядачі бачать дні до <b>${fdl(visTo())}</b> включно (рахуючи від сьогодні). Минулі дні видно завжди.`:'Глядачі бачать увесь складений графік.'} Редактор завжди бачить усе.</div>`+accSec();
+ <div class="hint">${S.set.vd?`Зараз глядачі бачать дні до <b>${fdl(visTo())}</b> включно (рахуючи від сьогодні). Минулі дні видно завжди.`:'Глядачі бачать увесь складений графік.'} Редактор завжди бачить усе.</div>
+ <label class="fld"><span>Незатверджені дні</span><select onchange="setApv(this.value==='1')" style="width:auto"><option value="0"${S.set.apv?'':' selected'}>з позначкою «проєкт»</option><option value="1"${S.set.apv?' selected':''}>не показувати</option></select></label>
+ <div class="hint">${S.set.apv?'Глядачі бачать лише те, що ви затвердили. Якщо затверджений день змінити, вони бачитимуть попередній склад, доки не затвердите ще раз.':'Глядачі бачать усі дні, а затверджені позначено окремо.'} Затвердити: вкладка «Графік» → «Затвердження».</div>`+accSec();
  if(k==='bk')return h+`<div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього місяця.</div>
  <button class="sec wide" onclick="DL=null;BKN=7;BKD=BKW='';openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за місяць (00:00 кожного дня)</button>`;
  if(MODE==='cloud'&&ROLE)h+=meHtml();
