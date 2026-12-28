@@ -519,10 +519,10 @@ function slotOf(x,T){let sl=x.s[T.id];if(!sl)sl=x.s[T.id]={ids:[],pin:[]};const 
  return sl}
 const shownTypes=(d,x)=>S.types.filter(T=>(isOn(T,d,x)&&!isPR(T))||(x&&x.s[T.id]&&x.s[T.id].ids.some(Boolean)));
 function isOn(T,d,x){const sl=x&&x.s[T.id];return sl&&typeof sl.on==='boolean'?sl.on:sched(T,d)}
-/* черговий факультету (без гуртожитку). У дні, коли він заступає, допущені до ЧФ чи ПЧФ у ЧК автоматично не ставляться */
+/* черговий факультету (без гуртожитку). У дні, коли він заступає, допущені до ЧФ чи ПЧФ в інші наряди автоматично не ставляться */
 const cfTs=()=>S.types.filter(T=>isCF(T)&&!isCG(T));
 const cfRes=(p,d,x)=>cfTs().some(T=>isOn(T,d,x)&&(can(p,T)||canPF(p,T))&&!gNo(p,T,d));
-const cfTx=p=>`${p.name} — у ЧК у день ЧФ (має допуск до ЧФ або ПЧФ)`;
+const cfTx=(p,l)=>`${p.name} — у ${l} у день ЧФ (має допуск до ЧФ або ПЧФ)`;
 const activeTypes=(d,x)=>S.types.filter(T=>isOn(T,d,x));
 /* усі місця дня: [ключ, індекс, id, рахується?, назва] */
 function allSlots(x){const r=[];
@@ -598,9 +598,9 @@ function clearAuto(x,d){
  x.ex.forEach(e=>{e.ids=e.ids.map((v,j)=>e.pin[j]?v:'')});
 }
 function fillType(x,d,st,T,u){if(T.man)return;
- const sl=slotOf(x,T),pool0=active().filter(p=>can(p,T)&&!gNo(p,T,d)&&!(isCH(T)&&cfRes(p,d,x)));let pool=pool0;
+ const sl=slotOf(x,T),pool0=active().filter(p=>can(p,T)&&!gNo(p,T,d)&&(isCF1(T)||!cfRes(p,d,x)));let pool=pool0;
  /* ЧФ: черговий — з допущених до ЧФ, помічник — з допущених до ПЧФ (бажано не вищий за званням, ніж черговий) */
- if(isCF(T)){sl.ids.forEach((v,i)=>{if(v)return;const P=active().filter(i?p=>canPF(p,T):p=>can(p,T)).filter(p=>!gNo(p,T,d)),c0=i&&sl.ids[0]?PP(sl.ids[0]):null;
+ if(isCF(T)){sl.ids.forEach((v,i)=>{if(v)return;const P=active().filter(i?p=>canPF(p,T):p=>can(p,T)).filter(p=>!gNo(p,T,d)&&(isCF1(T)||!cfRes(p,d,x))),c0=i&&sl.ids[0]?PP(sl.ids[0]):null;
    let r=null;for(const Q of c0?[P.filter(p=>rnk(p)<=rnk(c0)),P]:[P])for(const adj of[false,true]){if(r)break;r=pick(Q,st,d,1,u,{cap:T.cnt,adj})[0]}
    if(r){sl.ids[i]=r[0].id;sl.pin[i]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt)}});return}
  /* старший: на перше місце — сержантський склад, а якщо вільних немає — будь-хто допущений */
@@ -647,7 +647,7 @@ function fillType(x,d,st,T,u){if(T.man)return;
  const sel=(best||part||{res:[]}).res.slice().sort((a,b)=>ord(a.k)-ord(b.k));
  free.forEach((i,j)=>{const p=sel[j];if(p){sl.ids[i]=p.id;sl.pin[i]=false;u.add(p.id);bump(st,p.id,d,T.cnt)}});
 }
-function fillEx(x,d,st,e,u){const cnt=!exNc(e),pool=active().filter(p=>e.kd.includes(p.k));
+function fillEx(x,d,st,e,u){const cnt=!exNc(e),pool=active().filter(p=>e.kd.includes(p.k)&&!cfRes(p,d,x));
  for(let j=0;j<e.c;j++){if(e.ids[j])continue;let r=null;
   for(const adj of[false,true]){r=pick(pool,st,d,1,u,{cap:cnt,adj})[0];if(r)break}
   if(r){e.ids[j]=r[0].id;e.pin[j]=false;u.add(r[0].id);bump(st,r[0].id,d,cnt)}}}
@@ -789,7 +789,7 @@ function cfBox(){const C=cfTs();if(!C.length||!monthDaysFrom(MONTH).length)retur
  ${L.map(r=>`<div class="cf"><span><b>${cfP(r)}</b><br><span class="mu">${dnum(r.b)-dnum(r.a)+1} ${pl(dnum(r.b)-dnum(r.a)+1,'день','дні','днів')}</span></span><button class="sec sm" onclick="cfMark('${r.a}','${r.b}',false)">Прибрати</button></div>`).join('')||'<div class="hint">У цьому місяці днів ЧФ ще не позначено.</div>'}
  <div class="row2" style="margin-top:8px"><label class="dl">з<input type="date" value="${CFD.a}" min="${today()}" onchange="CFD.a=this.value;if(CFD.b<CFD.a){CFD.b=CFD.a;R()}"></label><label class="dl">по<input type="date" value="${CFD.b}" min="${today()}" onchange="CFD.b=this.value"></label></div>
  <button class="pri" style="margin-top:8px" onclick="cfMark(CFD.a,CFD.b,true)">Позначити дні ЧФ</button>
- <div class="hint">У ці дні люди з допуском до ЧФ чи ПЧФ заступають у ЧФ і не ставляться в ЧК. В інші дні вони можуть бути в ЧК, як усі. Допущено: ЧФ — ${n}, ПЧФ — ${m}.${n<2||m<2?' Для кількох днів поспіль треба щонайменше по двоє: день у день ніхто не заступає.':''}</div>`}
+ <div class="hint">У ці дні люди з допуском до ЧФ чи ПЧФ заступають у ЧФ і ПЧФ, а в інші наряди (ЧК, ДК, ЧП тощо) автоматично не ставляться. В інші дні вони заступають, як усі. Допущено: ЧФ — ${n}, ПЧФ — ${m}.${n<2||m<2?' Для кількох днів поспіль треба щонайменше по двоє: день у день ніхто не заступає.':''}</div>`}
 function cfMark(a,b,on){if(!canEdit())return;const T0=today();if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');if(a<T0)return toast('Оберіть дати від сьогодні');
  const n=dnum(b)-dnum(a)+1;if(n>200)return toast('Не більше 200 днів за раз');snap();let re=false;
  for(let d=a;d<=b;d=addD(d,1)){const x=mk(d);for(const T of cfTs()){const sl=slotOf(x,T),df=sched(T,d);
@@ -900,7 +900,7 @@ function issues0(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set(),IM=new Se
   seen[i]=lab;ids.add(i);
   /* без допуску, але поставлений вручну (📌, «Інші курсанти») — це свідомий вибір, зауваження не показуємо */
   if(key.startsWith('t:')){const T=TY(key.slice(2)),pf=T&&isCF(T)&&j>0;if(T&&!pinAt(x,key,j)&&!(pf?canPF(p,T):can(p,T)))out.push(`${p.name} — не допущений до «${pf?pfS(T):T.short}»`)}
-  if(d>=today()&&key.startsWith('t:')&&!pinAt(x,key,j)&&isCH(TY(key.slice(2)))&&cfRes(p,d,x))out.push(cfTx(p));
+  if(d>=today()&&!pinAt(x,key,j)&&cfRes(p,d,x)){const T=key.startsWith('t:')&&TY(key.slice(2));if(!T||!isCF1(T))out.push(cfTx(p,T?T.short:lab))}
   const o=offOn(p,d);if(o)out.push(offTx1(p,o));
   const st=ix.days[i];if(st&&(st.has(dn-1)||st.has(dn+1)))out.push(`${p.name} — наряд день у день`);
   const n=ix.ord[i+'|'+d];if(n>S.set.max)out.push(`${p.name} — ${n}-й наряд за місяць (ліміт ${S.set.max})`);
@@ -929,8 +929,8 @@ function fixPlan(d,x,ix){const dn=dnum(d),T0=today(),IM=new Set(Array.isArray(x.
  allSlots(x).forEach(([key,j,i])=>{if(!i||IM.has(i))return;const p=PP(i);if(!p)return;const pin=pinAt(x,key,j);
   if(seen.has(i)){if(!okP(p,'стоїть двічі'))drop(key,j,i);return}seen.add(i);
   if((p.gone&&!okP(p,'вибув зі списку'))||(offOn(p,d)&&!okP(p,'— недоступний'))){drop(key,j,i);return}
-  if(key.startsWith('t:')){const T=TY(key.slice(2)),pf=T&&isCF(T)&&j>0;if(T&&!pin&&!(pf?canPF(p,T):can(p,T))&&!okP(p,'— не допущений')){drop(key,j,i);return}
-   if(T&&!pin&&isCH(T)&&d>=T0&&cfRes(p,d,x)&&!okP(p,'— у ЧК у день ЧФ')){drop(key,j,i);return}}
+  if(key.startsWith('t:')){const T=TY(key.slice(2)),pf=T&&isCF(T)&&j>0;if(T&&!pin&&!(pf?canPF(p,T):can(p,T))&&!okP(p,'— не допущений')){drop(key,j,i);return}}
+  if(!pin&&d>=T0&&cfRes(p,d,x)&&!(key.startsWith('t:')&&isCF1(TY(key.slice(2))))&&!okP(p,'у день ЧФ')){drop(key,j,i);return}
   if(okP(p,'наряд день у день'))return;const st=ix.days[i];
   for(const k of[-1,1]){if(!(st&&st.has(dn+k))||gone.has(i))continue;const nd=addD(d,k),nx=S.days[nd];
    const nAuto=nx&&nd>=T0?autoOf(nx,i):[];
@@ -1630,7 +1630,7 @@ function optsFor(d,x,st,key,i,cands,v,T){const dn=dnum(d),w=dwe(d),max=S.set.max
   if(gap(a,dn)===1){no.push([p,'наряд напередодні або наступного дня']);return}
   const cf=cm[p.id]&&[...cm[p.id]].filter(id=>others.has(id));if(cf&&cf.length)why.push('конфлікт з '+cf.map(nm).join(', '));
   if(a.mo>=max)why.push('ліміт на місяць');
-  if(T&&isCH(T)&&cfRes(p,d,x))why.push('день ЧФ — має допуск до ЧФ/ПЧФ');
+  if(!isCF1(T)&&cfRes(p,d,x))why.push('день ЧФ — має допуск до ЧФ/ПЧФ');
   if(gref!=null&&grp(p)!==gref)why.push('інший рівень');
   (why.length?meh:ok).push([p,why.join(', '),cost(a,w,dn)])});
  /* інші курсанти — без допуску до цього наряду: можна поставити вручну */
