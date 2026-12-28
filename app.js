@@ -1351,15 +1351,46 @@ const ftime=t=>{const d=new Date(t);return pad(d.getDate())+'.'+pad(d.getMonth()
    Читати audit правила бази дозволяють лише редакторам; глядачам сайт його не завантажує й розділу не показує */
 let HIS=null,HISE='',HIST0=0,HISB=false,HISN=200,HISM=false;
 const histOn=()=>!!SH&&SH.t==='set'&&SETT==='hist'&&canEdit();
+/* подробиці дії рядками «було → стало». Причин відсутності й приміток тут немає навмисно: журнал не можна стерти,
+   а в причинах бувають дані про здоров'я — пишемо лише, що причину змінено */
+const HDMAX=400;
 function histDt(oj,nj){let a,b;try{a=JSON.parse(oj);b=JSON.parse(nj)}catch(e){return[]}
- const A=a.days||{},B=b.days||{},ch=[...new Set([...Object.keys(A),...Object.keys(B)])].filter(d=>JSON.stringify(A[d]||null)!==JSON.stringify(B[d]||null)).sort();if(!ch.length||ch.length>7)return[];
- const N={};[...(a.people||[]),...(b.people||[])].forEach(p=>N[p.id]=p.name);const w=i=>i?N[i]||'?':'—',L=[];
- for(const d of ch){const x=A[d]||{},y=B[d]||{},xs=x.s||{},ys=y.s||{};
-  for(const t of new Set([...Object.keys(xs),...Object.keys(ys)])){const T=TY(t),p=(xs[t]||{}).ids||[],q=(ys[t]||{}).ids||[],sl={ids:Array(Math.max(p.length,q.length)).fill('')};
-   sl.ids.forEach((_,j)=>{if((p[j]||'')!==(q[j]||''))L.push(`${fd(d)} ${T?slLbl(T,sl,j):'наряд'}: ${w(p[j])} → ${w(q[j])}`)})}
-  const xe=x.ex||[],ye=y.ex||[];for(let i=0;i<Math.max(xe.length,ye.length);i++){const p=xe[i]||{},q=ye[i]||{},P=p.ids||[],Q=q.ids||[];
-   for(let j=0;j<Math.max(P.length,Q.length);j++)if((P[j]||'')!==(Q[j]||''))L.push(`${fd(d)} ${q.n||p.n||'наряд'}: ${w(P[j])} → ${w(Q[j])}`)}}
- return L.length>12?[...L.slice(0,12),`і ще ${L.length-12}`]:L}
+ const L=[],J=v=>JSON.stringify(v==null?null:v),no='—',by=z=>Object.fromEntries((z||[]).map(v=>[v.id,v])),dd=d=>d?fd(d)+(d.slice(0,4)===today().slice(0,4)?'':'.'+d.slice(0,4)):'',prd=o=>o.a||o.from?((x,y)=>x===y?dd(x):`${dd(x)}${y?'–'+dd(y):' і далі'}`)(o.a||o.from,o.b||o.to):'до '+dd(o.b||o.to);
+ const pa=by(a.people),pb=by(b.people),ta=by(a.types),tb=by(b.types),N=i=>i?((pb[i]||pa[i]||{}).name||'?'):no;
+ const mv=(x,y)=>x&&y?`${N(x)} → ${N(y)}`:y?`поставлено ${N(y)}`:`знято ${N(x)}`;
+ const tN=k=>{const pf=/~p$/.test(k),T=tb[k.replace('~p','')]||ta[k.replace('~p','')];return T?(pf?pfS(T):T.short):'інший наряд'},ids=(x,y)=>[...new Set([...Object.keys(x),...Object.keys(y)])];
+ const lst=(pre,x,y,f)=>{const X=(x||[]).map(f),Y=(y||[]).map(f);Y.filter(v=>!X.includes(v)).forEach(v=>L.push(`${pre}: додано ${v}`));X.filter(v=>!Y.includes(v)).forEach(v=>L.push(`${pre}: прибрано ${v}`))};
+ /* налаштування */
+ const A0=a.set||{},B0=b.set||{};if(A0.max!==B0.max)L.push(`Ліміт на місяць: ${A0.max} → ${B0.max}`);
+ if((A0.vd||0)!==(B0.vd||0)){const v=n=>n?n+' '+pl(n,'день','дні','днів'):'усі дні';L.push(`Глядачі бачать наперед: ${v(A0.vd)} → ${v(B0.vd)}`)}
+ lst('Вихідний',A0.hol,B0.hol,h=>dd(h.d)+(h.n?' ('+h.n+')':''));lst('Робочий день',A0.wrk,B0.wrk,dd);lst('Період без нарядів',A0.brk,B0.brk,r=>prd(r)+(r.n?' ('+r.n+')':''));lst('Початок семестру',A0.sem,B0.sem,dd);
+ lst('Група не заступає',A0.goff,B0.goff,g=>`${g.g||'без групи'}${g.t?', '+tN(g.t):', усі наряди'}${g.a||g.b?', '+prd(g):''}`);
+ /* люди */
+ for(const id of ids(pa,pb)){const x=pa[id],y=pb[id];if(!x){L.push(`Додано: ${y.name}${y.g?', група '+y.g:''}`);continue}if(!y){L.push(`Видалено: ${x.name}`);continue}if(J(x)===J(y))continue;
+  const n=y.name,q0=L.length;if(x.name!==y.name)L.push(`${n}: прізвище ${x.name} → ${y.name}`);if(!!x.gone!==!!y.gone)L.push(`${n}: ${y.gone?'вибув зі списку':'повернувся до списку'}`);
+  if(x.g!==y.g)L.push(`${n}: група ${x.g||no} → ${y.g||no}`);if(x.r!==y.r)L.push(`${n}: звання ${RS[x.r]||x.r} → ${RS[y.r]||y.r}`);if(x.k!==y.k)L.push(`${n}: стать змінено`);
+  lst(n+', допуск',x.t,y.t,tN);const of=o=>prd(o),q1=L.length;lst(n+', не може',x.off,y.off,of);
+  if(!!x.hold!==!!y.hold)L.push(`${n}: ${y.hold?'не заступає безстроково з '+dd(y.hold.from):'знову може заступати'}`);else if(x.hold&&x.hold.from!==y.hold.from)L.push(`${n}: не заступає безстроково, з ${dd(x.hold.from)} → з ${dd(y.hold.from)}`);
+  else if(L.length===q1&&(J(x.off)!==J(y.off)||J(x.hold)!==J(y.hold)))L.push(`${n}: змінено причину відсутності`);if(L.length===q0)L.push(`${n}: змінено інші дані`)}
+ lst('Конфлікт інтересів',a.conf,b.conf,c=>N(c.a)+' і '+N(c.b));
+ /* види нарядів */
+ const wd=w=>(w||[]).length===7?'щодня':(w||[]).length?[1,2,3,4,5,6,0].filter(i=>w.includes(i)).map(i=>WD[i]).join(', '):'лише вручну позначені дні';
+ for(const id of ids(ta,tb)){const x=ta[id],y=tb[id];if(!x){L.push(`Новий вид наряду: ${y.name} (${y.short})`);continue}if(!y){L.push(`Видалено вид наряду: ${x.name}`);continue}const X={...x,o:0},Y={...y,o:0};if(J(X)===J(Y))continue;const q=L.length,n=y.short;
+  if(x.name!==y.name)L.push(`${n}: назва ${x.name} → ${y.name}`);if(x.short!==y.short)L.push(`${n}: скорочення ${x.short} → ${y.short}`);if(x.slots!==y.slots)L.push(`${n}: людей ${x.slots} → ${y.slots}`);if(J(x.wd)!==J(y.wd))L.push(`${n}: дні ${wd(x.wd)} → ${wd(y.wd)}`);
+  if((x.sex||'')!==(y.sex||''))L.push(`${n}: хто може — ${SEXL[x.sex||'']} → ${SEXL[y.sex||'']}`);if((x.comp||'')!==(y.comp||''))L.push(`${n}: склад ${compLabel(x.comp)} → ${compLabel(y.comp)}`);if(L.length===q)L.push(`${n}: змінено інші налаштування`)}
+ /* графік */
+ const D=a.days||{},E=b.days||{};
+ for(const d of ids(D,E).sort()){if(J(D[d])===J(E[d]))continue;const x=D[d]||{},y=E[d]||{},xs=x.s||{},ys=y.s||{},p=dd(d),q=L.length;
+  for(const t of ids(xs,ys)){const T=tb[t]||ta[t],u=xs[t]||{},v=ys[t]||{},P=u.ids||[],Q=v.ids||[],sl={ids:Array(Math.max(P.length,Q.length)).fill('')},q2=L.length;
+   sl.ids.forEach((_,j)=>{const m=T?slLbl(T,sl,j):'наряд';if((P[j]||'')!==(Q[j]||''))L.push(`${p} ${m}: ${mv(P[j],Q[j])}`);else if(Q[j]&&!!(u.pin||[])[j]!==!!(v.pin||[])[j])L.push(`${p} ${m}: ${N(Q[j])} — ${v.pin[j]?'закріплено вручну 📌':'знято 📌'}`)});
+   if(L.length===q2&&u.on!==v.on)L.push(`${p}: ${T?T.short:'наряд'} ${v.on===true||(v.on===undefined&&u.on===false)?'додано в цей день':'прибрано з цього дня'}`)}
+  const xe=x.ex||[],ye=y.ex||[];for(let i=0;i<Math.max(xe.length,ye.length);i++){const u=xe[i]||{},v=ye[i]||{},P=u.ids||[],Q=v.ids||[];for(let j=0;j<Math.max(P.length,Q.length);j++)if((P[j]||'')!==(Q[j]||''))L.push(`${p} ${v.n||u.n||'наряд'}: ${mv(P[j],Q[j])}`)}
+  if(!!x.ap!==!!y.ap)L.push(`${p}: ${y.ap?'затверджено':'знято затвердження'}`);if(J(x.ok)!==J(y.ok)&&(y.ok||[]).length>(x.ok||[]).length)L.push(`${p}: дозволено зауваження`);if(L.length===q)L.push(`${p}: змінено інші дані дня`)}
+ return L.length>HDMAX?[...L.slice(0,HDMAX),`і ще ${L.length-HDMAX}`]:L}
+/* які дії розгорнуто */
+const HISO=new Set();function histTg(h){HISO.has(h)?HISO.delete(h):HISO.add(h);R()}
+/* подробиці: рядки графіка збираємо по днях */
+function histDet(L){let g='',h='';L.forEach(x=>{const m=/^(\d\d\.\d\d(?:\.\d{4})?):? (.*)$/.exec(x);if(m){if(m[1]!==g){g=m[1];h+=`<div class="hdd">${g}</div>`}h+=`<div class="hdl">${esc(m[2])}</div>`}else{g='';h+=`<div class="hdl">${esc(x)}</div>`}});return h||'<div class="hdl">Подробиць для цього запису немає.</div>'}
 async function histLoad(){if(!canEdit()||HISB||MODE!=='cloud'||!window.CLOUD||!window.CLOUD.auditList)return;HISB=true;HIST0=Date.now();
  try{HIS=await window.CLOUD.auditList(HISN);HISE=''}catch(e){console.error(e);HISE='Не вдалося завантажити історію: '+(e.code||e.message);HIS=HIS||[]}
  HISB=false;if(histOn())safeR()}
@@ -1370,14 +1401,14 @@ function histRows(L){const M=new Map(),off={};
 function histUndo(h){const e=UST.find(x=>x.h===h);if(!e||!canEdit())return;undoE(e)}
 function histOpen(){HIST0=0;openSh({t:'set',tab:'hist'})}
 function histSec(){if(!canEdit())return'';const cl=MODE==='cloud';if(cl&&Date.now()-HIST0>20000&&!HISB)setTimeout(histLoad,0);
- let h=`<div class="hint">Хто, коли і що змінив. Скасовані дії тут не показуються. Історію бачать лише редактори.</div>`;
+ let h=`<div class="hint">Хто, коли і що змінив. Натисніть на запис, щоб побачити, що саме було і що стало. Скасовані дії тут не показуються. Історію бачать лише редактори.</div>`;
  if(cl&&HIS==null)return h+'<div class="hint">Завантаження…</div>';if(HISE)h+=`<div class="warnbox">${esc(HISE)}</div>`;
  const me=String((cl&&window.CLOUD.email&&window.CLOUD.email())||'').toLowerCase(),all=cl?histRows(HIS):UST.map(e=>({h:e.h,l:e.l,t:e.t,by:'',w:'',dt:histDt(e.j,e.n)})).reverse(),L=HISM?all.filter(e=>e.by.toLowerCase()===me):all;
  if(cl)h+=`<div class="seg"><button class="${HISM?'':'on'}" onclick="HISM=false;R()">Усі редактори</button><button class="${HISM?'on':''}" onclick="HISM=true;R()">Лише мої</button></div>`;
  if(!L.length)h+='<div class="hint">Змін поки немає. Історія ведеться з моменту появи цього розділу.</div>';
  let g='';const T=today(),ds=t=>{const z=new Date(t);return z.getFullYear()+'-'+pad(z.getMonth()+1)+'-'+pad(z.getDate())},mine=new Set(UST.map(e=>e.h));
  L.forEach(e=>{const d=ds(e.t);if(d!==g){g=d;h+=`<div class="st" style="margin-top:12px">${d===T?'Сьогодні':d===addD(T,-1)?'Вчора':fdl(d)+(d.slice(0,4)===T.slice(0,4)?'':' '+d.slice(0,4))}</div>`}
-  h+=`<div class="cf"><span><b>${esc(e.l)}</b>${e.dt.map(x=>`<br><span class="mu">${esc(x)}</span>`).join('')}<br><span class="mu">${ftime(e.t).slice(6)}${cl?' · '+esc(e.w||e.by)+(e.by.toLowerCase()===me?' (ви)':''):''}</span></span>${mine.has(e.h)?`<button class="sec sm" onclick="histUndo('${ejs(e.h)}')">Скасувати</button>`:''}</div>`});
+  const op=HISO.has(e.h);h+=`<div class="cf hrow"><button class="hbtn" onclick="histTg('${ejs(e.h)}')" aria-expanded="${op}"><b>${esc(e.l)}</b><span class="mu">${ftime(e.t).slice(6)}${cl?' · '+esc(e.w||e.by)+(e.by.toLowerCase()===me?' (ви)':''):''}</span><span class="hmo">${op?'Сховати ▾':'Що змінено'+(e.dt.length?' · '+e.dt.length:'')+' ▸'}</span></button>${mine.has(e.h)?`<button class="sec sm" onclick="histUndo('${ejs(e.h)}')">Скасувати</button>`:''}${op?`<div class="hdet">${histDet(e.dt)}</div>`:''}</div>`});
  if(cl&&HIS.length>=HISN&&HISN<1000)h+=`<button class="sec wide" style="margin-top:8px" onclick="HISN+=300;histLoad()">Показати давніші</button>`;
  return h+'<div class="hint">«Скасувати» є біля ваших дій, доки сторінку не оновлено. Щоб повернути давніший стан, скористайтеся розділом «Резервні копії».</div>'}
 /* «Скасувати» у повідомленні: скасовує лише ту дію, після якої зʼявилось повідомлення.
