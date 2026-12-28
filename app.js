@@ -703,7 +703,7 @@ function regLbl(){const L=regDays(REG.a,REG.b);if(!L.length)return'';const a=L[0
 function regBox(){regInit();const l=regLbl();
  return`<div class="row2" style="margin:0 0 10px"><label class="dl">з<input type="date" id="rga" value="${REG.a}" min="${today()}" onchange="regSet('a')"></label><label class="dl">по<input type="date" id="rgb2" value="${REG.b}" min="${today()}" onchange="regSet('b')"></label></div>
  <button class="pri" id="rgo" onclick="genRange()"${l?'':' disabled'}>${l||'Оберіть дати від сьогодні'}</button>
- ${cfTs().length?`<div class="hint">${(L=>L.length?'ЧФ заступає: <b>'+L.map(cfP).join(', ')+'</b>.':'Днів ЧФ у цьому місяці не позначено.')(cfRuns(MONTH))} <button class="sec sm" onclick="cfGo()">Дні ЧФ</button></div>`:''}
+ ${dutTs().length?`<div class="hint">${(L=>L.length?'Позначено: '+L.map(([T,R])=>`${esc(dutN(T))} — <b>${R.map(cfP).join(', ')}</b>`).join('; ')+'.':'Днів для разових нарядів (ЧФ тощо) у цьому місяці не позначено.')(dutAll(MONTH))} <button class="sec sm" onclick="cfGo()">Дні нарядів</button></div>`:''}
  <div class="hint">Те, що ви поставили вручну (📌), не зміниться. Минулі дні й сьогоднішній наряд не чіпає.${Object.values(S.days).some(x=>x.ap)?' Затверджені дні, склад яких зміниться, треба буде затвердити ще раз.':''}</div>`}
 /* дати змінюються без перемальовування полів — можна спокійно вводити з клавіатури */
 function regSet(w){const A=$('rga'),B=$('rgb2');if(isDate(A.value)&&isDate(B.value)&&B.value<A.value){if(w==='a')B.value=A.value;else A.value=B.value}
@@ -713,8 +713,8 @@ function genRange(){if(!canEdit())return;const a=REG.a,b=REG.b;if(!isDate(a)||!i
  const days=regDays(a,b);if(!days.length)return toast('У цьому періоді немає днів для складання');
  const re=days.some(d=>S.days[d]&&allIds(S.days[d]).length)?'Перескладено':'Складено',per=days.length===1?fdl(days[0]):`з ${fdl(days[0])} по ${fdl(days[days.length-1])}`;
  snap();days.forEach(d=>{if(S.days[d])clearAuto(S.days[d],d)});let emp=0;
- /* спершу ЧФ на весь період: інакше ЧК чи ДК напередодні «день у день» забрали б людей, потрібних у ЧФ */
- CMAP=confMap();days.forEach(d=>{const x=S.days[d];if(x)activeTypes(d,x).filter(isCF1).forEach(T=>fillType(x,d,stats(d),T,new Set(allIds(x))))});
+ /* спершу ЧФ, далі ЧГ і ПЧЧ (допущених мало) на весь період: інакше ЧК чи ДК напередодні «день у день» забрали б людей, потрібних у ЧФ */
+ CMAP=confMap();for(const f of[isCF1,T=>isCG(T)||isPV(T)])days.forEach(d=>{const x=S.days[d];if(x)activeTypes(d,x).filter(f).forEach(T=>fillType(x,d,stats(d),T,new Set(allIds(x))))});
  days.forEach(d=>{const x=mk(d);fillDay(x,d,stats(d));emp+=emptyCount(d,x);tidy(d)});save();R();
  toast(emp?`${re} ${days.length} ${pl(days.length,'день','дні','днів')}; ${emp} ${pl(emp,'місце','місця','місць')} не заповнено — не вистачає вільних людей`:`${re} ${per} ✓`,{l:'Скасувати',f:doUndo})}
 /* вибір людини в наряд — вікно з пошуком замість звичайного списку */
@@ -785,26 +785,39 @@ function gsBox(){const op=!!FOLD.gs;
  if(!op)return h;
  return h+`<div class="gs">${[cfBox(),absBox(),brkBox(),rangeBox(),holBox(),gmBox(),`<button class="foldh" onclick="histOpen()"><span class="st" style="margin:0">Історія змін</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`,`<button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`].filter(Boolean).map(b=>`<div>${b}</div>`).join('')}</div>`}
 const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-expanded="${!FOLD[k]}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${note||''} ${FOLD[k]?'▸':'▾'}</span></button>`;
-/* дні ЧФ: редактор лише позначає, з якого по яке число заступає ЧФ; людей підбирає «Скласти графік» */
-let CFD={a:'',b:'',M:''};
+/* дні разових нарядів: редактор лише позначає, з якого по яке число заступає наряд (ЧФ, ЧГ, ПЧЧ, ЧК2 з ДК2, ЧП …);
+   людей підбирає «Скласти графік». Щоденних (вони й так щодня) і тих, що складають лише вручну, тут немає */
+let CFD={a:'',b:'',M:'',ts:null};
+const dutTs=()=>{const L=S.types.filter(T=>!T.man&&T.wd.length<7&&!(isDK(T)&&S.types.some(c=>isCH(c)&&c.id===T.pair&&rangeSet0(c).includes(T))));return[...L.filter(isCF1),...L.filter(T=>!isCF1(T))]};
+const dutN=T=>rangeSet0(T).length>1?csN(T):T.short;
+/* дні, коли наряд заступає понад свій звичайний розклад (для ЧФ — усі його дні) */
+const dutOn=(T,d)=>isOn(T,d,S.days[d])&&(isCF1(T)||!sched(T,d));
+const dutAll=M=>dutTs().map(T=>[T,cfRuns(M,T)]).filter(z=>z[1].length);
 function cfGo(){FOLD.gs=true;FOLD.cf=false;foldTg('cf');const e=document.querySelector('.gs');if(e)e.scrollIntoView({block:'center'})}
-function cfRuns(M){const T=today(),R=[];for(let k=1;k<=dim(M);k++){const d=M+'-'+pad(k);if(d<T||!cfTs().some(t=>isOn(t,d,S.days[d])))continue;const l=R[R.length-1];if(l&&addD(l.b,1)===d)l.b=d;else R.push({a:d,b:d})}return R}
+function cfRuns(M,D){const T=today(),R=[];for(let k=1;k<=dim(M);k++){const d=M+'-'+pad(k);if(d<T||!dutOn(D,d))continue;const l=R[R.length-1];if(l&&addD(l.b,1)===d)l.b=d;else R.push({a:d,b:d})}return R}
 const cfP=r=>r.a===r.b?fdl(r.a):r.a.slice(0,7)===r.b.slice(0,7)?+r.a.slice(8)+'–'+fdl(r.b):fdl(r.a)+' – '+fdl(r.b);
-function cfBox(){const C=cfTs();if(!C.length||!monthDaysFrom(MONTH).length)return'';const L=cfRuns(MONTH),op=!!FOLD.cf,D=monthDaysFrom(MONTH);
- if(CFD.M!==MONTH||!isDate(CFD.a)||!isDate(CFD.b))CFD={a:D[0],b:D[0],M:MONTH};
- const hd=`<button class="foldh" onclick="foldTg('cf')" aria-expanded="${op}"><span class="st" style="margin:0">Дні чергового факультету</span><span class="mu" style="font-size:13px">${op?'сховати ▾':(L.length?L.map(cfP).join(', ')+' · ':'')+'показати ▸'}</span></button>`;
- if(!op)return hd;const n=active().filter(p=>C.some(T=>can(p,T))).length,m=active().filter(p=>C.some(T=>canPF(p,T))).length;
- return hd+`<div class="hint" style="margin-top:4px">Позначте, з якого по яке число заступає ЧФ. Люди одразу не ставляться — їх підбере кнопка «Скласти графік».</div>
- ${L.map(r=>`<div class="cf"><span><b>${cfP(r)}</b><br><span class="mu">${dnum(r.b)-dnum(r.a)+1} ${pl(dnum(r.b)-dnum(r.a)+1,'день','дні','днів')}</span></span><button class="sec sm" onclick="cfMark('${r.a}','${r.b}',false)">Прибрати</button></div>`).join('')||'<div class="hint">У цьому місяці днів ЧФ ще не позначено.</div>'}
+function cfTg(id){CFD.ts=CFD.ts.includes(id)?CFD.ts.filter(v=>v!==id):[...CFD.ts,id];R()}
+function cfBox(){const C=dutTs(),D=monthDaysFrom(MONTH);if(!C.length||!D.length)return'';const L=dutAll(MONTH),op=!!FOLD.cf;
+ if(CFD.M!==MONTH||!isDate(CFD.a)||!isDate(CFD.b))CFD={a:D[0],b:D[0],M:MONTH,ts:CFD.ts};
+ CFD.ts=(CFD.ts||[C[0].id]).filter(id=>C.some(T=>T.id===id));
+ const hd=`<button class="foldh" onclick="foldTg('cf')" aria-expanded="${op}"><span class="st" style="margin:0">Дні разових нарядів (ЧФ та інші)</span><span class="mu" style="font-size:13px">${op?'сховати ▾':(L.length?L.map(([T,R])=>esc(dutN(T))+' '+R.map(cfP).join(', ')).join('; ')+' · ':'')+'показати ▸'}</span></button>`;
+ if(!op)return hd;const F=cfTs(),n=active().filter(p=>F.some(T=>can(p,T))).length,m=active().filter(p=>F.some(T=>canPF(p,T))).length,sel=C.filter(T=>CFD.ts.includes(T.id));
+ /* наряд, до якого нікого не допущено, лишився б порожнім */
+ const no=sel.flatMap(rangeSet0).flatMap(T=>[active().some(p=>can(p,T))?'':T.short,isCF(T)&&!active().some(p=>canPF(p,T))?pfS(T):'']).filter(Boolean);
+ return hd+`<div class="hint" style="margin-top:4px">Оберіть наряд (можна кілька) і позначте, з якого по яке число він заступає. Люди одразу не ставляться — їх підбере кнопка «Скласти графік».</div>
+ ${L.map(([T,R])=>R.map(r=>`<div class="cf"><span><b>${esc(dutN(T))} · ${cfP(r)}</b><br><span class="mu">${dnum(r.b)-dnum(r.a)+1} ${pl(dnum(r.b)-dnum(r.a)+1,'день','дні','днів')}</span></span><button class="sec sm" onclick="cfMark('${r.a}','${r.b}',false,['${ejs(T.id)}'])">Прибрати</button></div>`).join('')).join('')||'<div class="hint">У цьому місяці днів ще не позначено.</div>'}
+ <div class="chips" style="margin-top:8px">${C.map(T=>{const o=CFD.ts.includes(T.id);return`<button class="${o?'on':''}" onclick="cfTg('${ejs(T.id)}')" aria-pressed="${o}">${o?'✓ ':''}${esc(rangeName(T))}</button>`}).join('')}</div>
  <div class="row2" style="margin-top:8px"><label class="dl">з<input type="date" value="${CFD.a}" min="${today()}" onchange="CFD.a=this.value;if(CFD.b<CFD.a){CFD.b=CFD.a;R()}"></label><label class="dl">по<input type="date" value="${CFD.b}" min="${today()}" onchange="CFD.b=this.value"></label></div>
- <button class="pri" style="margin-top:8px" onclick="cfMark(CFD.a,CFD.b,true)">Позначити дні ЧФ</button>
- <div class="hint">У ці дні люди з допуском до ЧФ чи ПЧФ заступають у ЧФ і ПЧФ, а в інші наряди (ЧК, ДК, ЧП тощо) автоматично не ставляться. В інші дні вони заступають, як усі. Допущено: ЧФ — ${n}, ПЧФ — ${m}.${n<2||m<2?' Для кількох днів поспіль треба щонайменше по двоє: день у день ніхто не заступає.':''}</div>`}
-function cfMark(a,b,on){if(!canEdit())return;const T0=today();if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');if(a<T0)return toast('Оберіть дати від сьогодні');
- const n=dnum(b)-dnum(a)+1;if(n>200)return toast('Не більше 200 днів за раз');snap();let re=false;
- for(let d=a;d<=b;d=addD(d,1)){const x=mk(d);for(const T of cfTs()){const sl=slotOf(x,T),df=sched(T,d);
+ <button class="pri" style="margin-top:8px" onclick="cfMark(CFD.a,CFD.b,true,CFD.ts)"${sel.length?'':' disabled'}>${sel.length?'Позначити дні: '+sel.map(T=>esc(dutN(T))).join(', '):'Оберіть наряд'}</button>
+ ${no.length?`<div class="warnbox">Нікого не допущено: ${no.map(esc).join(', ')}. Дозвольте цей наряд потрібним людям у їхніх картках, інакше місця лишаться порожніми.</div>`:''}
+ ${sel.some(isCF1)?`<div class="hint">У дні ЧФ люди з допуском до ЧФ чи ПЧФ заступають у ЧФ і ПЧФ, а в інші наряди (ЧК, ДК, ЧП тощо) автоматично не ставляться. В інші дні вони заступають, як усі. Допущено: ЧФ — ${n}, ПЧФ — ${m}.${n<2||m<2?' Для кількох днів поспіль треба щонайменше по двоє: день у день ніхто не заступає.':''}</div>`:''}`}
+function cfMark(a,b,on,ts){if(!canEdit())return;const T0=today(),L=dutTs().filter(T=>(ts||cfTs().map(z=>z.id)).includes(T.id));if(!L.length)return toast('Оберіть хоча б один наряд');
+ if(!isDate(a)||!isDate(b)||b<a)return toast('Оберіть дати: з якого по яке число');if(a<T0)return toast('Оберіть дати від сьогодні');
+ const n=dnum(b)-dnum(a)+1;if(n>200)return toast('Не більше 200 днів за раз');snap();let re=false;const N=L.map(dutN).join(', ');
+ for(let d=a;d<=b;d=addD(d,1)){const x=mk(d);for(const T of new Set(L.flatMap(rangeSet0))){const sl=slotOf(x,T),df=sched(T,d);
    if(on){if(df)delete sl.on;else sl.on=true}else{if(df)sl.on=false;else delete sl.on;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)}}
   if(allIds(x).length)re=true;tidy(d)}
- save();R();const p=cfP({a,b});toast((on?`ЧФ заступає: ${p}`:`ЧФ прибрано: ${p}`)+(on?` · тепер натисніть «${re?'Перескласти':'Скласти'} графік»`:''),{l:'Скасувати',f:doUndo})}
+ save();R();const p=cfP({a,b});toast((on?`Позначено ${N}: ${p}`:`Прибрано ${N}: ${p}`)+(on?` · тепер натисніть «${re?'Перескласти':'Скласти'} графік»`:''),{l:'Скасувати',f:doUndo})}
 /* період без нарядів: увесь курс не заступає (відпустка, навчання, виїзд) */
 let BRK={a:'',b:'',n:''};
 const brkN=r=>r.n||'Без нарядів',brkP=r=>r.a===r.b?fdl(r.a):fdl(r.a)+' – '+fdl(r.b);
