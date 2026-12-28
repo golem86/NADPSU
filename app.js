@@ -736,16 +736,25 @@ function pkOpen(ev,sid,lab){const sel=$(sid);if(!sel)return;ev.preventDefault();
 function pkFit(){const o=$('pk'),v=window.visualViewport;if(!o||!v)return;o.style.top=v.offsetTop+'px';o.style.height=v.height+'px';o.style.bottom='auto'}
 if(window.visualViewport){visualViewport.addEventListener('resize',pkFit);visualViewport.addEventListener('scroll',pkFit)}
 function pkClose(){const o=$('pk');if(o)o.remove()}
-/* замінити одну людину в наряді іншою (за тими самими правилами); інші місця не змінюються */
+/* замінити одну людину в наряді іншою (за тими самими правилами); інші місця не змінюються.
+   Повторні натискання йдуть по колу: кого вже показано на цьому місці (REOS), удруге не ставимо, доки є інші не гірші варіанти;
+   коли підхожі скінчилися (далі лише понад ліміт чи з порушенням складу) — коло починається спочатку */
+const REOS={};
 function reOne(d,tid,i){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;const sl=slotOf(x,T),old=sl.ids[i];if(!old)return;snap();
- const st=stats(d);unbump(st,old,d,T.cnt);sl.ids[i]='';sl.pin[i]=false;
+ const rk=d+'|'+tid+(T.lead?'':'|'+i),was=REOS[rk],seen=was&&Date.now()-was.t<6e5?was.L.slice():[];if(!seen.includes(old))seen.push(old);
+ sl.ids[i]='';sl.pin[i]=false;
  const keep=sl.ids.map((v,j)=>j!==i&&v&&!sl.pin[j]);keep.forEach((k,j)=>{if(k)sl.pin[j]=true});
- CMAP=confMap();const u=new Set(allIds(x));u.add(old);fillType(x,d,st,T,u);keep.forEach((k,j)=>{if(k)sl.pin[j]=false});
+ CMAP=confMap();
+ const go=L=>{sl.ids[i]='';const st=stats(d);fillType(x,d,st,T,new Set([...allIds(x),...L]));const v=sl.ids[i];
+  return{v,q:v?(isDK(T)&&(dkIssue(x,T)||compIssue(x,T))?2:0)+(T.cnt&&st[v].mo>S.set.max?1:0):9}};
+ let r=go(seen),again=false;if(seen.length>1&&r.q){const r2=go([old]);if(r2.q<r.q)again=true;else r=go(seen)}
+ REOS[rk]={t:Date.now(),L:again?[old,sl.ids[i]]:[...seen,sl.ids[i]].filter(Boolean)};
+ keep.forEach((k,j)=>{if(k)sl.pin[j]=false});
  /* новий ЧК іншого рівня — ДК перескладається під нього. Заміна одного днювального інших не чіпає:
     якщо склад не збігся, лишається зауваження */
  const dk=isCH(T)&&fixDK(x,d,[old]),bad=isDK(T)&&!!(dkIssue(x,T)||compIssue(x,T));
  const n=sl.ids[i];leadTop(x,T);tidy(d);save();R();
- toast(dk?`${nm(old)} → ${nm(n)} · ДК перескладено під нового ЧК`:n?`${nm(old)} → ${nm(n)}${bad?' · склад ДК не за правилами, перевірте зауваження':''}`:'Немає кого поставити замість — місце порожнє',{l:'Скасувати',f:doUndo})}
+ toast(dk?`${nm(old)} → ${nm(n)} · ДК перескладено під нового ЧК`:n?`${nm(old)} → ${nm(n)}${bad?' · склад ДК не за правилами, перевірте зауваження':''}${again?` · показано всіх, хто підходить (${seen.length}), далі по колу`:''}`:'Немає кого поставити замість — місце порожнє',{l:'Скасувати',f:doUndo})}
 /* чергова служба в дні: заповнити порожні місця ЧК і ДК (спершу ЧК — від нього залежить склад ДК); хто вже стоїть — лишається */
 function csFill(d,c,k){if(!canEdit())return;const x=mk(d);snap();CMAP=confMap();const st=stats(d);
  for(const id of new Set([c,k]))fillType(x,d,st,TY(id),new Set(allIds(x)));const e=[...new Set([c,k])].reduce((n,id)=>n+slotOf(x,TY(id)).ids.filter(v=>!v).length,0);tidy(d);save();R();
