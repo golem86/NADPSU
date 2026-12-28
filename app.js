@@ -232,14 +232,15 @@ function ents(s){const m={};
  return m}
 function save(){
  if(MODE==='cloud'&&canEdit()&&LASTJ)ensureDay(LASTJ);
- const NJ=JSON.stringify(S);if(LASTJ&&NJ!==LASTJ){if(Date.now()-LASTB>6e5)backup(LASTJ,'автоматично');pushU(LASTJ,NJ)}LASTJ=NJ;
+ const NJ=JSON.stringify(S);if(LASTJ&&NJ!==LASTJ){if(Date.now()-LASTB>6e5)backup(LASTJ,'автоматично');const oj=LASTJ,e=pushU(LASTJ,NJ);HACT={h:e.h,l:e.l,dt:histDt(oj,NJ)}}LASTJ=NJ;
+ const H=HACT&&{...HACT,w:MODE==='cloud'?meNm():''};HACT=null;
  if(MODE==='local'){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Не вдалося зберегти дані на пристрої!')}return}
  if(!canEdit()||!window.CLOUD)return;
  const cur=ents(S),ops=[];
  for(const k in cur)if(cur[k]!==PREV[k]){const[kk,id]=k.split('|');ops.push({k:kk,id,val:JSON.parse(cur[k])})}
  for(const k in PREV)if(!(k in cur)){const[kk,id]=k.split('|');ops.push({k:kk,id,val:null})}
  PREV=cur;
- for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400)).catch(e=>{console.error(e);toast('Не вдалося зберегти в спільну базу: '+(e.code||e.message))});
+ for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400),false,i?null:H).then(()=>{if(H&&!i)HIST0=0;if(H&&!i&&histOn())histLoad()}).catch(e=>{console.error(e);toast('Не вдалося зберегти в спільну базу: '+(e.code||e.message))});
  pubSync();
 }
 /* «вітрина» для глядачів: редактор сам публікує очищену копію (імена, групи, наряди в межах горизонту) — без причин відсутності, конфліктів і налаштувань.
@@ -275,7 +276,7 @@ function pubSync(){if(MODE!=='cloud'||!canEdit()||!window.CLOUD||!window.CLOUD.p
  PUBP=cur;
  for(let i=0;i<ops.length;i+=400)window.CLOUD.write(ops.slice(i,i+400),true).catch(e=>{console.error(e);PUBP=null;toast('Не вдалося оновити вітрину для глядачів: '+(e.code||e.message))})}
 /* колбеки з cloud.js */
-window.onCloudAuth=r=>{ROLE=r;AHD={};AHL=null;AHT='';CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false;SUP=[];SUPT='';SUPR={};SUPO='';SAB=null;for(const k in SPI)delete SPI[k];for(const k in SPH)delete SPH[k];MYR=null;PFN='';PFO=false}R()};
+window.onCloudAuth=r=>{ROLE=r;HIS=null;HIST0=0;if(!r){UST=[];RST=[]}AHD={};AHL=null;AHT='';CST=r?'loading':'login';if(!r){S=migrate(null);ME='';MELOCK=false;SUP=[];SUPT='';SUPR={};SUPO='';SAB=null;for(const k in SPI)delete SPI[k];for(const k in SPH)delete SPH[k];MYR=null;PFN='';PFO=false}R()};
 /* ---------- технічна підтримка ----------
    SUP — повідомлення {id,u,ed,tx,t,ok}: глядач отримує лише свої, редактор — усі; null — недоступно.
    SUPT — чернетка глядача, SUPR — чернетки відповідей, SUPO — чия переписка відкрита в редактора */
@@ -773,7 +774,7 @@ function foldTg(k){
 function gsBox(){const op=!!FOLD.gs;
  let h=`<button class="foldh" onclick="foldTg('gs')" aria-expanded="${op}"><span class="st" style="margin:0">⚙ Налаштування графіка</span><span class="mu" style="font-size:13px">${op?'сховати ▾':'показати ▸'}</span></button>`;
  if(!op)return h;
- return h+`<div class="gs">${[cfBox(),absBox(),brkBox(),rangeBox(),holBox(),gmBox(),`<button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`].filter(Boolean).map(b=>`<div>${b}</div>`).join('')}</div>`}
+ return h+`<div class="gs">${[cfBox(),absBox(),brkBox(),rangeBox(),holBox(),gmBox(),`<button class="foldh" onclick="histOpen()"><span class="st" style="margin:0">Історія змін</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`,`<button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`].filter(Boolean).map(b=>`<div>${b}</div>`).join('')}</div>`}
 const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-expanded="${!FOLD[k]}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${note||''} ${FOLD[k]?'▸':'▾'}</span></button>`;
 /* дні ЧФ: редактор лише позначає, з якого по яке число заступає ЧФ; людей підбирає «Скласти графік» */
 let CFD={a:'',b:'',M:''};
@@ -1255,7 +1256,7 @@ function skinSec(){const btn=k=>`<button class="skc${SKIN===k?' on':''}${SKG[0][
  <div class="hint">Оформлення змінюється лише на цьому пристрої, інші бачать своє.</div>`}
 let ME=localStorage.getItem(LS_ME)||'',THEME=localStorage.getItem(LS_THEME)||'auto';
 /* ---------- назад / вперед ---------- */
-let UST=[],RST=[],UNDON=-1;
+let UST=[],RST=[],UNDON=-1,HACT=null;
 function diffL(a,b){try{a=JSON.parse(a);b=JSON.parse(b)}catch(e){return 'Зміна'}
  const out=[],A={},B={};(a.people||[]).forEach(p=>A[p.id]=p);(b.people||[]).forEach(p=>B[p.id]=p);
  const add=[],del=[],ch={};
@@ -1274,22 +1275,32 @@ function diffL(a,b){try{a=JSON.parse(a);b=JSON.parse(b)}catch(e){return 'Змі�
  else if(C.length>1){const w=[...new Set(C.flatMap(c=>c[1]))];out.push(`${C.length} ${pl(C.length,'людина','людини','людей')}: `+w.join(', '))}
  const dk=new Set([...Object.keys(a.days||{}),...Object.keys(b.days||{})]);let dn=0;dk.forEach(k=>{if(JSON.stringify((a.days||{})[k]||null)!==JSON.stringify((b.days||{})[k]||null))dn++});
  const noAp=o=>{const{ap,...v}=o||{};return JSON.stringify(v)},apOnly=dn&&[...dk].every(k=>noAp((a.days||{})[k])===noAp((b.days||{})[k]));
- if(apOnly){const c=z=>Object.values(z.days||{}).filter(q=>q.ap).length;out.push((c(b)<c(a)?'Знято затвердження: ':'Затвердження: ')+apN(dn))}else if(dn)out.push(dn===1?'Графік: '+fd([...dk].find(k=>JSON.stringify((a.days||{})[k]||null)!==JSON.stringify((b.days||{})[k]||null))):`Графік: ${dn} ${pl(dn,'день','дні','днів')}`);
+ if(apOnly){const c=z=>Object.values(z.days||{}).filter(q=>q.ap).length;out.push((c(b)<c(a)?'Знято затвердження: ':'Затвердження: ')+apN(dn))}else if(dn)out.push(dn===1?'Графік: '+fd([...dk].find(k=>JSON.stringify((a.days||{})[k]||null)!==JSON.stringify((b.days||{})[k]||null))):`Графік: ${dn} ${pl(dn,'день','дні','днів')}`+(z=>` (${fd(z[0])}–${fd(z[z.length-1])})`)([...dk].filter(k=>JSON.stringify((a.days||{})[k]||null)!==JSON.stringify((b.days||{})[k]||null)).sort()));
  if(JSON.stringify(a.conf||[])!==JSON.stringify(b.conf||[]))out.push((b.conf||[]).length>(a.conf||[]).length?'Додано конфлікт інтересів':(b.conf||[]).length<(a.conf||[]).length?'Видалено конфлікт інтересів':'Конфлікт інтересів');
  if(JSON.stringify(a.types||[])!==JSON.stringify(b.types||[])){const ta=(a.types||[]).map(t=>t.id),tb=(b.types||[]).map(t=>t.id);
   const nt=(b.types||[]).filter(t=>!ta.includes(t.id)),dt=(a.types||[]).filter(t=>!tb.includes(t.id));
   out.push(nt.length?'Новий наряд: '+nt.map(t=>t.short||t.name).join(', '):dt.length?'Видалено наряд: '+dt.map(t=>t.short||t.name).join(', '):'Види нарядів')}
- if(JSON.stringify(a.set||{})!==JSON.stringify(b.set||{})&&!out.length)out.push('Налаштування');
+ if(JSON.stringify(a.set||{})!==JSON.stringify(b.set||{})&&!out.length){const N={max:'ліміт на місяць',vd:'графік наперед для глядачів',hol:'додаткові вихідні',wrk:'робочі дні',brk:'період без нарядів',sem:'семестри',goff:'групи, що не заступають'},A0=a.set||{},B0=b.set||{};
+  const w=Object.keys(N).filter(k=>JSON.stringify(A0[k]||null)!==JSON.stringify(B0[k]||null)).map(k=>N[k]);out.push('Налаштування'+(w.length?': '+w.join(', '):''))}
  return out.join(' · ')||'Зміна'}
 function pushU(oj,nj){const l=diffL(oj,nj),top=UST[UST.length-1],now=Date.now();
- if(top&&top.l===l&&now-top.t<3000)top.t=now;else{UST.push({j:oj,t:now,l});if(UST.length>100)UST.shift()}
- RST=[];navU()}
-function applyJ(j){S=migrate(JSON.parse(j));CEMPTY=false;LASTJ=JSON.stringify(S);save();R()}
-function undoS(){const e=UST.pop();if(!e)return toast('Немає що скасовувати');RST.push({j:JSON.stringify(S),t:Date.now(),l:e.l});applyJ(e.j);toast('Скасовано: '+e.l,null,ICU)}
-function redoS(){const e=RST.pop();if(!e)return toast('Немає що повертати');UST.push({j:JSON.stringify(S),t:Date.now(),l:e.l});applyJ(e.j);toast('Повернуто: '+e.l,null,ICR)}
-let LASTJX='';function undoQ(){const e=UST.pop();RST.push({j:LASTJX,t:Date.now(),l:e.l});LASTJX=e.j}
-function redoQ(){const e=RST.pop();UST.push({j:LASTJX,t:Date.now(),l:e.l});LASTJX=e.j}
-function jumpU(k){LASTJX=JSON.stringify(S);if(k.startsWith('u')){const i=+k.slice(1);while(UST.length>i)undoQ()}else{const i=+k.slice(1);while(RST.length>i)redoQ()}applyJ(LASTJX);toast('Перейшли до вибраного стану')}
+ if(top&&top.l===l&&top.n===oj&&now-top.t<3000){top.t=now;top.n=nj}else{UST.push({j:oj,n:nj,t:now,l,h:uid('h')});if(UST.length>100)UST.shift()}
+ RST=[];navU();return UST[UST.length-1]}
+/* скасування міняє лише те, що змінила сама дія: правки, які тим часом зробив інший редактор, лишаються.
+   ok — скільки записів повернуто, sk — скільки вже змінено кимось після цієї дії (їх не чіпаємо) */
+function entSwap(from,to){const E=z=>{const m=ents(z);delete m['set|'];for(const k in z.set)m['set|'+k]=JSON.stringify(z.set[k]);return m},P=j=>E(migrate(JSON.parse(j)));
+ const c=E(migrate(JSON.parse(JSON.stringify(S)))),A=P(from),B=P(to),n=v=>v==null?'':cj(JSON.parse(v));let ok=0,sk=0;
+ for(const k of new Set([...Object.keys(A),...Object.keys(B)])){const a=n(A[k]),b=n(B[k]),x=n(c[k]);if(a===b)continue;if(x!==a){if(x!==b)sk++;continue}ok++;if(B[k]==null)delete c[k];else c[k]=B[k]}
+ if(ok){const o={people:[],types:[],conf:[],set:{},days:{}};for(const k in c){const i=k.indexOf('|'),t=k.slice(0,i),id=k.slice(i+1),v=JSON.parse(c[k]);if(t==='d')o.days[id]=v;else if(t==='set')o.set[id]=v;else o[t].push(v)}
+  S=migrate(o);CEMPTY=false}
+ return{ok,sk}}
+const skTx=n=>n?` · ${n} ${pl(n,'запис','записи','записів')} уже змінено пізніше — лишили як є`:'';
+/* e — дія з UST; у спільній історії скасована дія більше не показується (позначка u), повернута — знову видна (r) */
+function undoE(e){UST=UST.filter(x=>x!==e);const r=entSwap(e.n,e.j);if(!r.ok){navU();R();return toast(r.sk?'Ці дані вже змінено пізніше — скасувати не можна':'Немає що скасовувати')}
+ RST.push(e);LASTJ=JSON.stringify(S);HACT={u:e.h};save();R();navU();toast('Скасовано: '+e.l+skTx(r.sk),null,ICU)}
+function undoS(){const e=UST[UST.length-1];if(!e)return toast('Немає що скасовувати');undoE(e)}
+function redoS(){const e=RST.pop();if(!e)return toast('Немає що повертати');const r=entSwap(e.j,e.n);if(!r.ok){navU();R();return toast('Ці дані вже змінено пізніше — повернути не можна')}
+ UST.push(e);LASTJ=JSON.stringify(S);HACT={r:e.h};save();R();navU();toast('Повернуто: '+e.l+skTx(r.sk),null,ICR)}
 function navU(){const u=$('undob'),d=$('redob');if(!u||!d)return;const on=CST==='ready'&&canEdit();u.hidden=d.hidden=!on;u.disabled=!UST.length;d.disabled=!RST.length;
  u.title=UST.length?'Назад: '+UST[UST.length-1].l:'Назад';d.title=RST.length?'Вперед: '+RST[RST.length-1].l:'Вперед'}
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
@@ -1328,38 +1339,47 @@ function restoreDay(d){const r=bkRows().find(x=>x.d===d);if(!canEdit()||!r||!r.b
  let o;try{o=JSON.parse(r.b.j)}catch(e){return toast('Ця копія пошкоджена')}
  snap();S=migrate(o);CEMPTY=false;save();closeSh();R();toast('Повернуто стан на 00:00 '+fdl(d),{l:'Скасувати',f:doUndo})}
 /* ---------- попередні стани ---------- */
-const HMAX=40,HLOC=LS+'_hist';let LASTJ='',LASTB=0,LASTBJ='',HL=null,HERR='';
+const HMAX=40,HLOC=LS+'_hist';let LASTJ='',LASTB=0,LASTBJ='';
 const sumJ=j=>{try{const x=JSON.parse(j);return{n:(x.people||[]).filter(p=>!p.gone).length,d:Object.keys(x.days||{}).length}}catch(e){return{n:0,d:0}}};
 const histLocal=()=>{try{return JSON.parse(localStorage.getItem(HLOC))||[]}catch(e){return[]}};
 function backup(j,r,force){if(!j||(!force&&j===LASTBJ))return;LASTBJ=j;LASTB=Date.now();const o={t:Date.now(),r:r||'',j,...sumJ(j)};
  if(MODE==='local'){const L=histLocal();L.unshift(o);try{localStorage.setItem(HLOC,JSON.stringify(L.slice(0,20)))}catch(e){}}
 }
-async function loadHist(){HERR='';
- if(MODE==='local'){HL=histLocal();return R()}
- try{const L=await window.CLOUD.listBackups(),keep=(b,i)=>i<HMAX||(b.r==='щоденна копія'&&Date.now()-b.t<31*864e5);HL=L.filter(keep);L.filter((b,i)=>!keep(b,i)).forEach(b=>window.CLOUD.delBackup(b.t).catch(()=>{}))}
- catch(e){console.error(e);HL=[];HERR='Не вдалося завантажити: '+(e.code||e.message)}
- if(SH&&SH.t==='hist')R()}
 const ftime=t=>{const d=new Date(t);return pad(d.getDate())+'.'+pad(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
-function sheetHist(){if(!canEdit())return null;
- let h=`<div class="shh"><div><div class="sht">Зміни</div><div class="mu">Натисніть на рядок, щоб повернутися до стану після цієї зміни</div></div>${xBtn}</div>`;
- h+=`<div class="row2"><button class="sec" onclick="undoS()"${UST.length?'':' disabled'}>↶ Назад</button><button class="sec" onclick="redoS()"${RST.length?'':' disabled'}>Вперед ↷</button></div>`;
- if(!UST.length&&!RST.length)h+='<div class="hint">За цей сеанс змін ще не було.</div>';
- else{const rows=[];RST.forEach((e,i)=>rows.push(`<div class="pr" style="opacity:.55" onclick="jumpU('r${i}')"><div class="nm">↷ ${esc(e.l)}<div class="sub">скасовано · можна повернути</div></div><span class="chev">›</span></div>`));
-  rows.push(`<div class="pr" style="border:1px solid var(--ac)"><div class="nm"><b>● Зараз</b></div></div>`);
-  for(let i=UST.length-1;i>=0;i--)rows.push(`<div class="pr" onclick="jumpU('u${i}')"><div class="nm">${esc(UST[i].l)}<div class="sub">${ftime(UST[i].t)}</div></div><span class="chev">›</span></div>`);
-  h+=rows.join('')}
- h+=`<div class="hint">Ці зміни памʼятає лише цей пристрій до перезавантаження сторінки. Якщо сторінку вже закривали — дивіться збережені стани нижче.</div><div class="st">Збережені стани</div>`;
- if(HL==null){setTimeout(loadHist,0);return h+'<div class="hint">Завантаження…</div>'}
- if(HERR)h+=`<div class="warnbox">${esc(HERR)}</div>`;
- if(!HL.length)h+='<div class="hint">Поки немає збережених станів. Вони зʼявляться автоматично після змін.</div>';
- const cur=sumJ(JSON.stringify(S));
- h+=`<div class="hint">Зараз: ${cur.n} ${pl(cur.n,'людина','людини','людей')}, ${cur.d} ${pl(cur.d,'день','дні','днів')} у графіку.</div>`;
- h+=HL.map(b=>`<div class="of"><span><b>${ftime(b.t)}</b> · ${esc(b.r||'')}<br><span class="mu">${b.n} ${pl(b.n,'людина','людини','людей')}, ${b.d} ${pl(b.d,'день','дні','днів')} у графіку</span></span><button class="sec sm${CF==='hr'+b.t?' dng':''}" onclick="restoreH(${b.t})">${CF==='hr'+b.t?'Точно?':'Повернути'}</button></div>`).join('');
- return h+`<div class="hint">Раз на день зберігається «щоденна копія» (тримається 30 днів). Також стан зберігається автоматично перед кожною великою зміною (складання графіка, видалення, зміна допуску групою тощо) і не рідше ніж раз на 10 хвилин роботи. Зберігаються останні ${MODE==='local'?20:HMAX}. Повернення теж можна скасувати.</div>`}
-function restoreH(t){const b=(HL||[]).find(x=>x.t===t);if(!b)return;if(!ask('hr'+t))return;
- let o;try{o=JSON.parse(b.j)}catch(e){return toast('Цей стан пошкоджено')}
- backup(JSON.stringify(S),'перед поверненням до '+ftime(t),true);S=migrate(o);CEMPTY=false;save();HL=null;closeSh();
- toast('Повернуто стан від '+ftime(t),{l:'Скасувати',f:doUndo})}
+/* ---------- історія змін (лише для редакторів) ----------
+   Кожна дія пишеться в журнал audit: h — код дії, l — що зроблено, dt — подробиці, w — хто. Скасування пише u:h, повернення — r:h.
+   Читати audit правила бази дозволяють лише редакторам; глядачам сайт його не завантажує й розділу не показує */
+let HIS=null,HISE='',HIST0=0,HISB=false,HISN=200,HISM=false;
+const histOn=()=>!!SH&&SH.t==='set'&&SETT==='hist'&&canEdit();
+function histDt(oj,nj){let a,b;try{a=JSON.parse(oj);b=JSON.parse(nj)}catch(e){return[]}
+ const A=a.days||{},B=b.days||{},ch=[...new Set([...Object.keys(A),...Object.keys(B)])].filter(d=>JSON.stringify(A[d]||null)!==JSON.stringify(B[d]||null)).sort();if(!ch.length||ch.length>7)return[];
+ const N={};[...(a.people||[]),...(b.people||[])].forEach(p=>N[p.id]=p.name);const w=i=>i?N[i]||'?':'—',L=[];
+ for(const d of ch){const x=A[d]||{},y=B[d]||{},xs=x.s||{},ys=y.s||{};
+  for(const t of new Set([...Object.keys(xs),...Object.keys(ys)])){const T=TY(t),p=(xs[t]||{}).ids||[],q=(ys[t]||{}).ids||[],sl={ids:Array(Math.max(p.length,q.length)).fill('')};
+   sl.ids.forEach((_,j)=>{if((p[j]||'')!==(q[j]||''))L.push(`${fd(d)} ${T?slLbl(T,sl,j):'наряд'}: ${w(p[j])} → ${w(q[j])}`)})}
+  const xe=x.ex||[],ye=y.ex||[];for(let i=0;i<Math.max(xe.length,ye.length);i++){const p=xe[i]||{},q=ye[i]||{},P=p.ids||[],Q=q.ids||[];
+   for(let j=0;j<Math.max(P.length,Q.length);j++)if((P[j]||'')!==(Q[j]||''))L.push(`${fd(d)} ${q.n||p.n||'наряд'}: ${w(P[j])} → ${w(Q[j])}`)}}
+ return L.length>12?[...L.slice(0,12),`і ще ${L.length-12}`]:L}
+async function histLoad(){if(!canEdit()||HISB||MODE!=='cloud'||!window.CLOUD||!window.CLOUD.auditList)return;HISB=true;HIST0=Date.now();
+ try{HIS=await window.CLOUD.auditList(HISN);HISE=''}catch(e){console.error(e);HISE='Не вдалося завантажити історію: '+(e.code||e.message);HIS=HIS||[]}
+ HISB=false;if(histOn())safeR()}
+/* записи журналу → дії: без скасованих, частини однієї дії разом, найновіші першими */
+function histRows(L){const M=new Map(),off={};
+ [...L].sort((x,y)=>x.t-y.t).forEach(e=>{if(e.u)off[e.u]=1;else if(e.r)delete off[e.r];else if(e.h&&e.l){const o=M.get(e.h);if(o){o.t=e.t;o.dt=[...o.dt,...(e.dt||[])]}else M.set(e.h,{h:e.h,l:e.l,t:e.t,by:e.by||'',w:e.w||'',dt:[...(e.dt||[])]})}});
+ return[...M.values()].filter(e=>!off[e.h]).sort((x,y)=>y.t-x.t)}
+function histUndo(h){const e=UST.find(x=>x.h===h);if(!e||!canEdit())return;undoE(e)}
+function histOpen(){HIST0=0;openSh({t:'set',tab:'hist'})}
+function histSec(){if(!canEdit())return'';const cl=MODE==='cloud';if(cl&&Date.now()-HIST0>20000&&!HISB)setTimeout(histLoad,0);
+ let h=`<div class="hint">Хто, коли і що змінив. Скасовані дії тут не показуються. Історію бачать лише редактори.</div>`;
+ if(cl&&HIS==null)return h+'<div class="hint">Завантаження…</div>';if(HISE)h+=`<div class="warnbox">${esc(HISE)}</div>`;
+ const me=String((cl&&window.CLOUD.email&&window.CLOUD.email())||'').toLowerCase(),all=cl?histRows(HIS):UST.map(e=>({h:e.h,l:e.l,t:e.t,by:'',w:'',dt:histDt(e.j,e.n)})).reverse(),L=HISM?all.filter(e=>e.by.toLowerCase()===me):all;
+ if(cl)h+=`<div class="seg"><button class="${HISM?'':'on'}" onclick="HISM=false;R()">Усі редактори</button><button class="${HISM?'on':''}" onclick="HISM=true;R()">Лише мої</button></div>`;
+ if(!L.length)h+='<div class="hint">Змін поки немає. Історія ведеться з моменту появи цього розділу.</div>';
+ let g='';const T=today(),ds=t=>{const z=new Date(t);return z.getFullYear()+'-'+pad(z.getMonth()+1)+'-'+pad(z.getDate())},mine=new Set(UST.map(e=>e.h));
+ L.forEach(e=>{const d=ds(e.t);if(d!==g){g=d;h+=`<div class="st" style="margin-top:12px">${d===T?'Сьогодні':d===addD(T,-1)?'Вчора':fdl(d)+(d.slice(0,4)===T.slice(0,4)?'':' '+d.slice(0,4))}</div>`}
+  h+=`<div class="cf"><span><b>${esc(e.l)}</b>${e.dt.map(x=>`<br><span class="mu">${esc(x)}</span>`).join('')}<br><span class="mu">${ftime(e.t).slice(6)}${cl?' · '+esc(e.w||e.by)+(e.by.toLowerCase()===me?' (ви)':''):''}</span></span>${mine.has(e.h)?`<button class="sec sm" onclick="histUndo('${ejs(e.h)}')">Скасувати</button>`:''}</div>`});
+ if(cl&&HIS.length>=HISN&&HISN<1000)h+=`<button class="sec wide" style="margin-top:8px" onclick="HISN+=300;histLoad()">Показати давніші</button>`;
+ return h+'<div class="hint">«Скасувати» є біля ваших дій, доки сторінку не оновлено. Щоб повернути давніший стан, скористайтеся розділом «Резервні копії».</div>'}
 /* «Скасувати» у повідомленні: скасовує лише ту дію, після якої зʼявилось повідомлення.
    Якщо після неї вже були інші зміни — нічого не чіпає (раніше повертався застарілий стан і губились правки). */
 function doUndo(){if(!UNDO)return;const ok=UST.length===UNDON+1;UNDO=null;UNDON=-1;if(!ok)return toast('Після цього вже були інші зміни — скористайтеся кнопкою ↶ Назад угорі');undoS()}
@@ -1412,7 +1432,7 @@ function R(){
  ['g','p','t'].forEach(k=>$('t_'+k).classList.toggle('on',tab===k));
  const sh=$('sh');
  if(SH){const old=$('sb'),st=old&&!SHF?old.scrollTop:0;
-  const f={d:()=>sheetDay(SH.d),p:()=>sheetP(SH.id),set:sheetSet,gm:sheetGM,types:sheetTypes,conf:sheetConf,hist:sheetHist,bk:sheetBk,imp:sheetImp,an:sheetAn}[SH.t];
+  const f={d:()=>sheetDay(SH.d),p:()=>sheetP(SH.id),set:sheetSet,gm:sheetGM,types:sheetTypes,conf:sheetConf,bk:sheetBk,imp:sheetImp,an:sheetAn}[SH.t];
   const body=f?f():null;
   if(body==null){SH=null;return R()}
   sh.innerHTML=`<div class="ov" onclick="closeSh()"></div><div class="sh${SHF?' in':''}" role="dialog" aria-modal="true"><div class="sb" id="sb">${body}</div></div>`;
@@ -2312,7 +2332,7 @@ function setTb(k){SETT=SETT===k?'':k;CF='';WK=WW='';R();const e=$('sb'),b=$('set
  const y=b.getBoundingClientRect().top-e.getBoundingClientRect().top;if(y<0||y>e.clientHeight*.6)e.scrollTop+=y-12}
 function sheetSet(){const ed=canEdit(),np=ACC.filter(x=>x.status==='pending').length,hd=`<div class="shh"><div class="sht">Налаштування</div>${xBtn}</div>`;
  const ns=supN(),SP=MODE==='cloud'?[['sup','Технічна підтримка']]:[];
- const TB=ed?[['me','Профіль'],['thm','Оформлення'],['ppl','Додати людей'],['rul','Правила складання'],...(MODE==='cloud'?[['acc','Доступ']]:[]),['bk','Резервні копії'],...SP]:[['me','Профіль'],...SP,['thm','Оформлення']];
+ const TB=ed?[['me','Профіль'],['thm','Оформлення'],['ppl','Додати людей'],['rul','Правила складання'],...(MODE==='cloud'?[['acc','Доступ']]:[]),['hist','Історія змін'],['bk','Резервні копії'],...SP]:[['me','Профіль'],...SP,['thm','Оформлення']];
  return hd+`<div class="gs sets">${TB.map(([id,t])=>{const op=id===SETT;return`<div id="set_${id}"><button class="foldh" onclick="setTb('${id}')" aria-expanded="${op}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${id==='acc'&&np?`<b class="bdg">${np} ${pl(np,'заявка','заявки','заявок')}</b> `:''}${id==='sup'&&ns&&!(op&&!ed)?`<b class="bdg">${ed?ns+' '+pl(ns,'нове','нові','нових'):'є відповідь'}</b> `:''}${op?'сховати ▾':'показати ▸'}</span></button>${op?`<div>${setSec(id)}</div>`:''}</div>`}).join('')}</div>`}
 function setSec(k){let h='';
  if(k==='sup')return supSec();
@@ -2324,6 +2344,7 @@ function setSec(k){let h='';
  <label class="fld"><span>Графік наперед</span><select onchange="setVd(this.value)" style="width:auto">${[0,1,2,3,4,5,6,7,10,14,21,30].map(n=>`<option value="${n}"${(S.set.vd||0)===n?' selected':''}>${n?n+' '+pl(n,'день','дні','днів'):'усі дні'}</option>`).join('')}</select></label>
  <div class="hint">${S.set.vd?`Зараз глядачі бачать дні до <b>${fdl(visTo())}</b> включно (рахуючи від сьогодні). Минулі дні видно завжди.`:'Глядачі бачать увесь складений графік.'} Редактор завжди бачить усе.</div>
  <div class="hint">На кожному дні глядачі бачать значок: затверджено, не затверджено чи змінено.</div>`+accSec();
+ if(k==='hist')return h+histSec();
  if(k==='bk')return h+`<div class="hint">Щодня зберігається копія графіка на 00:00 — її можна повернути за будь-який день останнього місяця.</div>
  <button class="sec wide" onclick="DL=null;BKN=7;BKD=BKW='';openSh({t:'bk'})" style="margin:0 0 8px">🗓 Резервні копії за місяць (00:00 кожного дня)</button>`;
  if(MODE==='cloud'&&ROLE)h+=meHtml();

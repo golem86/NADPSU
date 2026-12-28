@@ -190,13 +190,15 @@ if (cfg) {
       /* глядач: день наперед, якщо він уже відкритий; інакше null */
       async ahead(d) { try { const s = await getDoc(doc(pubAheadRef, d)); return s.exists() ? s.data().v : null; } catch (e) { return e && e.code === 'permission-denied' ? null : undefined; /* undefined — немає зв'язку, день невідомий */ } },
       /* ops: [{k:'people'|'types'|'conf'|'set'|'d', id, val}] ; val === null — видалити */
-      write(ops, pub) {
+      /* історія змін для редакторів (глядачам правила читати audit не дають) */
+      async auditList(n) { const q = await getDocs(query(auditRef, orderBy('t', 'desc'), limit(n))); const r = []; q.forEach((d) => r.push(d.data())); return r; },
+      write(ops, pub, h) {
         const mainRef = pub ? pubRef : mainDoc, monthsRef = pub ? pubMonthsRef : monthsMain;
         const b = writeBatch(db);
         if (!pub && auth.currentUser) {
           /* журнал змін: лише дописується, змінити чи видалити запис правила не дозволяють */
           const keys = ops.slice(0, 40).map((o) => o.k + '|' + (o.id || '') + (o.val === null ? '|видалено' : ''));
-          b.set(doc(auditRef), { t: Date.now(), by: auth.currentUser.email || '', n: ops.length, keys });
+          b.set(doc(auditRef), { t: Date.now(), by: auth.currentUser.email || '', n: ops.length, keys, ...(h || {}) });
         }
         for (const o of ops) {
           const v = o.val === null ? deleteField() : o.val;
