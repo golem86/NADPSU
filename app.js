@@ -70,10 +70,9 @@ function chiefOf(x,D){const C=chT(D);const id=C&&x.s[C.id]&&x.s[C.id].ids[0];ret
 function dkOpts(x,d,fixed,D){const c=chiefOf(x,D),A=p=>!isLead(p),B=p=>isLead(p)&&(!c||rnk(p)<=rnk(c));
  if(!c||!isLead(c))return[A];
  if(fixed.some(isLead))return[B];if(fixed.length)return[A];
- /* зміна сержантів — коли за місяць їх менше потрібної частки від усіх змін ДК */
- let n=0,g=0;for(const k in S.days){if(k===d||k.slice(0,7)!==d.slice(0,7))continue;const sl=D&&S.days[k].s[D.id];if(!sl)continue;const P=sl.ids.map(PP).filter(Boolean);if(!P.length)continue;n++;if(P.every(isLead))g++}
- return g<Math.round(sgShare()*(n+1))?[B,A]:[A]}
-/* частка сержантського складу: як серед допущених до ДК (зараз ≈13,8%) — для ЧП (без старшого), РЇ і змін ДК */
+ /* зміна солдатів чи сержантів — вирішує fillType: та, де в людей менше нарядів */
+ return[A,B]}
+/* частка сержантського складу: як серед допущених до ДК (зараз ≈13,8%) — для ЧП (без старшого) і РЇ */
 function sgShare(){const D=dkList()[0];const P=D?active().filter(p=>can(p,D)):[];return P.length?P.filter(isLead).length/P.length:0}
 /* скільки місць / сержантів у цьому наряді вже стоїть цього місяця (крім дня d) */
 function sgSoFar(T,d,skipLead){let tot=0,sg=0;for(const k in S.days){if(k===d||k.slice(0,7)!==d.slice(0,7))continue;const sl=S.days[k].s[T.id];if(!sl)continue;
@@ -675,9 +674,13 @@ function fillType(x,d,st,T,u){if(T.man)return;
   if(best)break outer}};
  /* ДК при ЧК-сержанті: зміна солдатів або зміна сержантів — обирається та, де в людей менше нарядів (рівномірність) */
  if(isDK(T)){let win=null,wpart=null;const O=dkOpts(x,d,fixed,T);
-  /* варіанти по черзі (див. dkOpts); у кожному — спершу з потрібним складом дівчат/хлопців, потім без нього */
+  /* у кожному варіанті (див. dkOpts) — спершу з потрібним складом дівчат/хлопців, потім без нього. Порівнюємо навантаження
+     хлопців: дівчина є не в кожній зміні. Понад ліміт або не за складом, хоч потрібні люди є, — лише якщо інакше ніяк */
+  let ws=0;const score=R=>{const M=R.filter(p=>p.k==='m'),L=M.length?M:R,g=R.length?grp(R[0]):0;
+   return L.reduce((n,p)=>n+cost(st[p.id],dwe(d),dnum(d)),0)/(L.length||1)+(T.cnt&&R.some(p=>st[p.id].mo>=limOf(p,st,d))?1e6:0)
+    +(CATS.some(k=>{const n=need.filter(z=>z===k).length;return n>R.filter(p=>p.k===k).length&&pool0.filter(p=>p.k===k&&grp(p)===g).length>=n})?1e5:0)};
   for(const f of O){best=null;part=null;pool=pool0.filter(f);search([[[null],true],[[null],false]]);
-   if(best){win=best;break}if(part&&(!wpart||part.res.length>wpart.res.length))wpart=part}
+   if(best){const q=score(best.res);if(!win||q<ws){win=best;ws=q}}else if(part&&(!wpart||part.res.length>wpart.res.length))wpart=part}
   best=win;part=wpart;
   /* не вийшло дотримати ієрархію — ставить як може (день позначиться ⚠) */
   if(!best){pool=pool0;search(steps)}}
