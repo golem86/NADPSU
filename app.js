@@ -581,12 +581,15 @@ function cost(a,w,dn){const g=gap(a,dn),P=per(dn);
  if(w){c+=inP(a.wd,a.sr)*1000;for(const v of a.wd){const k=Math.abs(v-dn);if(k>=1&&k<=2)c+=5000;else if(k>=5&&k<=9)c+=2000}}
  return c}
 let CMAP={};
+/* серед людей з однаковим навантаженням вибір випадковий, щоб повторне складання давало інший варіант:
+   дата останнього наряду (вона вирішує лише між рівними) береться з розкидом JIT днів. 0 — без випадковості */
+let JIT=10;
 /* обирає до n людей по черзі (кожен наступний — з урахуванням уже обраних: конфлікти інтересів).
    Наряд день у день не ставиться ніколи (o.adj більше не послаблює це правило).
    Ліміт на місяць: спершу лише ті, в кого він не вичерпаний; понад ліміт — тільки якщо таких не лишилось */
 function pick(c,st,d,n,u,o){const w=dwe(d),dn=dnum(d),max=S.set.max,uu=new Set(u),res=[];
  const ok=p=>!uu.has(p.id)&&av(p,d)&&gap(st[p.id],dn)>1&&!(CMAP[p.id]&&[...CMAP[p.id]].some(i=>uu.has(i)));
- const sorted=c.map(p=>[p,cost(st[p.id],w,dn)]).sort((a,b)=>a[1]-b[1]);
+ const sorted=c.map(p=>[p,cost(st[p.id],w,dn)+(JIT?Math.random()*JIT/1e7:0)]).sort((a,b)=>a[1]-b[1]);
  for(const capOn of o.cap?[true,false]:[false])for(const e of sorted){if(res.length>=n)break;if(ok(e[0])&&(!capOn||st[e[0].id].mo<max)){res.push(e);uu.add(e[0].id)}}
  return res}
 
@@ -712,10 +715,16 @@ function genRange(){if(!canEdit())return;const a=REG.a,b=REG.b;if(!isDate(a)||!i
  if(dnum(b)-dnum(a)>366)return toast('Не більше року за раз');if(!active().length||!S.types.length)return toast('Немає людей або видів нарядів');
  const days=regDays(a,b);if(!days.length)return toast('У цьому періоді немає днів для складання');
  const re=days.some(d=>S.days[d]&&allIds(S.days[d]).length)?'Перескладено':'Складено',per=days.length===1?fdl(days[0]):`з ${fdl(days[0])} по ${fdl(days[days.length-1])}`;
- snap();days.forEach(d=>{if(S.days[d])clearAuto(S.days[d],d)});let emp=0;
- /* спершу ЧФ, далі ЧГ і ПЧЧ (допущених мало) на весь період: інакше ЧК чи ДК напередодні «день у день» забрали б людей, потрібних у ЧФ */
- CMAP=confMap();for(const f of[isCF1,T=>isCG(T)||isPV(T)])days.forEach(d=>{const x=S.days[d];if(x)activeTypes(d,x).filter(f).forEach(T=>fillType(x,d,stats(d),T,new Set(allIds(x))))});
- days.forEach(d=>{const x=mk(d);fillDay(x,d,stats(d));emp+=emptyCount(d,x);tidy(d)});save();R();
+ snap();days.forEach(d=>{if(S.days[d])clearAuto(S.days[d],d)});const J0=JSON.stringify(days.map(d=>S.days[d]||null));
+ const put=J=>JSON.parse(J).forEach((x,k)=>{if(x)S.days[days[k]]=x;else delete S.days[days[k]]});
+ const run=j=>{put(J0);JIT=j;let emp=0;
+  /* спершу ЧФ, далі ЧГ і ПЧЧ (допущених мало) на весь період: інакше ЧК чи ДК напередодні «день у день» забрали б потрібних там людей */
+  CMAP=confMap();for(const f of[isCF1,T=>isCG(T)||isPV(T)])days.forEach(d=>{const x=S.days[d];if(x)activeTypes(d,x).filter(f).forEach(T=>fillType(x,d,stats(d),T,new Set(allIds(x))))});
+  days.forEach(d=>{const x=mk(d);fillDay(x,d,stats(d));emp+=emptyCount(d,x);tidy(d)});
+  const ix=index();return{emp,iss:days.reduce((n,d)=>n+(S.days[d]?issues0(d,S.days[d],ix).length:0),0),J:JSON.stringify(days.map(d=>S.days[d]||null))}};
+ /* розрахунок без випадковості — мірка: випадковий варіант беремо, лише якщо в ньому не більше порожніх місць і зауважень */
+ let emp=0;try{const b=run(0);let ok=null;for(let k=0;k<6&&!ok;k++){const r=run(10);if(r.emp<=b.emp&&r.iss<=b.iss)ok=r}if(!ok)put(b.J);emp=(ok||b).emp}finally{JIT=10}
+ save();R();
  toast(emp?`${re} ${days.length} ${pl(days.length,'день','дні','днів')}; ${emp} ${pl(emp,'місце','місця','місць')} не заповнено — не вистачає вільних людей`:`${re} ${per} ✓`,{l:'Скасувати',f:doUndo})}
 /* вибір людини в наряд — вікно з пошуком замість звичайного списку */
 function pkOpen(ev,sid,lab){const sel=$(sid);if(!sel)return;ev.preventDefault();sel.blur();
