@@ -155,6 +155,7 @@ function migrate(s){
  const old=s.set||{};s.set={sem:Array.isArray(old.sem)?[...new Set(old.sem.filter(isDate))].sort():['2027-01-12'],max:Math.max(1,Math.min(15,old.max|0||3)),
   goff:(Array.isArray(old.goff)?old.goff:[]).filter(g=>g&&typeof g.g==='string').map(g=>({id:String(g.id||uid('g')),g:g.g,t:String(g.t||''),a:isDate(g.a)?g.a:'',b:isDate(g.b)?g.b:'',...(g.n?{n:String(g.n).slice(0,100)}:{})})),
   hol:(Array.isArray(old.hol)?old.hol:[]).filter(h=>h&&isDate(h.d)).map(h=>({id:String(h.id||uid('h')),d:h.d,n:String(h.n||'').slice(0,60)})).sort((a,b)=>a.d<b.d?-1:1),
+  cfp:(Array.isArray(old.cfp)?old.cfp:[]).filter(z=>z&&z.a&&z.b&&z.a!==z.b).map(z=>({id:String(z.id||uid('cp')),a:String(z.a),b:String(z.b)})),
   wrk:[...new Set((Array.isArray(old.wrk)?old.wrk:[]).filter(isDate))].sort(),
   brk:(Array.isArray(old.brk)?old.brk:[]).filter(r=>r&&isDate(r.a)&&isDate(r.b)&&r.a<=r.b).map(r=>({id:String(r.id||uid('b')),a:r.a,b:r.b,n:String(r.n||'').slice(0,60)})).sort((x,y)=>x.a<y.a?-1:1),
   vd:Math.max(0,Math.min(366,old.vd|0))};
@@ -523,6 +524,13 @@ function isOn(T,d,x){const sl=x&&x.s[T.id];return sl&&typeof sl.on==='boolean'?s
 const cfTs=()=>S.types.filter(T=>isCF(T)&&!isCG(T));
 const cfRes=(p,d,x)=>cfTs().some(T=>isOn(T,d,x)&&(can(p,T)||canPF(p,T))&&!gNo(p,T,d));
 const cfTx=(p,l)=>`${p.name} — у ${l} у день ЧФ (має допуск до ЧФ або ПЧФ)`;
+/* постійні склади ЧФ + ПЧФ (S.set.cfp: a — ЧФ, b — ПЧФ): ці люди заступають у ЧФ лише разом.
+   Людина може бути в кількох складах; склад, де хтось вибув, не діє */
+const cpAll=()=>(S.set.cfp||[]).filter(z=>[z.a,z.b].every(i=>PP(i)&&!PP(i).gone));
+const cpIn=id=>cpAll().some(z=>z.a===id||z.b===id),cpOk=(a,b)=>!(cpIn(a)||cpIn(b))||cpAll().some(z=>z.a===a&&z.b===b);
+const cpTx=(a,b)=>`${a.name} і ${b.name} — не постійний склад ЧФ і ПЧФ`;
+/* склад дня розбито: обидва місця зайняті, але ці двоє разом не заступають (обидва 📌 — свідомий вибір) */
+function cpBad(x,T,IM){const s=isCF1(T)&&x.s[T.id];return!!(s&&s.ids[0]&&s.ids[1]&&PP(s.ids[0])&&PP(s.ids[1])&&!(s.pin[0]&&s.pin[1])&&!s.ids.some(i=>IM.has(i))&&!cpOk(s.ids[0],s.ids[1]))}
 const activeTypes=(d,x)=>S.types.filter(T=>isOn(T,d,x));
 /* усі місця дня: [ключ, індекс, id, рахується?, назва] */
 function allSlots(x){const r=[];
@@ -600,10 +608,28 @@ function clearAuto(x,d){
   if(!T||(d&&!isOn(T,d,x)))if(!sl.pin.some(Boolean)&&typeof sl.on!=='boolean')delete x.s[tid]}
  x.ex.forEach(e=>{e.ids=e.ids.map((v,j)=>e.pin[j]?v:'')});
 }
+/* ЧФ із постійними складами. true — робити більше нічого; false — порожні місця заповнити тими, хто не в складах.
+   Чергу між складами й рештою визначає навантаження обох людей разом */
+function fillCP(x,d,st,T,u,sl){const P=cpAll(),w=dwe(d),dn=dnum(d);if(!P.length)return false;
+ const may=(i,id,uu)=>{const p=PP(id);return p&&(i?canPF(p,T):can(p,T))&&!gNo(p,T,d)&&pick([p],st,d,1,uu,{cap:false}).length>0};
+ const put=(i,id)=>{sl.ids[i]=id;sl.pin[i]=false;u.add(id);bump(st,id,d,T.cnt)};
+ const val=L=>(T.cnt&&L.some(id=>st[id].mo>=S.set.max)?1e9:0)+L.reduce((n,id)=>n+cost(st[id],w,dn),0)+Math.random()*JIT/1e7;
+ const top=L=>L.map(z=>[z,val(z)]).sort((a,b)=>a[1]-b[1]).map(z=>z[0])[0];
+ if(sl.ids[0]&&sl.ids[1])return true;
+ const i0=sl.ids[0]?0:sl.ids[1]?1:-1;
+ if(i0>=0){const h=sl.ids[i0],k=1-i0;if(!cpIn(h))return false;
+  const m=top(P.filter(z=>(i0?z.b:z.a)===h).map(z=>[i0?z.a:z.b]).filter(z=>may(k,z[0],u)));if(m){put(k,m[0]);return true}
+  /* напарник не може: поставленого вручну не чіпаємо (друге місце лишається порожнім), «авто» міняємо на інший склад */
+  if(sl.pin[i0])return true;unbump(st,h,d,T.cnt);sl.ids[i0]='';u.delete(h)}
+ const L=P.filter(z=>may(0,z.a,u)&&may(1,z.b,new Set([...u,z.a]))).map(z=>[z.a,z.b]);
+ const F=active().filter(p=>!cpIn(p.id)&&!gNo(p,T,d)),c=pick(F.filter(p=>can(p,T)),st,d,1,u,{cap:T.cnt})[0];
+ if(c){const Q=F.filter(p=>canPF(p,T)),u2=new Set([...u,c[0].id]),b=pick(Q.filter(p=>rnk(p)<=rnk(c[0])),st,d,1,u2,{cap:T.cnt})[0]||pick(Q,st,d,1,u2,{cap:T.cnt})[0];if(b)L.push([c[0].id,b[0].id])}
+ const m=top(L);if(!m)return false;put(0,m[0]);put(1,m[1]);return true}
 function fillType(x,d,st,T,u){if(T.man)return;
  const sl=slotOf(x,T),pool0=active().filter(p=>can(p,T)&&!gNo(p,T,d)&&(isCF1(T)||!cfRes(p,d,x)));let pool=pool0;
  /* ЧФ: черговий — з допущених до ЧФ, помічник — з допущених до ПЧФ (бажано не вищий за званням, ніж черговий) */
- if(isCF(T)){sl.ids.forEach((v,i)=>{if(v)return;const P=active().filter(i?p=>canPF(p,T):p=>can(p,T)).filter(p=>!gNo(p,T,d)&&(isCF1(T)||!cfRes(p,d,x))),c0=i&&sl.ids[0]?PP(sl.ids[0]):null;
+ if(isCF1(T)&&fillCP(x,d,st,T,u,sl))return;
+ if(isCF(T)){sl.ids.forEach((v,i)=>{if(v)return;const P=active().filter(i?p=>canPF(p,T):p=>can(p,T)).filter(p=>!gNo(p,T,d)&&(isCF1(T)?!cpIn(p.id):!cfRes(p,d,x))),c0=i&&sl.ids[0]?PP(sl.ids[0]):null;
    let r=null;for(const Q of c0?[P.filter(p=>rnk(p)<=rnk(c0)),P]:[P])for(const adj of[false,true]){if(r)break;r=pick(Q,st,d,1,u,{cap:T.cnt,adj})[0]}
    if(r){sl.ids[i]=r[0].id;sl.pin[i]=false;u.add(r[0].id);bump(st,r[0].id,d,T.cnt)}});return}
  /* старший: на перше місце — сержантський склад, а якщо вільних немає — будь-хто допущений */
@@ -751,19 +777,22 @@ function pkClose(){const o=$('pk');if(o)o.remove()}
 const REOS={};
 function reOne(d,tid,i){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)return;const sl=slotOf(x,T),old=sl.ids[i];if(!old)return;snap();
  const rk=d+'|'+tid+(T.lead?'':'|'+i),was=REOS[rk],seen=was&&Date.now()-was.t<6e5?was.L.slice():[];if(!seen.includes(old))seen.push(old);
+ /* є постійні склади ЧФ — міняємо обох разом (крім того, кого закріплено 📌) */
+ const k2=isCF1(T)&&cpAll().length&&!sl.pin[1-i]?1-i:-1,old2=k2>=0?sl.ids[k2]:'',pin0=sl.pin[i];if(k2>=0)sl.ids[k2]='';
  sl.ids[i]='';sl.pin[i]=false;
  const keep=sl.ids.map((v,j)=>j!==i&&v&&!sl.pin[j]);keep.forEach((k,j)=>{if(k)sl.pin[j]=true});
  CMAP=confMap();
- const go=L=>{sl.ids[i]='';const st=stats(d);fillType(x,d,st,T,new Set([...allIds(x),...L]));const v=sl.ids[i];
-  return{v,q:v?(isDK(T)&&(dkIssue(x,T)||compIssue(x,T))?2:0)+(T.cnt&&st[v].mo>S.set.max?1:0):9}};
+ const go=L=>{sl.ids[i]='';if(k2>=0)sl.ids[k2]='';const st=stats(d);fillType(x,d,st,T,new Set([...allIds(x),...L]));const v=sl.ids[i];
+  return{v,q:v&&(k2<0||sl.ids[k2])?(isDK(T)&&(dkIssue(x,T)||compIssue(x,T))?2:0)+(T.cnt&&st[v].mo>S.set.max?1:0):9}};
  let r=go(seen),again=false;if(seen.length>1&&r.q){const r2=go([old]);if(r2.q<r.q)again=true;else r=go(seen)}
  REOS[rk]={t:Date.now(),L:again?[old,sl.ids[i]]:[...seen,sl.ids[i]].filter(Boolean)};
  keep.forEach((k,j)=>{if(k)sl.pin[j]=false});
+ if(isCF1(T)&&cpAll().length&&r.q===9&&!(again&&sl.ids[i]&&(k2<0||sl.ids[k2]))){sl.ids[i]=old;sl.pin[i]=pin0;if(k2>=0){sl.ids[k2]=old2;sl.pin[k2]=false}tidy(d);R();return toast('Немає іншого складу ЧФ і ПЧФ, вільного цього дня')}
  /* новий ЧК іншого рівня — ДК перескладається під нього. Заміна одного днювального інших не чіпає:
     якщо склад не збігся, лишається зауваження */
  const dk=isCH(T)&&fixDK(x,d,[old]),bad=isDK(T)&&!!(dkIssue(x,T)||compIssue(x,T));
  const n=sl.ids[i];leadTop(x,T);tidy(d);save();R();
- toast(dk?`${nm(old)} → ${nm(n)} · ДК перескладено під нового ЧК`:n?`${nm(old)} → ${nm(n)}${bad?' · склад ДК не за правилами, перевірте зауваження':''}${again?` · показано всіх, хто підходить (${seen.length}), далі по колу`:''}`:'Немає кого поставити замість — місце порожнє',{l:'Скасувати',f:doUndo})}
+ toast(dk?`${nm(old)} → ${nm(n)} · ДК перескладено під нового ЧК`:n?`${nm(old)}${k2>=0&&old2?' + '+nm(old2):''} → ${nm(n)}${k2>=0&&sl.ids[k2]?' + '+nm(sl.ids[k2]):''}${bad?' · склад ДК не за правилами, перевірте зауваження':''}${again?` · показано всіх, хто підходить (${seen.length}), далі по колу`:''}`:'Немає кого поставити замість — місце порожнє',{l:'Скасувати',f:doUndo})}
 /* чергова служба в дні: заповнити порожні місця ЧК і ДК (спершу ЧК — від нього залежить склад ДК); хто вже стоїть — лишається */
 function csFill(d,c,k){if(!canEdit())return;const x=mk(d);snap();CMAP=confMap();const st=stats(d);
  for(const id of new Set([c,k]))fillType(x,d,st,TY(id),new Set(allIds(x)));const e=[...new Set([c,k])].reduce((n,id)=>n+slotOf(x,TY(id)).ids.filter(v=>!v).length,0);tidy(d);save();R();
@@ -784,7 +813,7 @@ let GNT='';/* обраний наряд; '' — усі */
 /* при кожному відкритті сайту всі розділи згорнуті (rng: true = згорнуто; решта: true = розгорнуто) */
 let FOLD={rng:true};try{localStorage.removeItem('nar_fold')}catch(e){}
 /* розділи всередині «Налаштування графіка»: відкритий лише один; значення — стан «згорнуто» */
-const GSEC={cf:false,abs:false,brk:false,rng:true,hol:false,gm:false};
+const GSEC={cf:false,cp:false,abs:false,brk:false,rng:true,hol:false,gm:false};
 function foldTg(k){
  if(k==='gs'||(k in GSEC&&!!FOLD[k]===GSEC[k]))for(const q in GSEC)if(q!==k)FOLD[q]=GSEC[q];
  FOLD[k]=!FOLD[k];CF='';if(!FOLD.gs||!FOLD.abs)MS=null;R()}
@@ -792,7 +821,7 @@ function foldTg(k){
 function gsBox(){const op=!!FOLD.gs;
  let h=`<button class="foldh" onclick="foldTg('gs')" aria-expanded="${op}"><span class="st" style="margin:0">⚙ Налаштування графіка</span><span class="mu" style="font-size:13px">${op?'сховати ▾':'показати ▸'}</span></button>`;
  if(!op)return h;
- return h+`<div class="gs">${[cfBox(),absBox(),brkBox(),rangeBox(),holBox(),gmBox(),`<button class="foldh" onclick="histOpen()"><span class="st" style="margin:0">Історія змін</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`,`<button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`].filter(Boolean).map(b=>`<div>${b}</div>`).join('')}</div>`}
+ return h+`<div class="gs">${[cfBox(),cpBox(),absBox(),brkBox(),rangeBox(),holBox(),gmBox(),`<button class="foldh" onclick="histOpen()"><span class="st" style="margin:0">Історія змін</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`,`<button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`].filter(Boolean).map(b=>`<div>${b}</div>`).join('')}</div>`}
 const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-expanded="${!FOLD[k]}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${note||''} ${FOLD[k]?'▸':'▾'}</span></button>`;
 /* дні разових нарядів: редактор лише позначає, з якого по яке число заступає наряд (ЧФ, ЧГ, ПЧЧ, ЧК2 з ДК2, ЧП …);
    людей підбирає «Скласти графік». Щоденних (вони й так щодня) і тих, що складають лише вручну, тут немає */
@@ -827,6 +856,26 @@ function cfMark(a,b,on,ts){if(!canEdit())return;const T0=today(),L=dutTs().filte
    if(on){if(df)delete sl.on;else sl.on=true}else{if(df)sl.on=false;else delete sl.on;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)}}
   if(allIds(x).length)re=true;tidy(d)}
  save();R();const p=cfP({a,b});toast((on?`Позначено ${N}: ${p}`:`Прибрано ${N}: ${p}`)+(on?` · тепер натисніть «${re?'Перескласти':'Скласти'} графік»`:''),{l:'Скасувати',f:doUndo})}
+/* постійні склади ЧФ + ПЧФ */
+let CPR={a:'',b:''};
+function cpBox(){const F=cfTs();if(!F.length)return'';const L=S.set.cfp||[],op=!!FOLD.cp;
+ const hd=`<button class="foldh" onclick="foldTg('cp')" aria-expanded="${op}"><span class="st" style="margin:0">Постійні склади ЧФ і ПЧФ</span><span class="mu" style="font-size:13px">${op?'сховати ▾':(L.length?L.length+' · ':'')+'показати ▸'}</span></button>`;if(!op)return hd;
+ const A=active().filter(p=>F.some(T=>can(p,T))),B=active().filter(p=>F.some(T=>canPF(p,T))),by=(x,y)=>x.name.localeCompare(y.name,'uk');A.sort(by);B.sort(by);
+ if(!A.some(p=>p.id===CPR.a))CPR.a='';if(!B.some(p=>p.id===CPR.b))CPR.b='';
+ const sel=(k,P,t)=>`<label class="fld"><span>${t}</span><select onchange="CPR.${k}=this.value;R()"><option value="">— оберіть —</option>${P.filter(p=>p.id!==CPR[k==='a'?'b':'a']).map(p=>`<option value="${esc(p.id)}"${CPR[k]===p.id?' selected':''}>${esc(p.name)} · ${RS[p.r]}</option>`).join('')}</select></label>`;
+ const why=z=>{const a=PP(z.a),b=PP(z.b);if(!a||!b)return'людини немає у списку';return[a.gone&&a.name+' — вибув зі списку',b.gone&&b.name+' — вибув зі списку',!a.gone&&!F.some(T=>can(a,T))&&a.name+' — немає допуску до ЧФ',!b.gone&&!F.some(T=>canPF(b,T))&&b.name+' — немає допуску до ПЧФ'].filter(Boolean).join('; ')};
+ const act=cpAll().length;
+ return hd+`<div class="hint" style="margin-top:4px">Ці двоє заступають у ЧФ лише разом: якщо один не може, сайт поставить інший склад.</div>
+ ${L.map(z=>{const w=why(z);return`<div class="cf"><span><b>${esc((PP(z.a)||{}).name||'?')}</b> <span class="mu">ЧФ</span> + <b>${esc((PP(z.b)||{}).name||'?')}</b> <span class="mu">ПЧФ</span>${w?`<br><span class="mu">⚠ ${esc(w)}</span>`:''}</span><button class="sec sm" onclick="cpDel('${ejs(z.id)}')" aria-label="Видалити склад">✕</button></div>`}).join('')||'<div class="hint">Складів ще немає — людей підбирає сайт.</div>'}
+ ${sel('a',A,'Черговий (ЧФ)')}${sel('b',B,'Помічник (ПЧФ)')}
+ <button class="pri" style="margin-top:8px" onclick="cpAdd()"${CPR.a&&CPR.b?'':' disabled'}>Додати склад</button>
+ <div class="hint">У списках — лише люди з допуском до ЧФ чи ПЧФ (його дають у картці людини).${act===1?' Склад поки один: на кілька днів поспіль треба щонайменше два, бо день у день ніхто не заступає.':''} Хто не входить до жодного складу, заступає, як раніше.</div>`}
+function cpAdd(){if(!canEdit())return;const{a,b}=CPR;if(!a||!b||a===b)return toast('Оберіть двох різних людей');if((S.set.cfp||[]).some(z=>z.a===a&&z.b===b))return toast('Такий склад уже є');
+ if((confMap()[a]||new Set()).has(b))return toast('Між цими людьми вказано конфлікт інтересів — разом вони не заступають');
+ snap();S.set.cfp=[...(S.set.cfp||[]),{id:uid('cp'),a,b}];CPR={a:'',b:''};save();R();
+ const T0=today(),ds=Object.keys(S.days).filter(d=>d>=T0&&cfTs().some(T=>cpBad(S.days[d],T,new Set(S.days[d].imp||[])))).sort();
+ toast(ds.length?`Склад додано · у графіку ${ds.length} ${pl(ds.length,'день','дні','днів')}, де ЧФ і ПЧФ стоять не складом`:'Склад додано ✓',ds.length?{l:'Виправити',f:()=>fixBtn(ds.join(','))}:{l:'Скасувати',f:doUndo})}
+function cpDel(id){if(!canEdit())return;snap();S.set.cfp=(S.set.cfp||[]).filter(z=>z.id!==id);save();R();toast('Склад видалено',{l:'Скасувати',f:doUndo})}
 /* період без нарядів: увесь курс не заступає (відпустка, навчання, виїзд) */
 let BRK={a:'',b:'',n:''};
 const brkN=r=>r.n||'Без нарядів',brkP=r=>r.a===r.b?fdl(r.a):fdl(r.a)+' – '+fdl(r.b);
@@ -939,6 +988,7 @@ function issues0(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set(),IM=new Se
  {const b=dkBad(x);if(b)out.push(b)}
  /* склад (дівчата / хлопці), якщо в наряді немає людей, внесених із документа */
  S.types.forEach(T=>{const sl=x.s[T.id];if(!sl||sl.ids.some(i=>IM.has(i)))return;const m=compIssue(x,T);if(m)out.push(m)});
+ if(d>=today())cfTs().forEach(T=>{if(cpBad(x,T,IM))out.push(cpTx(PP(x.s[T.id].ids[0]),PP(x.s[T.id].ids[1])))});
  S.types.forEach(T=>{if(!T.same)return;const sl=x.s[T.id];if(!sl)return;const K=sl.ids.map(PP).filter(Boolean);
   if(K.length>1&&new Set(K.map(grp)).size>1)out.push(`${T.short}: різного рівня (сержанти разом із солдатами)`)});
  S.types.forEach(T=>{const sl=x.s[T.id];if(sl&&sl.ids.some(Boolean)&&!isOn(T,d,x)&&!brkOf(d))out.push(`«${T.short}» цього дня не передбачено, але там стоять люди`)});
@@ -966,6 +1016,7 @@ function fixPlan(d,x,ix){const dn=dnum(d),T0=today(),IM=new Set(Array.isArray(x.
   for(const k of[-1,1]){if(!(st&&st.has(dn+k))||gone.has(i))continue;const nd=addD(d,k),nx=S.days[nd];
    const nAuto=nx&&nd>=T0?autoOf(nx,i):[];
    if(pin&&nAuto.length)ext.push([nd,i]);else drop(key,j,i)}});
+ if(d>=T0)cfTs().forEach(T=>{if(!cpBad(x,T,IM))return;const s=x.s[T.id];if(okd(x,cpTx(PP(s.ids[0]),PP(s.ids[1])))||s.ids.some(i=>gone.has(i)))return;s.ids.forEach((i,j)=>{if(!s.pin[j])drop('t:'+T.id,j,i)})});
  S.conf.forEach(c=>{if(gone.has(c.a)||gone.has(c.b)||okd(x,confTx(c)))return;const A=first(c.a),B=first(c.b);if(!A||!B||(IM.has(c.a)&&IM.has(c.b)))return;
   const z=pinAt(x,B[0],B[1])&&!pinAt(x,A[0],A[1])?A:B;drop(z[0],z[1],z[2])});
  return{rm,ext}}
@@ -1311,7 +1362,7 @@ function diffL(a,b){try{a=JSON.parse(a);b=JSON.parse(b)}catch(e){return 'Змі�
  if(JSON.stringify(a.types||[])!==JSON.stringify(b.types||[])){const ta=(a.types||[]).map(t=>t.id),tb=(b.types||[]).map(t=>t.id);
   const nt=(b.types||[]).filter(t=>!ta.includes(t.id)),dt=(a.types||[]).filter(t=>!tb.includes(t.id));
   out.push(nt.length?'Новий наряд: '+nt.map(t=>t.short||t.name).join(', '):dt.length?'Видалено наряд: '+dt.map(t=>t.short||t.name).join(', '):'Види нарядів')}
- if(JSON.stringify(a.set||{})!==JSON.stringify(b.set||{})&&!out.length){const N={max:'ліміт на місяць',vd:'графік наперед для глядачів',hol:'додаткові вихідні',wrk:'робочі дні',brk:'період без нарядів',sem:'семестри',goff:'групи, що не заступають'},A0=a.set||{},B0=b.set||{};
+ if(JSON.stringify(a.set||{})!==JSON.stringify(b.set||{})&&!out.length){const N={max:'ліміт на місяць',vd:'графік наперед для глядачів',hol:'додаткові вихідні',wrk:'робочі дні',brk:'період без нарядів',sem:'семестри',goff:'групи, що не заступають',cfp:'постійні склади ЧФ і ПЧФ'},A0=a.set||{},B0=b.set||{};
   const w=Object.keys(N).filter(k=>JSON.stringify(A0[k]||null)!==JSON.stringify(B0[k]||null)).map(k=>N[k]);out.push('Налаштування'+(w.length?': '+w.join(', '):''))}
  return out.join(' · ')||'Зміна'}
 function pushU(oj,nj){const l=diffL(oj,nj),top=UST[UST.length-1],now=Date.now();
@@ -1396,6 +1447,7 @@ function histDt(oj,nj){let a,b;try{a=JSON.parse(oj);b=JSON.parse(nj)}catch(e){re
  if((A0.vd||0)!==(B0.vd||0)){const v=n=>n?n+' '+pl(n,'день','дні','днів'):'усі дні';L.push(`Глядачі бачать наперед: ${v(A0.vd)} → ${v(B0.vd)}`)}
  lst('Вихідний',A0.hol,B0.hol,h=>dd(h.d)+(h.n?' ('+h.n+')':''));lst('Робочий день',A0.wrk,B0.wrk,dd);lst('Період без нарядів',A0.brk,B0.brk,r=>prd(r)+(r.n?' ('+r.n+')':''));lst('Початок семестру',A0.sem,B0.sem,dd);
  lst('Група не заступає',A0.goff,B0.goff,g=>`${g.g||'без групи'}${g.t?', '+tN(g.t):', усі наряди'}${g.a||g.b?', '+prd(g):''}`);
+ lst('Постійний склад ЧФ',A0.cfp,B0.cfp,z=>N(z.a)+' + '+N(z.b));
  /* люди */
  for(const id of ids(pa,pb)){const x=pa[id],y=pb[id];if(!x){L.push(`Додано: ${y.name}${y.g?', група '+y.g:''}`);continue}if(!y){L.push(`Видалено: ${x.name}`);continue}if(J(x)===J(y))continue;
   const n=y.name,q0=L.length;if(x.name!==y.name)L.push(`${n}: прізвище ${x.name} → ${y.name}`);if(!!x.gone!==!!y.gone)L.push(`${n}: ${y.gone?'вибув зі списку':'повернувся до списку'}`);
@@ -1662,6 +1714,7 @@ function optsFor(d,x,st,key,i,cands,v,T){const dn=dnum(d),w=dwe(d),max=S.set.max
   const cf=cm[p.id]&&[...cm[p.id]].filter(id=>others.has(id));if(cf&&cf.length)why.push('конфлікт з '+cf.map(nm).join(', '));
   if(a.mo>=max)why.push('ліміт на місяць');
   if(!isCF1(T)&&cfRes(p,d,x))why.push('день ЧФ — має допуск до ЧФ/ПЧФ');
+  if(isCF1(T)&&cpAll().length){const s=x.s[T.id],k=1-i;if(s&&s.pin[k]&&s.ids[k]&&!cpOk(i?s.ids[k]:p.id,i?p.id:s.ids[k]))why.push('не в складі з '+nm(s.ids[k]))}
   if(gref!=null&&grp(p)!==gref)why.push('інший рівень');
   (why.length?meh:ok).push([p,why.join(', '),cost(a,w,dn)])});
  /* інші курсанти — без допуску до цього наряду: можна поставити вручну */
@@ -1670,7 +1723,8 @@ function optsFor(d,x,st,key,i,cands,v,T){const dn=dnum(d),w=dwe(d),max=S.set.max
   const o=offOn(p,d);if(o)why.push(offTxt(o));if(gap(a,dn)===1)why.push('наряд поруч');
   rest.push([p,why.join(', '),cost(a,w,dn)+(why.length?1e6:0)])});
  ok.sort((a,b)=>a[2]-b[2]);meh.sort((a,b)=>a[2]-b[2]);rest.sort((a,b)=>a[2]-b[2]);
- const lab=(p,why)=>`${esc(p.name)} · ${RS[p.r]} · ${st[p.id].mo} за міс.${why?' — '+esc(why):''}`;
+ const cpw=p=>{if(!isCF1(T))return'';const L=cpAll().filter(z=>(i?z.b:z.a)===p.id).map(z=>nm(i?z.a:z.b));return L.length?' · разом із '+esc(L.join(' або ')):''};
+ const lab=(p,why)=>`${esc(p.name)}${cpw(p)} · ${RS[p.r]} · ${st[p.id].mo} за міс.${why?' — '+esc(why):''}`;
  let h='<option value="">— не призначено —</option>';
  if(v){const p=PP(v);h+=`<option value="${v}" selected>${p?lab(p,''):'?'}</option>`}
  if(ok.length)h+=`<optgroup label="Рекомендовані (першим — чия черга)">${ok.map(([p])=>`<option value="${p.id}">${lab(p,'')}</option>`).join('')}</optgroup>`;
@@ -1793,6 +1847,11 @@ function xform(d){return `<div class="xf"><div class="st" style="margin-top:4px"
  <button class="pri" onclick="addX('${d}',1)" style="margin-top:8px">Додати й підібрати людей</button>
  <div class="hint">Якщо такий наряд буває регулярно — краще додайте його у «Види нарядів», тоді він складатиметься автоматично.</div></div>`}
 function slotByKey(x,key){if(key.startsWith('t:')){const T=TY(key.slice(2));return T?slotOf(x,T):null}return x.ex[+key.slice(2)]}
+/* поставили вручну ЧФ чи ПЧФ із постійного складу — друге місце («авто» або порожнє) займає напарник */
+function cpSet(x,d,T,sl,i,v){const k=1-i,o=sl.ids[k];if(!isCF1(T)||!cpAll().length||sl.pin[k])return'';
+ if(!v){if(!o||!cpIn(o))return'';sl.ids[k]='';return`${nm(o)} заступає лише у складі — знято разом`}
+ if(o?cpOk(i?o:v,i?v:o):!cpIn(v))return'';const st=stats(d);if(o){unbump(st,o,d,T.cnt);sl.ids[k]=''}
+ CMAP=confMap();fillType(x,d,st,T,new Set(allIds(x)));const n=sl.ids[k];return n?`Разом із ${nm(v)} поставлено ${nm(n)}`:`Для ${nm(v)} немає вільного напарника — друге місце порожнє`}
 function setSlot(d,key,i,v){if(!canEdit())return;const x=mk(d),sl=slotByKey(x,key);if(!sl)return;
  /* людину поставили вручну — якщо напередодні чи наступного дня вона стоїть «авто», там її замінюємо іншою */
  const nb=v?[-1,1].map(k=>addD(d,k)).filter(nd=>nd>=today()&&S.days[nd]&&autoOf(S.days[nd],v).length):[];
@@ -1801,11 +1860,12 @@ function setSlot(d,key,i,v){if(!canEdit())return;const x=mk(d),sl=slotByKey(x,ke
  /* змінили ЧК — якщо ДК тепер не відповідає йому за званнями чи складом, «авто»-місця ДК перескладаються.
     Змінили одного днювального — інших не чіпаємо (невідповідність покаже зауваження) */
  const T=key.startsWith('t:')?TY(key.slice(2)):null,dk=v&&T&&isCH(T)&&fixDK(x,d);if(v)leadTop(x,T);
+ const cp=T&&d>=today()&&cpSet(x,d,T,sl,i,v);
  tidy(d);
  const ch=nb.map(nd=>{const nx=S.days[nd],K=autoOf(nx,v);K.forEach(([key2,j])=>clearSlot(nx,key2,j));refillAt(nx,nd,K);fixDK(nx,nd);tidy(nd);return fd(nd)});
- if(ch.length||dk)snap('перед зміною',pre);
+ if(ch.length||dk||cp)snap('перед зміною',pre);
  save();R();
- const msg=[];if(dk)msg.push(`ДК ${fd(d)} перескладено, щоб відповідав ЧК за званнями і складом`);
+ const msg=[];if(cp)msg.push(cp);if(dk)msg.push(`ДК ${fd(d)} перескладено, щоб відповідав ЧК за званнями і складом`);
  if(ch.length)msg.push(`${nm(v)}: був у графіку ${ch.join(' і ')} (вийшло б день у день) — там поставлено іншу людину`);
  if(msg.length)toast(msg.join(' · '),{l:'Скасувати',f:doUndo})}
 /* місця дня, де людина стоїть автоматично (не 📌) */
@@ -2169,8 +2229,7 @@ function unHold(id){const p=PP(id);p.hold=null;save();R();toast(`${p.name} зн�
 function retire(id){if(!canEdit()||!wDone('rt'+id))return;snap();const p=PP(id),ds=futureDaysWith(id);p.gone=true;ds.forEach(d=>removeFrom(S.days[d],id));save();closeSh();
  toast(ds.length?`${p.name}: знято з ${ds.length} ${pl(ds.length,'майбутнього наряду','майбутніх нарядів','майбутніх нарядів')}`:`${p.name} — у списку вибулих`,ds.length?{l:'Заповнити замість',f:()=>{refillDays(ds);save();R();toast('Заповнено')}}:{l:'Скасувати',f:doUndo})}
 function restore(id){PP(id).gone=false;save();R();toast('Повернуто до списку')}
-function purge(id){if(!canEdit()||!wDone('pg'+id))return;snap();S.people=S.people.filter(p=>p.id!==id);S.conf=S.conf.filter(c=>c.a!==id&&c.b!==id);
- for(const d in S.days){removeFrom(S.days[d],id);tidy(d)}save();closeSh();toast('Видалено',{l:'Скасувати',f:doUndo})}
+function purge(id){if(!canEdit()||!wDone('pg'+id))return;snap();S.people=S.people.filter(p=>p.id!==id);S.conf=S.conf.filter(c=>c.a!==id&&c.b!==id);S.set.cfp=(S.set.cfp||[]).filter(z=>z.a!==id&&z.b!==id); for(const d in S.days){removeFrom(S.days[d],id);tidy(d)}save();closeSh();toast('Видалено',{l:'Скасувати',f:doUndo})}
 
 /* --- конфлікт інтересів --- */
 let CA='',CB='',CN='';
