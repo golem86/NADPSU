@@ -823,7 +823,7 @@ let GNT='';/* обраний наряд; '' — усі */
 /* при кожному відкритті сайту всі розділи згорнуті (rng: true = згорнуто; решта: true = розгорнуто) */
 let FOLD={rng:true};try{localStorage.removeItem('nar_fold')}catch(e){}
 /* розділи всередині «Налаштування графіка»: відкритий лише один; значення — стан «згорнуто» */
-const GSEC={cf:false,cp:false,abs:false,brk:false,rng:true,hol:false,gm:false};
+const GSEC={cf:false,abs:false,brk:false,rng:true,hol:false,gm:false};
 function foldTg(k){
  if(k==='gs'||(k in GSEC&&!!FOLD[k]===GSEC[k]))for(const q in GSEC)if(q!==k)FOLD[q]=GSEC[q];
  FOLD[k]=!FOLD[k];CF='';if(!FOLD.gs||!FOLD.abs)MS=null;R()}
@@ -831,7 +831,7 @@ function foldTg(k){
 function gsBox(){const op=!!FOLD.gs;
  let h=`<button class="foldh" onclick="foldTg('gs')" aria-expanded="${op}"><span class="st" style="margin:0">⚙ Налаштування графіка</span><span class="mu" style="font-size:13px">${op?'сховати ▾':'показати ▸'}</span></button>`;
  if(!op)return h;
- return h+`<div class="gs">${[cfBox(),cpBox(),absBox(),brkBox(),rangeBox(),holBox(),gmBox(),`<button class="foldh" onclick="histOpen()"><span class="st" style="margin:0">Історія змін</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`,`<button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`].filter(Boolean).map(b=>`<div>${b}</div>`).join('')}</div>`}
+ return h+`<div class="gs">${[cfBox(),absBox(),brkBox(),rangeBox(),holBox(),gmBox(),`<button class="foldh" onclick="histOpen()"><span class="st" style="margin:0">Історія змін</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`,`<button class="foldh" onclick="openSh({t:'types'})"><span class="st" style="margin:0">Налаштування нарядів</span><span class="mu" style="font-size:13px">відкрити ▸</span></button>`].filter(Boolean).map(b=>`<div>${b}</div>`).join('')}</div>`}
 const foldH=(k,t,note)=>`<button class="foldh" onclick="foldTg('${k}')" aria-expanded="${!FOLD[k]}"><span class="st" style="margin:0">${t}</span><span class="mu" style="font-size:13px">${note||''} ${FOLD[k]?'▸':'▾'}</span></button>`;
 /* дні разових нарядів: редактор лише позначає, з якого по яке число заступає наряд (ЧФ, ЧГ, ПЧЧ, ЧК2 з ДК2, ЧП …);
    людей підбирає «Скласти графік». Щоденних (вони й так щодня) і тих, що складають лише вручну, тут немає */
@@ -866,10 +866,10 @@ function cfMark(a,b,on,ts){if(!canEdit())return;const T0=today(),L=dutTs().filte
    if(on){if(df)delete sl.on;else sl.on=true}else{if(df)sl.on=false;else delete sl.on;sl.ids=sl.ids.map(()=>'');sl.pin=sl.pin.map(()=>false)}}
   if(allIds(x).length)re=true;tidy(d)}
  save();R();const p=cfP({a,b});toast((on?`Позначено ${N}: ${p}`:`Прибрано ${N}: ${p}`)+(on?` · тепер натисніть «${re?'Перескласти':'Скласти'} графік»`:''),{l:'Скасувати',f:doUndo})}
-/* постійні склади ЧФ + ПЧФ */
+/* постійні склади ЧФ + ПЧФ — у картці ЧФ («Налаштування нарядів») */
 let CPR={a:'',b:''};
-function cpBox(){const F=cfTs();if(!F.length)return'';const L=S.set.cfp||[],op=!!FOLD.cp;
- const hd=`<button class="foldh" onclick="foldTg('cp')" aria-expanded="${op}"><span class="st" style="margin:0">Постійні склади ЧФ і ПЧФ</span><span class="mu" style="font-size:13px">${op?'сховати ▾':(L.length?L.length+' · ':'')+'показати ▸'}</span></button>`;if(!op)return hd;
+function cpBox(){const F=cfTs();if(!F.length)return'';const L=S.set.cfp||[];
+ const hd=`<div class="st" style="margin-top:14px">Постійні склади ЧФ і ПЧФ${L.length?' · '+L.length:''}</div>`;
  const A=active().filter(p=>F.some(T=>can(p,T))),B=active().filter(p=>F.some(T=>canPF(p,T))),by=(x,y)=>x.name.localeCompare(y.name,'uk');A.sort(by);B.sort(by);
  if(!A.some(p=>p.id===CPR.a))CPR.a='';if(!B.some(p=>p.id===CPR.b))CPR.b='';
  const sel=(k,P,t)=>`<label class="fld"><span>${t}</span><select onchange="CPR.${k}=this.value;R()"><option value="">— оберіть —</option>${P.filter(p=>p.id!==CPR[k==='a'?'b':'a']).map(p=>`<option value="${esc(p.id)}"${CPR[k]===p.id?' selected':''}>${esc(p.name)} · ${RS[p.r]}</option>`).join('')}</select></label>`;
@@ -879,7 +879,7 @@ function cpBox(){const F=cfTs();if(!F.length)return'';const L=S.set.cfp||[],op=!
  ${L.map(z=>{const w=why(z);return`<div class="cf"><span><b>${esc((PP(z.a)||{}).name||'?')}</b> <span class="mu">ЧФ</span> + <b>${esc((PP(z.b)||{}).name||'?')}</b> <span class="mu">ПЧФ</span>${w?`<br><span class="mu">⚠ ${esc(w)}</span>`:''}</span><button class="sec sm" onclick="cpDel('${ejs(z.id)}')" aria-label="Видалити склад">✕</button></div>`}).join('')||'<div class="hint">Складів ще немає — людей підбирає сайт.</div>'}
  ${sel('a',A,'Черговий (ЧФ)')}${sel('b',B,'Помічник (ПЧФ)')}
  <button class="pri" style="margin-top:8px" onclick="cpAdd()"${CPR.a&&CPR.b?'':' disabled'}>Додати склад</button>
- <div class="hint">У списках — лише люди з допуском до ЧФ чи ПЧФ (його дають у картці людини).${act===1?' Склад поки один: на кілька днів поспіль треба щонайменше два, бо день у день ніхто не заступає.':''} Хто не входить до жодного складу, заступає, як раніше.</div>`}
+ <div class="hint">У списках — лише люди з допуском до ЧФ чи ПЧФ (додайте їх вище, кнопкою «Додати людину»).${act===1?' Склад поки один: на кілька днів поспіль треба щонайменше два, бо день у день ніхто не заступає.':''} Хто не входить до жодного складу, заступає, як раніше.</div>`}
 function cpAdd(){if(!canEdit())return;const{a,b}=CPR;if(!a||!b||a===b)return toast('Оберіть двох різних людей');if((S.set.cfp||[]).some(z=>z.a===a&&z.b===b))return toast('Такий склад уже є');
  if((confMap()[a]||new Set()).has(b))return toast('Між цими людьми вказано конфлікт інтересів — разом вони не заступають');
  snap();S.set.cfp=[...(S.set.cfp||[]),{id:uid('cp'),a,b}];CPR={a:'',b:''};save();R();
@@ -1938,6 +1938,7 @@ function sheetTypes(){if(!canEdit())return null;
   ${T.man&&!isVS(T)?'<div class="hint">Ставиться лише вручну — у вікні дня (кількість людей там же). Може заступати будь-хто. '+(T.cnt?'Рахується в обліку і статистиці.':'В обліку не рахується.')+'</div>':permBlock(T)}
   ${cb.length&&!isCF(T)&&!isCP(T)?`<label class="fld"><span>Склад за замовч.</span><select onchange="setT('${T.id}','comp',this.value)"><option value="">${compLabel('')}</option>${cb.map(c=>`<option value="${c}"${T.comp===c?' selected':''}>${compLabel(c)}</option>`).join('')}</select></label>`:''}
   ${T.slots>1&&!isCP(T)&&!isRI(T)&&!isCF(T)&&!isDK(T)?`<label class="chk"><input type="checkbox"${T.same?' checked':''} onchange="setT('${T.id}','same',this.checked)"> Один рівень у зміні (солдати з солдатами, сержанти з сержантами)</label>`:''}
+  ${isCF1(T)?cpBox():''}
 `};
  const pairDK=dkOf;
  const inPair=T=>isDK(T)&&S.types.some(t=>isCH(t)&&t.id===T.pair);
