@@ -582,12 +582,22 @@ const inP=(L,r)=>{let n=0;for(const v of L)if(v>=r[0]&&v<=r[1])n++;return n};
 /* скільки нарядів у людини за тиждень / місяць / півріччя / рік дня d */
 function wins(a,d){const P=per(dnum(d));return{wk:inP(a.cd,P.wk),mo:inP(a.cd,P.mo),hy:inP(a.cd,P.hy),yr:inP(a.cd,P.yr),weY:inP(a.wd,P.yr)}}
 /* «вартість» людини для дня: менше — раніше ставиться. Вирівнюємо за семестр (усі наряди, що рахуються, разом із ПР)
-   і за цей місяць, а також не частіше ніж раз на тиждень;
+   (окремо за місяць не рахуємо: це заважало наздоганяти після відсутності), а також не частіше ніж раз на тиждень;
    у вихідні — хто менше ходив у вихідні за семестр (не за календарний рік: інакше 1 січня посеред семестру черга обнулялась би), і не ті, хто стояв цими ж або минулими/наступними вихідними */
 function cost(a,w,dn){const g=gap(a,dn),P=per(dn);
- let c=a.tot*10+inP(a.cd,P.mo)*15+inP(a.cd,P.wk)*40+(g<7?(7-g)*8:0)+a.last/1e7;
+ let c=a.tot*10+inP(a.cd,P.wk)*40+(g<7?(7-g)*8:0)+a.last/1e7;
  if(w){c+=inP(a.wd,a.sr)*1000;for(const v of a.wd){const k=Math.abs(v-dn);if(k>=1&&k<=2)c+=5000;else if(k>=5&&k<=9)c+=2000}}
  return c}
+/* хто в цьому семестрі до дня d пропустив щонайменше 7 днів (відрядження, хвороба, група не заступала) */
+const LAGX=2;
+function awayD(p,d){const Q=semOf(d)||{a:''},m=dnum(d)-1,s0=Q.a?dnum(Q.a):0,D=new Set(),add=(a,b)=>{const y=Math.min(m,b?dnum(b):m);for(let k=Math.max(s0,a?dnum(a):y-30);k<=y&&D.size<7;k++)D.add(k)};
+ (p.off||[]).forEach(o=>add(o.from,o.to));(S.set.goff||[]).forEach(r=>{if(!r.t&&r.g===(p.g||''))add(r.a,r.b)});return D.size>=7}
+/* ліміт на місяць: хто відстав через відсутність, може взяти до LAGX нарядів понад ліміт, доки не наздожене
+   людей із такими самими допусками; решті ліміт не змінюється */
+const limW=(p,d)=>S.set.max+(awayD(p,d)?LAGX:0);
+function limOf(p,st,d){const max=S.set.max,a=st[p.id];if(a.mo<max||a.mo>=max+LAGX||!awayD(p,d))return max;
+ const k=z=>z.k+'|'+(z.t||[]).slice().sort().join(),me=k(p),L=active().filter(z=>z.id!==p.id&&k(z)===me&&!awayD(z,d)).map(z=>st[z.id].tot).sort((x,y)=>x-y);
+ return L.length&&L[L.length>>1]-a.tot>=1?max+LAGX:max}
 let CMAP={};
 /* серед людей з однаковим навантаженням вибір випадковий, щоб повторне складання давало інший варіант:
    дата останнього наряду (вона вирішує лише між рівними) береться з розкидом JIT днів. 0 — без випадковості */
@@ -595,10 +605,10 @@ let JIT=10;
 /* обирає до n людей по черзі (кожен наступний — з урахуванням уже обраних: конфлікти інтересів).
    Наряд день у день не ставиться ніколи (o.adj більше не послаблює це правило).
    Ліміт на місяць: спершу лише ті, в кого він не вичерпаний; понад ліміт — тільки якщо таких не лишилось */
-function pick(c,st,d,n,u,o){const w=dwe(d),dn=dnum(d),max=S.set.max,uu=new Set(u),res=[];
+function pick(c,st,d,n,u,o){const w=dwe(d),dn=dnum(d),uu=new Set(u),res=[];
  const ok=p=>!uu.has(p.id)&&av(p,d)&&gap(st[p.id],dn)>1&&!(CMAP[p.id]&&[...CMAP[p.id]].some(i=>uu.has(i)));
  const sorted=c.map(p=>[p,cost(st[p.id],w,dn)+(JIT?Math.random()*JIT/1e7:0)]).sort((a,b)=>a[1]-b[1]);
- for(const capOn of o.cap?[true,false]:[false])for(const e of sorted){if(res.length>=n)break;if(ok(e[0])&&(!capOn||st[e[0].id].mo<max)){res.push(e);uu.add(e[0].id)}}
+ for(const capOn of o.cap?[true,false]:[false])for(const e of sorted){if(res.length>=n)break;if(ok(e[0])&&(!capOn||st[e[0].id].mo<limOf(e[0],st,d))){res.push(e);uu.add(e[0].id)}}
  return res}
 
 /* ---------- автоматичне складання ---------- */
@@ -613,7 +623,7 @@ function clearAuto(x,d){
 function fillCP(x,d,st,T,u,sl){const P=cpAll(),w=dwe(d),dn=dnum(d);if(!P.length)return false;
  const may=(i,id,uu)=>{const p=PP(id);return p&&(i?canPF(p,T):can(p,T))&&!gNo(p,T,d)&&pick([p],st,d,1,uu,{cap:false}).length>0};
  const put=(i,id)=>{sl.ids[i]=id;sl.pin[i]=false;u.add(id);bump(st,id,d,T.cnt)};
- const val=L=>(T.cnt&&L.some(id=>st[id].mo>=S.set.max)?1e9:0)+L.reduce((n,id)=>n+cost(st[id],w,dn),0)+Math.random()*JIT/1e7;
+ const val=L=>(T.cnt&&L.some(id=>st[id].mo>=limOf(PP(id),st,d))?1e9:0)+L.reduce((n,id)=>n+cost(st[id],w,dn),0)+Math.random()*JIT/1e7;
  const top=L=>L.map(z=>[z,val(z)]).sort((a,b)=>a[1]-b[1]).map(z=>z[0])[0];
  if(sl.ids[0]&&sl.ids[1])return true;
  const i0=sl.ids[0]?0:sl.ids[1]?1:-1;
@@ -783,7 +793,7 @@ function reOne(d,tid,i){if(!canEdit())return;const x=mk(d),T=TY(tid);if(!T)retur
  const keep=sl.ids.map((v,j)=>j!==i&&v&&!sl.pin[j]);keep.forEach((k,j)=>{if(k)sl.pin[j]=true});
  CMAP=confMap();
  const go=L=>{sl.ids[i]='';if(k2>=0)sl.ids[k2]='';const st=stats(d);fillType(x,d,st,T,new Set([...allIds(x),...L]));const v=sl.ids[i];
-  return{v,q:v&&(k2<0||sl.ids[k2])?(isDK(T)&&(dkIssue(x,T)||compIssue(x,T))?2:0)+(T.cnt&&st[v].mo>S.set.max?1:0):9}};
+  return{v,q:v&&(k2<0||sl.ids[k2])?(isDK(T)&&(dkIssue(x,T)||compIssue(x,T))?2:0)+(T.cnt&&st[v].mo>limW(PP(v),d)?1:0):9}};
  let r=go(seen),again=false;if(seen.length>1&&r.q){const r2=go([old]);if(r2.q<r.q)again=true;else r=go(seen)}
  REOS[rk]={t:Date.now(),L:again?[old,sl.ids[i]]:[...seen,sl.ids[i]].filter(Boolean)};
  keep.forEach((k,j)=>{if(k)sl.pin[j]=false});
@@ -983,7 +993,7 @@ function issues0(d,x,ix){const out=[],dn=dnum(d),seen={},ids=new Set(),IM=new Se
   if(d>=today()&&!pinAt(x,key,j)&&cfRes(p,d,x)){const T=key.startsWith('t:')&&TY(key.slice(2));if(!T||!isCF1(T))out.push(cfTx(p,T?T.short:lab))}
   const o=offOn(p,d);if(o)out.push(offTx1(p,o));
   const st=ix.days[i];if(st&&(st.has(dn-1)||st.has(dn+1)))out.push(`${p.name} — наряд день у день`);
-  const n=ix.ord[i+'|'+d];if(n>S.set.max)out.push(`${p.name} — ${n}-й наряд за місяць (ліміт ${S.set.max})`);
+  const n=ix.ord[i+'|'+d];if(n>S.set.max&&n>limW(p,d))out.push(`${p.name} — ${n}-й наряд за місяць (ліміт ${S.set.max})`);
   if(p.gone)out.push(`${p.name} — вибув зі списку`)});
  {const b=dkBad(x);if(b)out.push(b)}
  /* склад (дівчата / хлопці), якщо в наряді немає людей, внесених із документа */
@@ -1712,7 +1722,7 @@ function optsFor(d,x,st,key,i,cands,v,T){const dn=dnum(d),w=dwe(d),max=S.set.max
   const o=offOn(p,d);if(o){no.push([p,offTxt(o)]);return}
   if(gap(a,dn)===1){no.push([p,'наряд напередодні або наступного дня']);return}
   const cf=cm[p.id]&&[...cm[p.id]].filter(id=>others.has(id));if(cf&&cf.length)why.push('конфлікт з '+cf.map(nm).join(', '));
-  if(a.mo>=max)why.push('ліміт на місяць');
+  if(a.mo>=max&&a.mo>=limOf(p,st,d))why.push('ліміт на місяць');
   if(!isCF1(T)&&cfRes(p,d,x))why.push('день ЧФ — має допуск до ЧФ/ПЧФ');
   if(isCF1(T)&&cpAll().length){const s=x.s[T.id],k=1-i;if(s&&s.pin[k]&&s.ids[k]&&!cpOk(i?s.ids[k]:p.id,i?p.id:s.ids[k]))why.push('не в складі з '+nm(s.ids[k]))}
   if(gref!=null&&grp(p)!==gref)why.push('інший рівень');
@@ -2460,7 +2470,7 @@ function setSec(k){let h='';
  if(k==='thm')return h+skinSec()+`<div class="st">Світла чи темна</div><div class="seg">${[['auto','Як у системі'],['light','Світла'],['dark','Темна']].map(([v,l])=>`<button class="${THEME===v?'on':''}" onclick="THEME='${v}';localStorage.setItem(LS_THEME,THEME);R()">${l}</button>`).join('')}</div>`;
  if(k==='ppl')return h+addForm();
  if(k==='rul')return h+`<label class="fld"><span>Ліміт нарядів на місяць</span><input type="number" min="1" max="15" value="${S.set.max}" onchange="setMax(this.value)"></label>
- <div class="hint">Понад ліміт автоматично ставить лише тоді, коли інших вільних людей для наряду не лишилось.</div>`+semBox()+confBox();
+ <div class="hint">Понад ліміт автоматично ставить лише тоді, коли інших вільних людей для наряду не лишилось. Хто відстав, бо не заступав 7 днів чи більше (відрядження, хвороба), може взяти до ${LAGX} нарядів понад ліміт, доки не наздожене інших.</div>`+semBox()+confBox();
  if(k==='acc')return h+`<div class="st">Що бачать глядачі</div>
  <label class="fld"><span>Графік наперед</span><select onchange="setVd(this.value)" style="width:auto">${[0,1,2,3,4,5,6,7,10,14,21,30].map(n=>`<option value="${n}"${(S.set.vd||0)===n?' selected':''}>${n?n+' '+pl(n,'день','дні','днів'):'усі дні'}</option>`).join('')}</select></label>
  <div class="hint">${S.set.vd?`Зараз глядачі бачать дні до <b>${fdl(visTo())}</b> включно (рахуючи від сьогодні). Минулі дні видно завжди.`:'Глядачі бачать увесь складений графік.'} Редактор завжди бачить усе.</div>
