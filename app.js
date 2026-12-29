@@ -559,16 +559,15 @@ function confMap(){const m={};S.conf.forEach(c=>{(m[c.a]||(m[c.a]=new Set())).ad
 function semList(){const D=(S.set.sem||[]).slice().sort();return['',...D].map((a,i)=>({a,b:D[i]?addD(D[i],-1):''}))}
 const semOf=d=>semList().filter(r=>r.a<=d).pop();
 const inSem=(r,d)=>d>=r.a&&(!r.b||d<=r.b);
-/* M — місяць або день. «Всього» й «у вихідні» рахуються за семестр цього дня (для поточного місяця — сьогоднішній семестр),
+/* M — місяць або день. «Всього», «у вихідні» й останній наряд рахуються за семестр цього дня (для поточного місяця — сьогоднішній семестр),
    а відстань між нарядами, тиждень і місяць — без огляду на семестр.
    sem — для «Підсумків»: лише цей семестр і лише наряди, що вже відбулися */
 function stats(M,sem){const T0=today(),Q=sem||semOf(M.length>7?M:M===T0.slice(0,7)?T0:M+'-'+pad(dim(M))),sr=[Q.a?dnum(Q.a):0,Q.b?dnum(Q.b):9e9];M=M.slice(0,7);
  const t={};S.people.forEach(p=>t[p.id]={tot:0,we:0,mo:0,days:new Set(),last:0,cd:[],wd:[],sr});
  for(const d in S.days){const inS=inSem(Q,d);if(sem&&(d>=T0||(Q.b&&d>Q.b)))continue;const x=S.days[d],dn=dnum(d),w=dwe(d),inM=d.startsWith(M);
-  /* «Підсумки»: з попередніх семестрів — лише дата останнього наряду */
-  if(sem&&!inS){new Set(cntIds(x)).forEach(i=>{const a=t[i];if(a&&dn>a.last)a.last=dn});continue}
+  if(sem&&!inS)continue;
   new Set(allIds(x)).forEach(i=>{const a=t[i];if(a)a.days.add(dn)});
-  new Set(cntIds(x)).forEach(i=>{const a=t[i];if(!a)return;if(inS)a.tot++;a.cd.push(dn);if(w){if(inS)a.we++;a.wd.push(dn)}if(inM)a.mo++;if(dn>a.last)a.last=dn})}
+  new Set(cntIds(x)).forEach(i=>{const a=t[i];if(!a)return;if(inS)a.tot++;a.cd.push(dn);if(w){if(inS)a.we++;a.wd.push(dn)}if(inM)a.mo++;if(inS&&dn>a.last)a.last=dn})}
  return t}
 function unbump(t,id,d,counted){const a=t[id];if(!a)return;a.days.delete(dnum(d));if(counted){const dn=dnum(d),rm=L=>{const i=L.indexOf(dn);if(i>=0)L.splice(i,1)};a.tot--;rm(a.cd);if(dwe(d)){a.we--;rm(a.wd)}a.mo--}}
 function bump(t,id,d,counted){const a=t[id];if(!a)return;const dn=dnum(d);a.days.add(dn);
@@ -583,10 +582,11 @@ function wins(a,d){const P=per(dnum(d));return{wk:inP(a.cd,P.wk),mo:inP(a.cd,P.m
 /* «вартість» людини для дня: менше — раніше ставиться. Вирівнюємо за семестр (усі наряди, що рахуються, разом із ПР)
    (окремо за місяць не рахуємо: це заважало наздоганяти після відсутності), а також не частіше ніж раз на тиждень;
    у вихідні — хто менше ходив у вихідні за семестр (не за календарний рік: інакше 1 січня посеред семестру черга обнулялась би), і не ті, хто стояв цими ж або минулими/наступними вихідними */
-/* між рівними першим іде той, хто найдовше не заступав, — але лише за нарядами цього семестру: на його початку всі рівні й вибір випадковий */
-function cost(a,w,dn){const g=gap(a,dn),P=per(dn);
- let c=a.tot*10+inP(a.cd,P.wk)*40+(g<7?(7-g)*8:0)+(a.last>=a.sr[0]?a.last:0)/1e7;
- if(w){c+=inP(a.wd,a.sr)*1000;for(const v of a.wd){const k=Math.abs(v-dn);if(k>=1&&k<=2)c+=5000;else if(k>=5&&k<=9)c+=2000}}
+/* новий семестр — усе з нуля: останній наряд, відпочинок, тиждень і сусідні вихідні беруться лише з нарядів цього семестру (a.sr),
+   тож на його початку всі рівні й вибір випадковий. Через межу семестру діє тільки заборона «день у день» (gap у pick) */
+function cost(a,w,dn){const[s0,s1]=a.sr,P=per(dn);let g=99;for(let k=1;k<=6;k++)if((dn-k>=s0&&a.days.has(dn-k))||(dn+k<=s1&&a.days.has(dn+k))){g=k;break}
+ let c=a.tot*10+inP(a.cd,[Math.max(P.wk[0],s0),Math.min(P.wk[1],s1)])*40+(g<7?(7-g)*8:0)+a.last/1e7;
+ if(w){c+=inP(a.wd,a.sr)*1000;for(const v of a.wd){if(v<s0||v>s1)continue;const k=Math.abs(v-dn);if(k>=1&&k<=2)c+=5000;else if(k>=5&&k<=9)c+=2000}}
  return c}
 /* хто в цьому семестрі до дня d пропустив щонайменше 7 днів (відрядження, хвороба, група не заступала) */
 const LAGX=2;
