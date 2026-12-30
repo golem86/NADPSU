@@ -746,7 +746,7 @@ function regLbl(){const L=regDays(REG.a,REG.b);if(!L.length)return'';const a=L[0
 function regBox(){regInit();const l=regLbl();
  return`<div class="row2" style="margin:0 0 10px"><label class="dl">з<input type="date" id="rga" value="${REG.a}" min="${today()}" onchange="regSet('a')"></label><label class="dl">по<input type="date" id="rgb2" value="${REG.b}" min="${today()}" onchange="regSet('b')"></label></div>
  <button class="pri" id="rgo" onclick="genRange()"${l?'':' disabled'}>${l||'Оберіть дати від сьогодні'}</button>
- ${dutTs().length?`<div class="hint">${(L=>L.length?'Позначено: '+L.map(([T,R])=>`${esc(dutN(T))} — <b>${R.map(cfP).join(', ')}</b>`).join('; ')+'.':'Днів для разових нарядів (ЧФ тощо) у цьому місяці не позначено.')(dutAll(MONTH))} <button class="sec sm" onclick="cfGo()">Дні нарядів</button></div>`:''}
+ ${dutTs().length?`<div class="hint">${(L=>L.length?'Позначено: '+L.map(([T,R])=>`${esc(dutN(T))} — <b>${R.map(cfP).join(', ')}</b>`).join('; ')+'.':'Днів для разових нарядів (ЧФ тощо) у цьому місяці не позначено.')(dutAll(MONTH))} <button class="sec sm" onclick="cfGo()">Додати наряд</button></div>`:''}
  <div class="hint">Те, що ви поставили вручну (📌), не зміниться. Минулі дні й сьогоднішній наряд не чіпає.${Object.values(S.days).some(x=>x.ap)?' Затверджені дні, склад яких зміниться, треба буде затвердити ще раз.':''}</div>`}
 /* дати змінюються без перемальовування полів — можна спокійно вводити з клавіатури */
 function regSet(w){const A=$('rga'),B=$('rgb2');if(isDate(A.value)&&isDate(B.value)&&B.value<A.value){if(w==='a')B.value=A.value;else A.value=B.value}
@@ -852,7 +852,7 @@ function cfTg(id){CFD.ts=CFD.ts.includes(id)?CFD.ts.filter(v=>v!==id):[...CFD.ts
 function cfBox(){const C=dayTs(),D=monthDaysFrom(MONTH);if(!C.length)return'';const L=C.map(T=>[T,cfRuns(MONTH,T)]).filter(z=>z[1].length),op=!!FOLD.cf;
  if(CFD.M!==MONTH||!isDate(CFD.a)||!isDate(CFD.b)){const a=D[0]||MONTH+'-01';CFD={a,b:a,M:MONTH,ts:CFD.ts,au:CFD.au}}
  CFD.ts=(CFD.ts||[C[0].id]).filter(id=>C.some(T=>T.id===id));
- const hd=`<button class="foldh" onclick="foldTg('cf')" aria-expanded="${op}"><span class="st" style="margin:0">Дні нарядів (ЧФ та інші)</span><span class="mu" style="font-size:13px">${op?'сховати ▾':(L.length?L.map(([T,R])=>esc(dutN(T))+' '+R.map(cfP).join(', ')).join('; ')+' · ':'')+'показати ▸'}</span></button>`;
+ const hd=`<button class="foldh" onclick="foldTg('cf')" aria-expanded="${op}"><span class="st" style="margin:0">Додати наряд</span><span class="mu" style="font-size:13px">${op?'сховати ▾':(L.length?L.map(([T,R])=>esc(dutN(T))+' '+R.map(cfP).join(', ')).join('; ')+' · ':'')+'показати ▸'}</span></button>`;
  if(!op)return hd;const F=cfTs(),n=active().filter(p=>F.some(T=>can(p,T))).length,m=active().filter(p=>F.some(T=>canPF(p,T))).length,sel=C.filter(T=>CFD.ts.includes(T.id));
  /* наряд, до якого нікого не допущено, лишився б порожнім */
  const no=sel.flatMap(rangeSet0).filter(T=>!T.man).flatMap(T=>[active().some(p=>can(p,T))?'':T.short,isCF(T)&&!active().some(p=>canPF(p,T))?pfS(T):'']).filter(Boolean);
@@ -2019,7 +2019,7 @@ function setTCat(id,k,on){const T=TY(id);if(!T)return;const c=T.cats.filter(z=>z
  if(!c.length){toast('Має бути хоча б одна категорія');return R()}T.cats=CATS.filter(z=>c.includes(z));normType(T);save();R()}
 function setTWd(id,n){const T=TY(id);if(!T)return;T.wd=T.wd.includes(n)?T.wd.filter(z=>z!==n):[...T.wd,n].sort();save();R()}
 function moveT(i,s){const j=i+s;if(j<0||j>=S.types.length)return;const a=S.types;[a[i],a[j]]=[a[j],a[i]];a.forEach((t,k)=>t.o=k);save();R()}
-function addT(){const nid=uid('t');TOPEN.add(nid);S.types.push(normType({id:nid,name:'Новий наряд',short:'НН',slots:1,cats:['m','f'],comp:'',same:false,cnt:true,wd:[],o:S.types.length},S.types.length));save();R();toast('Новий наряд сам не ставиться — додайте його на потрібні дні: «Дні нарядів» або у вікні дня');
+function addT(){const nid=uid('t');TOPEN.add(nid);S.types.push(normType({id:nid,name:'Новий наряд',short:'НН',slots:1,cats:['m','f'],comp:'',same:false,cnt:true,wd:[],o:S.types.length},S.types.length));save();R();toast('Новий наряд сам не ставиться — додайте його на потрібні дні: «Додати наряд» або у вікні дня');
  setTimeout(()=>{const b=$('sb');if(b)b.scrollTop=b.scrollHeight},30)}
 /* копія наряду: ті самі люди допущені, ті самі «старші», ті самі правила; ставиться лише в ті дні, куди його додати («＋ Додати» у дні) */
 function copyT(id){const T=TY(id);if(!T)return;snap();let k=2;while(S.types.some(t=>t.name===T.name+' '+k||t.short===(T.short+k).slice(0,6)))k++;
