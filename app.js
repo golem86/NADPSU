@@ -769,7 +769,7 @@ function genRange(){if(!canEdit())return;const a=REG.a,b=REG.b;if(!isDate(a)||!i
 /* вибір людини в наряд — вікно з пошуком замість звичайного списку */
 function pkOpen(ev,sid,lab){const sel=$(sid);if(!sel)return;ev.preventDefault();sel.blur();
  let o=$('pk');if(o)o.remove();o=document.createElement('div');o.id='pk';o.className='pk';
- const items=[];let grp='';for(const n of sel.children){if(n.tagName==='OPTGROUP'){for(const c of n.children)items.push({g:n.label,v:c.value,t:c.textContent,dis:c.disabled})}else items.push({g:'',v:n.value,t:n.textContent,dis:n.disabled})}
+ const items=[];let grp='';for(const n of sel.children){if(n.tagName==='OPTGROUP'){for(const c of n.children)items.push({g:n.label,v:c.value,t:c.textContent,dis:c.disabled})}else if(n.value||!sid.startsWith('ad_'))items.push({g:'',v:n.value,t:n.textContent,dis:n.disabled})}
  o.innerHTML=`<div class="pkb" role="dialog" aria-label="${lab}"><div class="pkh"><b>${lab}</b><button class="sec sm" style="width:auto" onclick="pkClose()" aria-label="Закрити">✕</button></div><input type="search" id="pkq" placeholder="Пошук за прізвищем…" autocomplete="off"><div class="pkl" id="pkl"></div></div>`;
  document.body.appendChild(o);o.addEventListener('click',e=>{if(e.target===o)pkClose()});
  const draw=()=>{const q=($('pkq').value||'').trim().toLowerCase();let h='',g=null;
@@ -1750,7 +1750,10 @@ function optsFor(d,x,st,key,i,cands,v,T){const dn=dnum(d),w=dwe(d),max=S.set.max
  return h}
 function slotRow(d,x,st,key,i,l,v,pin,past,cands,T){
  const sid='so_'+key.replace(/[^a-z0-9]/gi,'_')+'_'+i;
- return `<div class="slot"><span class="lb">${esc(l)}</span><span class="slw" onclick="pkOpen(event,'${sid}','${ejs(l)}')"><select id="${sid}" class="slsel" onchange="setSlot('${d}','${key}',${i},this.value)" onkeydown="if(event.key==='Enter'||event.key===' ')pkOpen(event,'${sid}','${ejs(l)}')" aria-label="${esc(l)}">${optsFor(d,x,st,key,i,cands,v,T)}</select></span>${v&&!past?`<button class="pinb${pin?' on':''}" onclick="tp('${d}','${key}',${i})" title="${pin?'Поставлено вручну — не зміниться при складанні. Натисніть, щоб віддати автомату.':'Підібрано автоматично — може змінитися при складанні. Натисніть, щоб закріпити.'}">${pin?'📌 ручн.':'авто'}</button>${key.startsWith('t:')&&!(T&&T.man)?`<button class="sec sm" style="width:40px;padding-left:0;padding-right:0" onclick="reOne('${d}','${key.slice(2)}',${i})" title="Замінити цю людину іншою" aria-label="Замінити ${esc(l)}">🔄</button>`:''}`:''}</div>`}
+ return `<div class="slot"><span class="lb">${esc(l)}</span><span class="slw" onclick="pkOpen(event,'${sid}','${ejs(l)}')"><select id="${sid}" class="slsel" onchange="setSlot('${d}','${key}',${i},this.value)" onkeydown="if(event.key==='Enter'||event.key===' ')pkOpen(event,'${sid}','${ejs(l)}')" aria-label="${esc(l)}">${optsFor(d,x,st,key,i,cands,v,T)}</select></span>${v&&!past?`<button class="pinb${pin?' on':''}" onclick="tp('${d}','${key}',${i})" title="${pin?'Поставлено вручну — не зміниться при складанні. Натисніть, щоб віддати автомату.':'Підібрано автоматично — може змінитися при складанні. Натисніть, щоб закріпити.'}">${pin?'📌 ручн.':'авто'}</button>${key.startsWith('t:')&&!(T&&T.man)?`<button class="sec sm" style="width:40px;padding-left:0;padding-right:0" onclick="reOne('${d}','${key.slice(2)}',${i})" title="Замінити цю людину іншою" aria-label="Замінити ${esc(l)}">🔄</button>`:''}`:''}${v||cutOk(x,key,i)?`<button class="sec sm dng cutb" onclick="cutP('${d}','${key}',${i})" title="${cutOk(x,key,i)?'Прибрати з наряду разом із місцем':'Зняти людину, місце лишиться порожнім'}" aria-label="Прибрати ${esc(l)}">✕</button>`:''}</div>`}
+/* останній рядок наряду: вибрали людину — у наряді стає на одне місце більше саме цього дня */
+function addRow(d,x,st,key,n,cands,T){if(n>=20)return'';const sid='ad_'+key.replace(/[^a-z0-9]/gi,'_'),l='Додати в '+(T?T.short:'наряд');
+ return `<div class="slot addp"><span class="slw" onclick="pkOpen(event,'${sid}','${ejs(l)}')"><select id="${sid}" class="slsel" onchange="addToDuty('${d}','${key}',this.value)" onkeydown="if(event.key==='Enter'||event.key===' ')pkOpen(event,'${sid}','${ejs(l)}')" aria-label="${esc(l)}">${optsFor(d,x,st,key,n,cands,'',T).replace('— не призначено —','＋ Додати людину')}</select></span></div>`}
 function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days[d]||ND(),st=stats(d),all=issues0(d,x,index()),pe=pastEmpty(d,x,1);if(pe)all.push(emptyTx(pe));const iss=all.filter(t=>!okd(x,t)),oks=all.filter(t=>okd(x,t));
  let h=`<div class="shh"><div><div class="sht">${fdl(d)} ${d.slice(0,4)}</div><div class="mu">${WDL[dow(d)]}${we(d)?' · вихідний':wrkOf(d)?' · робочий день':''}${d===T?' · сьогодні':past?' · минулий день':''}</div></div>${xBtn}</div>`
   +`<div class="dnav"><button class="sec sm" onclick="openDay('${addD(d,-1)}')">‹ ${fd(addD(d,-1))}</button><button class="sec sm" onclick="openDay('${addD(d,1)}')">${fd(addD(d,1))} ›</button></div><div class="hint" style="margin:-2px 0 6px;text-align:center">Можна гортати дні пальцем вліво / вправо</div>`
@@ -1786,7 +1789,7 @@ function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days
    else{const [bm,bf]=sexSplit(sl,Ty);h+=stp('Хлопців',`setDaySex.bind(null,'${d}','${Ty.id}','m')`,bm,bf?0:1,20)+stp('Дівчат',`setDaySex.bind(null,'${d}','${Ty.id}','f')`,bf,bm?0:1,20)}}
 
 
-  h+=sl.ids.map((v,j)=>slotRow(d,x,st,'t:'+Ty.id,j,slLbl(Ty,sl,j),v,sl.pin[j],past,isCF(Ty)&&j>0?active().filter(p=>canPF(p,Ty)&&!gNo(p,Ty,d)):cands,Ty)).join('')};
+  h+=sl.ids.map((v,j)=>slotRow(d,x,st,'t:'+Ty.id,j,slLbl(Ty,sl,j),v,sl.pin[j],past,isCF(Ty)&&j>0?active().filter(p=>canPF(p,Ty)&&!gNo(p,Ty,d)):cands,Ty)).join('')+addRow(d,x,st,'t:'+Ty.id,nn,isCF(Ty)?active().filter(p=>canPF(p,Ty)&&!gNo(p,Ty,d)):cands,Ty)};
  const prOf=Ty=>{const C=isCH(Ty)?Ty:isDK(Ty)?S.types.find(t=>isCH(t)&&t.id===Ty.pair):null;const D=C&&dkOf(C);return C&&D?{C,D}:null};
  const VS=S.types.filter(isVS);
  const vsBlock=()=>{if(!VS.some(shown)){h+=`<div class="inact"><span>Вартова служба — цього дня немає</span><button class="sec sm" style="width:auto" onclick="vsAdd('${d}')">Додати</button></div>`;return}
@@ -1795,17 +1798,17 @@ function sheetDay(d){if(!canEdit())return null;const T=today(),past=d<T,x=S.days
   let sub=null;VS.forEach(T=>{if(T.sub!==sub){sub=T.sub;h+=`<div style="font-size:15px;font-weight:800;margin:14px 0 4px">${esc(sub||'')}</div>`}
    const sl=x.s[T.id]?slotOf(x,T):{ids:Array(T.slots).fill(''),pin:Array(T.slots).fill(false)},cands=active().filter(p=>can(p,T)&&!gNo(p,T,d));
    h+=`<div class="mu" style="font-size:13px;font-weight:600;margin:6px 0 2px">${esc(T.name)}${T.sex==='m'?' · лише хлопці':''}</div>`
-    +sl.ids.map((v,j)=>slotRow(d,x,st,'t:'+T.id,j,slLbl(T,sl,j),v,sl.pin[j],past,cands,T)).join('')})};
+    +sl.ids.map((v,j)=>slotRow(d,x,st,'t:'+T.id,j,slLbl(T,sl,j),v,sl.pin[j],past,cands,T)).join('')+addRow(d,x,st,'t:'+T.id,sl.ids.length,cands,T)})};
  S.types.forEach(Ty=>{if(isVS(Ty)){if(Ty===VS[0])vsBlock();return}const pr=prOf(Ty);
   /* обидва не стоять цього дня — один рядок «Чергова служба … — цього дня немає · Додати» */
   if(pr&&!shown(pr.C)&&!shown(pr.D)){if(Ty===pr.C)h+=`<div class="inact"><span>${esc(csN(pr.C))} — цього дня немає</span>${(()=>{const an=ADDN[d+'|'+pr.D.id]||pr.D.slots;return`<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span style="display:flex;gap:4px;align-items:center" title="Скільки днювальних"><button class="sec sm" style="width:36px;padding-left:0;padding-right:0" onclick="addN('${d}','${pr.D.id}',-1)"${an<=1?' disabled':''} aria-label="Менше днювальних">−</button><b style="min-width:52px;text-align:center">${an} ${esc(pr.D.short)}</b><button class="sec sm" style="width:36px;padding-left:0;padding-right:0" onclick="addN('${d}','${pr.D.id}',1)"${an>=20?' disabled':''} aria-label="Більше днювальних">＋</button></span><button class="sec sm" style="width:auto" onclick="csAdd('${d}','${pr.C.id}','${pr.D.id}')">Додати</button></span>`})()}</div>`;return}
   const cs=csOf(Ty);if(cs&&Ty===cs.D)return;one(Ty,cs);if(cs)one(cs.D,cs)});
  x.ex.forEach((e,i)=>{const cands=active().filter(p=>e.kd.includes(p.k));
   h+=`<div class="exb"><div class="st">${esc(e.n)} <span class="mu">· ${e.kd.map(k=>KN[k].toLowerCase()).join(', ')}${exNc(e)?' · не рахується':''}</span></div>`
-  +e.ids.map((v,j)=>slotRow(d,x,st,'e:'+i,j,'№'+(j+1),v,e.pin[j],past,cands,null)).join('')
+  +e.ids.map((v,j)=>slotRow(d,x,st,'e:'+i,j,'№'+(j+1),v,e.pin[j],past,cands,null)).join('')+addRow(d,x,st,'e:'+i,e.ids.length,cands,null)
   +`<div class="row2" style="align-items:center">${cpN(e.n)?'<span class="mu">ЧП в обліку не рахується</span>':`<label class="chk"><input type="checkbox"${e.nc?'':' checked'} onchange="tn('${d}',${i})"> Рахувати в обліку</label>`}<button class="sec sm dng" onclick="de('${d}',${i})">${CF==='x'+d+i?'Точно видалити?':'Видалити наряд'}</button></div></div>`});
  h+=XO?xform(d):`<button class="sec wide" onclick="XO=1;R()">＋ Разовий наряд на цей день (ЧП тощо)</button>`;
- if(!past)h+=`<div class="hint" style="margin-top:12px">«авто» — підібрано додатком, може змінитися при перескладанні. «📌 ручн.» — поставлено вами, не зміниться. Натисніть на позначку, щоб перемкнути.</div>`
+ if(!past)h+=`<div class="hint" style="margin-top:12px">«авто» — підібрано додатком, може змінитися при перескладанні. «📌 ручн.» — поставлено вами, не зміниться. Натисніть на позначку, щоб перемкнути. ✕ — прибрати людину з наряду, «＋ Додати людину» — поставити ще одну лише цього дня.</div>`
   +`<button class="pri" onclick="autoDay('${d}')" style="margin-top:8px">Підібрати цей день автоматично</button>`;
  h+=`<button class="sec wide dng" onclick="clrDay('${d}')">${CF==='c'+d?'Точно очистити день? Натисніть ще раз':'Очистити день'}</button>`;
  return h}
@@ -1864,14 +1867,24 @@ function xform(d){return `<div class="xf"><div class="st" style="margin-top:4px"
  <div class="hint">Якщо такий наряд буває регулярно — краще додайте його у «Види нарядів», тоді він складатиметься автоматично.</div></div>`}
 function slotByKey(x,key){if(key.startsWith('t:')){const T=TY(key.slice(2));return T?slotOf(x,T):null}return x.ex[+key.slice(2)]}
 /* поставили вручну ЧФ чи ПЧФ із постійного складу — друге місце («авто» або порожнє) займає напарник */
-function cpSet(x,d,T,sl,i,v){const k=1-i,o=sl.ids[k];if(!isCF1(T)||!cpAll().length||sl.pin[k])return'';
+function cpSet(x,d,T,sl,i,v){const k=1-i,o=sl.ids[k];if(i>1||!isCF1(T)||!cpAll().length||sl.pin[k])return'';
  if(!v){if(!o||!cpIn(o))return'';sl.ids[k]='';return`${nm(o)} заступає лише у складі — знято разом`}
  if(o?cpOk(i?o:v,i?v:o):!cpIn(v))return'';const st=stats(d);if(o){unbump(st,o,d,T.cnt);sl.ids[k]=''}
  CMAP=confMap();fillType(x,d,st,T,new Set(allIds(x)));const n=sl.ids[k];return n?`Разом із ${nm(v)} поставлено ${nm(n)}`:`Для ${nm(v)} немає вільного напарника — друге місце порожнє`}
-function setSlot(d,key,i,v){if(!canEdit())return;const x=mk(d),sl=slotByKey(x,key);if(!sl)return;
+/* чи прибирається місце разом із людиною: у ЧФ перші два місця (ЧФ і ПЧФ) і єдине місце наряду лишаються, знімається тільки людина */
+function cutOk(x,key,i){const t=key.startsWith('t:'),T=t?TY(key.slice(2)):null,sl=t?x.s[key.slice(2)]:x.ex[+key.slice(2)],n=sl?Math.max(sl.ids.length,T?slN(sl,T):0):T?T.slots:0;return n>1&&!(T&&isCF(T)&&i<2)}
+function cutP(d,key,i){if(!canEdit())return;const pre=JSON.stringify(S),x=mk(d),sl=slotByKey(x,key);if(!sl)return;const v=sl.ids[i],T=key.startsWith('t:')?TY(key.slice(2)):null,nmT=T?T.short:x.ex[+key.slice(2)].n;
+ if(!cutOk(x,key,i)){if(!v)return;setSlot(d,key,i,'',pre);return toast(`${nm(v)} — знято з «${nmT}»`,{l:'Скасувати',f:doUndo})}
+ snap('перед зміною',pre);sl.ids.splice(i,1);sl.pin.splice(i,1);
+ if(T){const n=sl.ids.length;delete sl.comp;if(n===T.slots)delete sl.n;else sl.n=n;if(!sl.ids.some(Boolean)&&isOn(T,d,x))sl.on=true;leadTop(x,T)}else sl.c=sl.ids.length;
+ tidy(d);save();R();toast(`${v?nm(v)+' — прибрано з':'Порожнє місце прибрано з'} «${nmT}»`,{l:'Скасувати',f:doUndo})}
+function addToDuty(d,key,v){if(!canEdit()||!v)return;const pre=JSON.stringify(S),x=mk(d),sl=slotByKey(x,key);if(!sl)return;const T=key.startsWith('t:')?TY(key.slice(2)):null,n=sl.ids.length+1;if(n>20)return;
+ sl.ids.push('');sl.pin.push(false);if(T){delete sl.comp;if(n===T.slots)delete sl.n;else sl.n=n}else sl.c=n;
+ snap('перед зміною',pre);setSlot(d,key,n-1,v,pre)}
+function setSlot(d,key,i,v,p0){if(!canEdit())return;const x=mk(d),sl=slotByKey(x,key);if(!sl)return;
  /* людину поставили вручну — якщо напередодні чи наступного дня вона стоїть «авто», там її замінюємо іншою */
  const nb=v?[-1,1].map(k=>addD(d,k)).filter(nd=>nd>=today()&&S.days[nd]&&autoOf(S.days[nd],v).length):[];
- const pre=JSON.stringify(S);
+ const pre=p0||JSON.stringify(S);
  sl.ids[i]=v;sl.pin[i]=!!v;if(!v)trimPast(d,x);
  /* змінили ЧК — якщо ДК тепер не відповідає йому за званнями чи складом, «авто»-місця ДК перескладаються.
     Змінили одного днювального — інших не чіпаємо (невідповідність покаже зауваження) */
@@ -1883,6 +1896,7 @@ function setSlot(d,key,i,v){if(!canEdit())return;const x=mk(d),sl=slotByKey(x,ke
  save();R();
  const msg=[];if(cp)msg.push(cp);if(dk)msg.push(`ДК ${fd(d)} перескладено, щоб відповідав ЧК за званнями і складом`);
  if(ch.length)msg.push(`${nm(v)}: був у графіку ${ch.join(' і ')} (вийшло б день у день) — там поставлено іншу людину`);
+ if(p0&&v)msg.unshift(`${nm(v)} — додано в «${T?T.short:sl.n}»`);
  if(msg.length)toast(msg.join(' · '),{l:'Скасувати',f:doUndo})}
 /* місця дня, де людина стоїть автоматично (не 📌) */
 function autoOf(x,id){return allSlots(x).filter(([key,j,i])=>i===id&&!pinAt(x,key,j)).map(([key,j])=>[key,j])}
